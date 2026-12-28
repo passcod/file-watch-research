@@ -163,7 +163,6 @@ unlink a file and link it again, 0 ms apart
   WRONG: missing ["a"], phantom []
 
 unlink a file and link it again, 300 ms apart
-    Create(File) a
     Remove(File) a
     Create(File) a
     Remove(File) a

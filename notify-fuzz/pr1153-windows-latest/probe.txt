@@ -27,7 +27,6 @@ delete a file and create it again, 300 ms apart
     Remove(Any) a
     Create(File) a
     Modify(Any) a
-    Modify(Any) a
 
 create, delete, and create, 0 ms apart
     Create(File) a
