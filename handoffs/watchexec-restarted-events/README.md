@@ -2,7 +2,7 @@
 
 - **Patch:** [`restarted-events.patch`](restarted-events.patch), for `git am`. It's also the branch
   `restarted-runs-get-every-event` in watchexec/watchexec.
-- **Base:** watchexec/watchexec#1257 at `4b512f3`. It replaces the list that was added there.
+- **Base:** watchexec main at `a39aee3`. It replaces the list that was added in #1257.
 - **Files:** `crates/cli/src/config.rs`, `crates/cli/tests/queue.rs`
 
 ## The problem

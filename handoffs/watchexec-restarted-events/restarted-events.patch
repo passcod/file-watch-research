@@ -1,4 +1,4 @@
-From a319e015ace6b562aaa07953cf5941182670c775 Mon Sep 17 00:00:00 2001
+From 6eca0dcf29343921f992374f46c49ca5cd52cb89 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 28 Dec 2026 21:58:29 +1300
 Subject: [PATCH] fix(cli): tell restarted runs what the stopped run was told
