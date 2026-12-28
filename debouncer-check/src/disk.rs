@@ -39,6 +39,11 @@ pub fn exists(path: &Path) -> bool {
     path == Path::new(ROOT) || DISK.with_borrow(|disk| disk.entries.contains_key(path))
 }
 
+/// The number that identifies what is at `path`.
+pub fn id(path: &Path) -> Option<u64> {
+    DISK.with_borrow(|disk| Some(disk.entries.get(path)?.id))
+}
+
 /// Everything below `directory`.
 pub fn list(directory: &Path) -> Tree {
     DISK.with_borrow(|disk| {

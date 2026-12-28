@@ -3,7 +3,7 @@
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use notify_fuzz::{
     follow::{Follower, describe, difference, list},
-    ops::Op,
+    probe::cases,
 };
 use std::{
     fs,
@@ -13,58 +13,7 @@ use std::{
 };
 
 fn main() {
-    let mkdir = |path: &str| Op::Mkdir(path.into());
-    let write = |path: &str| Op::Write(path.into());
-    let remove = |path: &str| Op::Remove(path.into());
-    let rename = |from: &str, to: &str| Op::Rename(from.into(), to.into());
-    let file = [write("a")];
-    let files = [write("a"), write("b")];
-    let directory = [mkdir("d"), write("d/f")];
-    let cases: &[(&str, &[Op], &[Op])] = &[
-        ("create a file", &[], &[write("a")]),
-        (
-            "create a directory and a file in it",
-            &[],
-            &[mkdir("d"), write("d/f")],
-        ),
-        ("write to a file", &file, &[write("a")]),
-        (
-            "delete a file and create it again",
-            &file,
-            &[remove("a"), write("a")],
-        ),
-        (
-            "create, delete, and create",
-            &[],
-            &[write("a"), remove("a"), write("a")],
-        ),
-        ("create and delete", &[], &[write("a"), remove("a")]),
-        (
-            "replace a file by a directory",
-            &file,
-            &[remove("a"), mkdir("a")],
-        ),
-        ("rename a file", &file, &[rename("a", "b")]),
-        ("rename over a file", &files, &[rename("a", "b")]),
-        (
-            "rename over a file, then rename it",
-            &files,
-            &[rename("a", "b"), rename("b", "c")],
-        ),
-        (
-            "rename a file there and back",
-            &file,
-            &[rename("a", "b"), rename("b", "a")],
-        ),
-        ("rename a directory", &directory, &[rename("d", "e")]),
-        ("delete a directory", &directory, &[remove("d")]),
-        (
-            "create a directory and rename it",
-            &[],
-            &[mkdir("d"), write("d/f"), rename("d", "e")],
-        ),
-    ];
-
+    let cases = cases();
     let base = std::env::temp_dir().join(format!("notify-probe-{}", std::process::id()));
     fs::create_dir_all(&base).unwrap();
     let base = fs::canonicalize(base).unwrap();
@@ -75,7 +24,7 @@ fn main() {
             }
             let root = base.join(format!("{index}-{gap}"));
             fs::create_dir(&root).unwrap();
-            for op in *before {
+            for op in before {
                 op.apply(&root).unwrap();
             }
             // FSEvents can report changes from shortly before the watch.
@@ -96,7 +45,7 @@ fn main() {
             )
             .unwrap();
             watcher.watch(&root, RecursiveMode::Recursive).unwrap();
-            for op in *then {
+            for op in then {
                 op.apply(&root).unwrap();
                 sleep(Duration::from_millis(gap));
             }

@@ -10,6 +10,7 @@ file-id = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
 notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
 notify-fuzz = { path = "../notify-fuzz" }
 notify-types = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+bitflags = "2"
 log = "0.4"
 rustc-hash = "2"
 walkdir = "2"

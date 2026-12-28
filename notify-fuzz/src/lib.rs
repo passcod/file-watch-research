@@ -6,5 +6,6 @@
 pub mod args;
 pub mod follow;
 pub mod ops;
+pub mod probe;
 pub mod rng;
 pub mod shape;

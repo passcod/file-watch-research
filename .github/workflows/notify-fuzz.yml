@@ -57,6 +57,7 @@ jobs:
             "$bin/probe"
             echo; echo 'after a directory is renamed:'
             "$bin/after_rename"
+            "$bin/relink"
           } > ../out/probe.txt 2>&1
           {
             grep '^notify = ' Cargo.toml

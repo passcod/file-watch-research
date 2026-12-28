@@ -13,6 +13,14 @@ fn main() {
     println!("cargo::rerun-if-changed={}", source.display());
     println!("cargo::rustc-env=DEBOUNCER_SRC={}", source.display());
 
+    let fsevent = source.join("../../notify/src/fsevent.rs");
+    println!("cargo::rerun-if-changed={}", fsevent.display());
+    fs::write(
+        out.join("fsevent.rs"),
+        translation(&fs::read_to_string(fsevent).unwrap()),
+    )
+    .unwrap();
+
     for name in ["cache", "file_id_map"] {
         let text = fs::read_to_string(source.join(format!("{name}.rs"))).unwrap();
         fs::write(out.join(format!("{name}.rs")), adapt(&text)).unwrap();
@@ -93,4 +101,54 @@ fn pinned_source() -> PathBuf {
         .expect("notify-debouncer-full among the dependencies");
     let start = metadata[..end].rfind('"').unwrap() + 1;
     PathBuf::from(&metadata[start..end]).join("notify-debouncer-full/src")
+}
+
+/// The flags, and the function which turns them into events, from Notify's FSEvents backend.
+fn translation(text: &str) -> String {
+    let item = |start: &str| {
+        let start = text
+            .find(start)
+            .unwrap_or_else(|| panic!("expected {start:?}"));
+        let end = start + text[start..].find("\n}\n").unwrap() + 3;
+        text[start..end].to_owned()
+    };
+    // The values of the constants in Apple's FSEvents.h.
+    let constants = [
+        ("None", 0),
+        ("MustScanSubDirs", 0x1),
+        ("UserDropped", 0x2),
+        ("KernelDropped", 0x4),
+        ("EventIdsWrapped", 0x8),
+        ("HistoryDone", 0x10),
+        ("RootChanged", 0x20),
+        ("Mount", 0x40),
+        ("Unmount", 0x80),
+        ("ItemCreated", 0x100),
+        ("ItemRemoved", 0x200),
+        ("ItemInodeMetaMod", 0x400),
+        ("ItemRenamed", 0x800),
+        ("ItemModified", 0x1000),
+        ("ItemFinderInfoMod", 0x2000),
+        ("ItemChangeOwner", 0x4000),
+        ("ItemXattrMod", 0x8000),
+        ("ItemIsFile", 0x1_0000),
+        ("ItemIsDir", 0x2_0000),
+        ("ItemIsSymlink", 0x4_0000),
+        ("OwnEvent", 0x8_0000),
+        ("ItemIsHardlink", 0x10_0000),
+        ("ItemIsLastHardlink", 0x20_0000),
+        ("ItemCloned", 0x40_0000),
+    ]
+    .map(|(name, value)| format!("    pub const kFSEventStreamEventFlag{name}: u32 = {value};\n"));
+    format!(
+        "#[allow(non_upper_case_globals)]\nmod fs {{\n{}}}\n{}\n{}",
+        constants.concat(),
+        item("bitflags::bitflags! {")
+            .replace(
+                "#[derive(Debug)]",
+                "#[derive(Clone, Copy, Debug, PartialEq, Eq)]"
+            )
+            .replace("    struct StreamFlags", "    pub struct StreamFlags"),
+        item("fn translate_flags_with(").replacen("fn", "pub fn", 1),
+    )
 }
