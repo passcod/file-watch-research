@@ -8,7 +8,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              179 of 891
+  creations reported again:              169 of 877
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -17,7 +17,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              42 of 646
+  creations reported again:              40 of 643
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -26,7 +26,7 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              110 of 525
+  creations reported again:              106 of 523
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
@@ -35,7 +35,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              16 of 1054
+  creations reported again:              17 of 1055
 
 seed 104: [Mkdir("a"), Mkdir("c"), Write("c/b"), MoveIn("a/b"), Rename("c", "a/a"), Mkdir("c"), Mkdir("a/c"), Rename("c", "a/c")]
     Create(Folder) 
@@ -65,4 +65,4 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              6 of 465
+  creations reported again:              5 of 464

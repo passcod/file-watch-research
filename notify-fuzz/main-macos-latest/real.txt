@@ -7,7 +7,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              135 of 884
+  creations reported again:              126 of 874
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -16,7 +16,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              39 of 653
+  creations reported again:              30 of 644
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -25,7 +25,7 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              107 of 523
+  creations reported again:              104 of 521
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
@@ -35,17 +35,6 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs with a rescan notice:             0
   runs with an error:                    0
   creations reported again:              0 of 1034
-
-seed 104: [Mkdir("a"), Mkdir("c"), Write("c/b"), MoveIn("a/b"), Rename("c", "a/a"), Mkdir("c"), Mkdir("a/c"), Rename("c", "a/c")]
-    Create(Folder) 
-    Create(Folder) a
-    Create(Folder) a/c
-    Create(File) c/b
-    Modify(Name(Any)) a/b
-    Modify(Name(Any)) a/a
-    Modify(Name(Any)) a/c
-    Create(File) last
-  missing [], phantom ["c/b"]
 
 seed 146: [Mkdir("b"), MoveIn("b/b"), Mkdir("a"), Mkdir("c"), MoveOut("c"), Rename("b", "c")]
     Create(Folder) 
@@ -57,9 +46,9 @@ seed 146: [Mkdir("b"), MoveIn("b/b"), Mkdir("a"), Mkdir("c"), MoveOut("c"), Rena
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
   runs where something was missing:      1
-  runs where something was left over:    1
+  runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 456
+  creations reported again:              1 of 458

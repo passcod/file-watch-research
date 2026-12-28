@@ -13,6 +13,7 @@ create a directory and a file in it, 300 ms apart
     Create(Folder) d
     Create(File) d\f
     Modify(Any) d\f
+    Modify(Any) d\f
 
 write to a file, 0 ms apart
     Modify(Any) a

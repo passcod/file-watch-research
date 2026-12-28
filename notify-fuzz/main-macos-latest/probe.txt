@@ -7,6 +7,7 @@ create a file, 0 ms apart
 create a directory and a file in it, 0 ms apart
     Create(Folder) d
     Create(File) d/f
+    Create(File) d/f
     Modify(Data(Content)) d/f
 
 create a directory and a file in it, 300 ms apart
@@ -34,7 +35,6 @@ delete a file and create it again, 300 ms apart
     Modify(Data(Content)) a
 
 create, delete, and create, 0 ms apart
-    Create(File) a
     Create(File) a
     Modify(Data(Content)) a
     Remove(File) a
