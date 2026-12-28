@@ -11,8 +11,8 @@ written by Claude, and nobody has reviewed them yet, unless the state says other
 | [notify-fsevents-removal](notify-fsevents-removal) | Notify | main | Ready to review |
 | [watchexec-event-bursts](watchexec-event-bursts) | Watchexec | main | Submitted: watchexec/watchexec#1253, on top of #1252 |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Submitted: watchexec/watchexec#1254, on top of #1253 |
-| [watchexec-refused-paths](watchexec-refused-paths) | Watchexec | main | Ready to review: branch `refused-paths` in watchexec/watchexec |
-| [watchexec-queued-events](watchexec-queued-events) | Watchexec | main | Ready to review: branch `queued-runs-get-every-event` in watchexec/watchexec |
+| [watchexec-refused-paths](watchexec-refused-paths) | Watchexec | main | Refusals submitted: watchexec/watchexec#1258, on top of #1254. Devices not picked up yet: branch `refused-paths` |
+| [watchexec-queued-events](watchexec-queued-events) | Watchexec | main | Submitted: watchexec/watchexec#1257 |
 | [event-order](event-order) | async-priority-channel, or Watchexec | main of either | Ready to review: two patches, only one is needed |
 
 When something is picked up or submitted, please say so here.

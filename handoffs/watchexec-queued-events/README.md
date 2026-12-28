@@ -5,6 +5,12 @@
 - **Base:** watchexec main at `38d0b56`
 - **Files:** `crates/cli/src/config.rs`, `crates/cli/tests/queue.rs`
 
+## Submitted
+
+watchexec/watchexec#1257, which has a second commit. A run counted as queued until after it had
+started, so a change right then was ignored. In 1,500 runs of `runs` in the queue mode, no run was
+told about 4 files with the patch alone, and 0 with both. That race is in main too.
+
 ## The bug
 
 With `--on-busy-update=queue --emit-events-to=file` (or another way to emit events), change `one`,

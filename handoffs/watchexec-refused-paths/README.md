@@ -6,6 +6,16 @@
 - **Files:** `crates/lib/src/sources/fs.rs` and `fs/recursor.rs`, `crates/cli/src/config.rs`,
   `crates/cli/src/args/filtering.rs`
 
+## Partly submitted
+
+watchexec/watchexec#1258 has everything here except for devices, which are a separate decision. It's
+on top of #1254, and differs from the patch:
+
+- What's in a directory that is opened isn't reported as created. #1254 would otherwise do that.
+- A path several levels inside a directory that can't be searched is found when that is opened.
+  The CLI refuses such a path at the start, so this is for users of the library.
+- What was refused is in an ordered set, so that each change doesn't look at all of it.
+
 ## The problems
 
 On Linux, as an ordinary user, with some folders that it can't read:
