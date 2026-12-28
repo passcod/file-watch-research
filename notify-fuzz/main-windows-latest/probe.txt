@@ -110,7 +110,6 @@ create a directory and rename it, 0 ms apart
     Create(Folder) d
     Create(File) d\f
     Modify(Any) d\f
-    Modify(Any) d\f
     Modify(Any) d
     Modify(Name(From)) d
     Modify(Name(To)) e
