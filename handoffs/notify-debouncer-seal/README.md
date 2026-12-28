@@ -16,7 +16,8 @@ with the old ones:
 touch dist/app && mv dist old && mkdir dist && touch dist/app
 ```
 
-The new `dist/app` is never reported. This happens on a real disk, on main and with #1153. There are
+The new `dist/app` is never reported. This happens on real Linux and Windows machines, on
+main and with #1153, and on macOS on main. There are
 more like it in [`cases.txt`](../../notify-fuzz/cases.txt).
 
 ## What didn't work
