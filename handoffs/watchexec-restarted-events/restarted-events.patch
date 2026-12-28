@@ -1,0 +1,334 @@
+From a319e015ace6b562aaa07953cf5941182670c775 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 21:58:29 +1300
+Subject: [PATCH] fix(cli): tell restarted runs what the stopped run was told
+
+With --on-busy-update=restart, a change during a run stops it and starts another,
+which was only told about the last changes. The stopped run may not have dealt
+with those that it was told about, so the next one is now told about them too.
+
+Assisted-by: Claude Opus 5.6
+---
+ crates/cli/src/config.rs  | 180 +++++++++++++++++++++++++++++++++++---
+ crates/cli/tests/queue.rs |  41 +++++++++
+ 2 files changed, 210 insertions(+), 11 deletions(-)
+
+diff --git a/crates/cli/src/config.rs b/crates/cli/src/config.rs
+index 089037b..499e6df 100644
+--- a/crates/cli/src/config.rs
++++ b/crates/cli/src/config.rs
+@@ -1,6 +1,6 @@
+ use std::{
+ 	borrow::Cow,
+-	collections::HashMap,
++	collections::{HashMap, HashSet},
+ 	env::var,
+ 	ffi::OsStr,
+ 	fmt,
+@@ -300,8 +300,10 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 	);
+ 
+ 	let queued = Arc::new(AtomicBool::new(false));
+-	// In the queue mode, events that no run has been told about yet.
+-	let untold = Arc::new(Mutex::new(Vec::<Event>::new()));
++	// Only in the modes where every change leads to a run, and if runs are told about them.
++	let untold = (matches!(on_busy, OnBusyUpdate::Queue | OnBusyUpdate::Restart)
++		&& !matches!(emit_events_to, EmitEvents::None))
++	.then(|| Arc::new(Mutex::new(UntoldEvents::default())));
+ 	let quit_again = Arc::new(AtomicU8::new(0));
+ 	let paused = Arc::new(AtomicBool::new(false));
+ 	let should_quit = Arc::new(AtomicBool::new(false));
+@@ -344,12 +346,10 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 						let add_envs = add_envs.clone();
+ 						let state = state.clone();
+ 						// A queued run stands for every action since the last one started.
+-						let untold = take(&mut *untold.lock().unwrap());
+-						let events = if untold.is_empty() {
+-							events.clone()
+-						} else {
+-							untold.into()
+-						};
++						let events = untold
++							.as_ref()
++							.and_then(|untold| untold.lock().unwrap().take())
++							.map_or_else(|| events.clone(), Into::into);
+ 
+ 						if let Some(ref workdir) = workdir.as_ref() {
+ 							debug!(?workdir, "set command workdir");
+@@ -369,6 +369,9 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 						} else {
+ 							(events, 0)
+ 						};
++						if let Some(untold) = &untold {
++							untold.lock().unwrap().told(&events);
++						}
+ 						if let Some(initial_display) = &initial_display {
+ 							// Keep only this emission's initial batch for a queued clear.
+ 							// An interactive start may leave the previous batch unconsumed.
+@@ -567,6 +570,16 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 									KeyCode::Char('r') => {
+ 										debug!("interactive: restart");
+ 										clear_screen(false);
++										if let Some(untold) = untold.clone() {
++											job.run(move |context| {
++												if matches!(
++													context.current,
++													CommandState::Running { .. }
++												) {
++													untold.lock().unwrap().restarting();
++												}
++											});
++										}
+ 										if cfg!(windows) {
+ 											job.restart();
+ 										} else {
+@@ -662,8 +675,8 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 				show_events();
+ 				state.rerun_timer.cancel();
+ 
+-				if matches!(on_busy, OnBusyUpdate::Queue) {
+-					untold.lock().unwrap().extend(action.events.iter().cloned());
++				if let Some(untold) = &untold {
++					untold.lock().unwrap().add(&action.events);
+ 				}
+ 
+ 				if let Some(delay) = delay_run {
+@@ -680,6 +693,7 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 					let job = job.clone();
+ 					let should_quit = should_quit.clone();
+ 					let state = state.clone();
++					let untold = untold.clone();
+ 					move |context| {
+ 						let job = job.clone();
+ 						let should_quit = should_quit.clone();
+@@ -701,6 +715,9 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 										});
+ 									}
+ 									OnBusyUpdate::Restart if cfg!(windows) => {
++										if let Some(untold) = &untold {
++											untold.lock().unwrap().restarting();
++										}
+ 										job.restart();
+ 										job.run({
+ 											let should_quit = should_quit.clone();
+@@ -720,6 +737,9 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 										});
+ 									}
+ 									OnBusyUpdate::Restart => {
++										if let Some(untold) = &untold {
++											untold.lock().unwrap().restarting();
++										}
+ 										job.restart_with_signal(
+ 											stop_signal.unwrap_or(Signal::Terminate),
+ 											stop_timeout,
+@@ -785,6 +805,9 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 								}
+ 							} else {
+ 								trace!("job is not running, start it");
++								if let Some(untold) = &untold {
++									untold.lock().unwrap().ended();
++								}
+ 								job.start();
+ 								job.run({
+ 									let should_quit = should_quit.clone();
+@@ -816,6 +839,58 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 	Ok(config)
+ }
+ 
++/// Keeps track of which events runs still have to be told about.
++#[derive(Debug, Default)]
++struct UntoldEvents {
++	/// For the next run.
++	waiting: Vec<Event>,
++	/// What the last run was told.
++	told: Vec<Event>,
++	/// How many runs are going to be stopped to start another. This can be more than one, as another
++	/// restart can be asked for while the first is still waiting for the command to stop.
++	restarts: usize,
++}
++
++impl UntoldEvents {
++	fn add(&mut self, events: &[Event]) {
++		self.waiting.extend_from_slice(events);
++	}
++
++	/// The running command is going to be stopped, to start another.
++	fn restarting(&mut self) {
++		self.restarts += 1;
++	}
++
++	/// Nothing is running, so the last run has ended by itself.
++	fn ended(&mut self) {
++		self.restarts = 0;
++	}
++
++	/// The events for a run which is starting, if there are any.
++	///
++	/// If the run before was stopped for this one, it may not have dealt with its events. This one is
++	/// told about them again, before those which are new.
++	fn take(&mut self) -> Option<Vec<Event>> {
++		let mut events = take(&mut self.waiting);
++		if self.restarts > 0 {
++			self.restarts -= 1;
++			events.splice(0..0, take(&mut self.told));
++			// A server is always stopped like this, so this only keeps the last of identical events.
++			// Otherwise, they would add up for as long as Watchexec runs.
++			let mut seen = HashSet::new();
++			events.reverse();
++			events.retain(|event| !event.is_empty() && seen.insert(format!("{:?}", event.tags)));
++			events.reverse();
++		}
++		Some(events).filter(|events| !events.is_empty())
++	}
++
++	/// A run is starting, and is told about these.
++	fn told(&mut self, events: &[Event]) {
++		self.told = events.to_vec();
++	}
++}
++
+ /// The signal to send in the `signal` mode of `--on-busy-update`.
+ ///
+ /// `--stop-signal` documents that it's used by the `signal` mode "unless `--signal` is provided",
+@@ -1079,6 +1154,89 @@ fn resolve_shell_prog(prog: &str) -> String {
+ 	prog.to_string()
+ }
+ 
++#[cfg(test)]
++mod untold_events_tests {
++	use watchexec_events::{Event, Tag};
++
++	use super::UntoldEvents;
++
++	fn events(names: &str) -> Vec<Event> {
++		names
++			.chars()
++			.map(|name| Event {
++				tags: vec![Tag::Path {
++					path: name.to_string().into(),
++					file_type: None,
++				}],
++				metadata: Default::default(),
++			})
++			.collect()
++	}
++
++	fn start(untold: &mut UntoldEvents) -> Vec<Event> {
++		let events = untold.take().unwrap_or_default();
++		untold.told(&events);
++		events
++	}
++
++	#[test]
++	fn runs_which_end_are_only_told_once() {
++		let mut untold = UntoldEvents::default();
++		untold.add(&events("a"));
++		untold.add(&events("b"));
++		assert_eq!(start(&mut untold), events("ab"));
++		assert_eq!(untold.take(), None);
++		untold.add(&events("c"));
++		assert_eq!(start(&mut untold), events("c"));
++	}
++
++	#[test]
++	fn interrupted_runs_pass_on_what_they_were_told() {
++		let mut untold = UntoldEvents::default();
++		untold.add(&events("a"));
++		start(&mut untold);
++		untold.add(&events("b"));
++		untold.restarting();
++		assert_eq!(start(&mut untold), events("ab"));
++		// Again, before that one ends.
++		untold.add(&events("c"));
++		untold.restarting();
++		assert_eq!(start(&mut untold), events("abc"));
++		// This one ends.
++		untold.add(&events("d"));
++		assert_eq!(start(&mut untold), events("d"));
++	}
++
++	#[test]
++	fn restarts_can_overlap() {
++		let mut untold = UntoldEvents::default();
++		untold.add(&events("a"));
++		start(&mut untold);
++		// Both while the first run is still stopping.
++		untold.add(&events("b"));
++		untold.restarting();
++		untold.add(&events("c"));
++		untold.restarting();
++		assert_eq!(start(&mut untold), events("abc"));
++		assert_eq!(start(&mut untold), events("abc"), "stopped by the second");
++		untold.ended();
++		assert_eq!(start(&mut untold), events(""));
++	}
++
++	#[test]
++	fn repeats_do_not_add_up() {
++		let mut untold = UntoldEvents::default();
++		for _ in 0..100 {
++			untold.add(&events("ab"));
++			untold.restarting();
++			start(&mut untold);
++		}
++		untold.add(&events("a"));
++		untold.restarting();
++		assert_eq!(start(&mut untold), events("ba"), "the last one is kept");
++	}
++}
++
+ #[cfg(test)]
+ mod on_busy_signal_tests {
+ 	use super::on_busy_signal;
+diff --git a/crates/cli/tests/queue.rs b/crates/cli/tests/queue.rs
+index e8cc3b2..dcb6888 100644
+--- a/crates/cli/tests/queue.rs
++++ b/crates/cli/tests/queue.rs
+@@ -52,3 +52,44 @@ async fn a_queued_run_is_told_about_every_change_since_the_last() {
+ 		.collect();
+ 	assert_eq!(told, BTreeSet::from(["one", "two", "three"]));
+ }
++
++#[tokio::test]
++async fn a_restarted_run_is_told_what_the_stopped_one_was() {
++	let dir = tempfile::tempdir().unwrap();
++	let watched = dir.path().join("watched");
++	let log = dir.path().join("log");
++	fs::create_dir(&watched).unwrap();
++	let _child = Command::new(env!("CARGO_BIN_EXE_watchexec"))
++		.current_dir(dir.path())
++		.args(["--quiet", "--restart", "--emit-events-to=file"])
++		.args(["--watch", "watched", "-n", "--", "sh", "-c"])
++		.arg("cat $WATCHEXEC_EVENTS_FILE >>log; echo told >>log; sleep 1.5; echo end >>log")
++		.kill_on_drop(true)
++		.spawn()
++		.unwrap();
++	// The first run isn't told about anything, and ends.
++	wait_for(&log, "end", 1).await;
++
++	for (name, runs) in [("one", 2), ("two", 3), ("three", 4)] {
++		fs::write(watched.join(name), "").unwrap();
++		wait_for(&log, "told", runs).await;
++	}
++	let first = wait_for(&log, "end", 2).await;
++	fs::write(watched.join("four"), "").unwrap();
++	let second = wait_for(&log, "told", 5).await;
++
++	let told = |log: &str, run: usize| -> BTreeSet<String> {
++		log.split("told\n")
++			.nth(run)
++			.unwrap()
++			.lines()
++			.filter_map(|line| line.rsplit_once("/watched/"))
++			.map(|(_, name)| name.to_owned())
++			.collect()
++	};
++	let names = |names: &[&str]| names.iter().map(ToString::to_string).collect();
++	assert_eq!(told(&first, 1), names(&["one"]));
++	assert_eq!(told(&first, 2), names(&["one", "two"]));
++	assert_eq!(told(&first, 3), names(&["one", "two", "three"]));
++	assert_eq!(told(&second, 4), names(&["four"]), "the last run had ended");
++}
+-- 
+2.43.0
+

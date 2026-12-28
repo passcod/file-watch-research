@@ -1,5 +1,7 @@
 # Watchexec: events come out of order
 
+- **Pick up:** yes for the crate's patch. Not yet for Watchexec's, unless the crate doesn't take it.
+
 Two patches for the same problem. **Only one is needed**, and the first is the better one:
 
 1. [`async-priority-channel.patch`](async-priority-channel.patch) fixes the crate that Watchexec

@@ -28,7 +28,7 @@ order.**
 | Mode | Last change not seen by any run | Files that no run was told about | Told only to runs that were stopped |
 | --- | --- | --- | --- |
 | `queue` | 0 | 195, or 0 [with a fix](../handoffs/watchexec-queued-events) | 0 |
-| `restart` | 0 | 227 | 139 |
+| `restart` | 0 | 227, or 0 [with a fix](../handoffs/watchexec-restarted-events) | 139, or 0 with the same fix |
 | `do-nothing` | 43, which is what it's for | 236 | 0 |
 
 ### Events come out of order
@@ -48,6 +48,6 @@ Each batch of events replaces the previous ones as what the next run is told, wi
 `--emit-events-to`. In `queue` mode, a run that stands for several batches is only told about the
 last. That's fixed in the handoff.
 
-In the other modes it's a decision. With `do-nothing`, should the next run hear about the changes
-that were ignored? With `restart`, should a run hear about the changes given to the run that it
-replaced? Something that only handles the files it's told about, like a formatter, would need both.
+With `restart`, a run wasn't told about the changes given to the run that it replaced. That's fixed in
+[another](../handoffs/watchexec-restarted-events). `do-nothing` ignores changes on purpose, as they
+may be the command's own outputs.

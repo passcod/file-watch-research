@@ -1,5 +1,6 @@
 # Watchexec: paths that we aren't allowed to watch, and devices
 
+- **Pick up:** the refusals are taken. Yes for the part about devices, the last commit on the branch.
 - **Patch:** [`refused-paths.patch`](refused-paths.patch), also the branch `refused-paths` in
   watchexec/watchexec
 - **Base:** watchexec main at `38d0b56`

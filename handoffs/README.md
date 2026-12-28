@@ -27,6 +27,6 @@ Once something is taken, its branch replaces the patch in the folder.
 | [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals: `carry-on-when-refused`, on `walk-reports-changed-files`. Devices: `refused-paths` | Refusals submitted: watchexec/watchexec#1258, on top of #1254. Devices not picked up yet |
 | [watchexec-queued-events](watchexec-queued-events) | Taken | Watchexec | main | `queued-runs-get-every-event`, on `main` | Submitted: watchexec/watchexec#1257 |
 | [event-order](event-order) | **Yes**, the crate's patch. Not yet: Watchexec's, unless the crate doesn't take it | async-priority-channel, or Watchexec | main of either | None | Ready to review: two patches, only one is needed |
-| watchexec-restarted-events | Not yet: Claude is working on it | Watchexec | watchexec/watchexec#1257 | None yet | Tells a restarted run what the stopped one was told |
+| [watchexec-restarted-events](watchexec-restarted-events) | **Yes** | Watchexec | watchexec/watchexec#1257 | Ready to review: branch `restarted-runs-get-every-event` in watchexec/watchexec |
 
 When something is picked up or submitted, please say so here.

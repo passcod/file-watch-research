@@ -160,6 +160,7 @@ fn main() {
     let first = args.value("--seed", 1u64);
     let jobs = args.value("--jobs", 8u64);
     let show = args.flag("--show");
+    let modes = args.value("--mode", "queue,restart,do-nothing".to_owned());
     args.finish();
     let watchexec = watchexec.canonicalize().unwrap_or(watchexec);
     let base = std::env::temp_dir().join(format!("watchexec-fuzz-{}", std::process::id()));
@@ -169,7 +170,7 @@ fn main() {
         "{:<12} {:>6}  {:>12}  {:>12}  {:>12}",
         "", "runs", "last missed", "files untold", "only stopped"
     );
-    for mode in ["queue", "restart", "do-nothing"] {
+    for mode in modes.split(',') {
         let next = AtomicU64::new(first);
         let outcomes: Vec<_> = scope(|scope| {
             let threads: Vec<_> = (0..jobs)
@@ -200,7 +201,11 @@ fn main() {
             sum(|o| o.untold),
             sum(|o| o.only_stopped),
         );
-        if show && let Some((seed, outcome)) = outcomes.iter().find(|(_, o)| o.stale) {
+        if show
+            && let Some((seed, outcome)) = outcomes
+                .iter()
+                .find(|(_, o)| o.stale || mode != "do-nothing" && o.untold + o.only_stopped > 0)
+        {
             println!("seed {seed}:\n{}", outcome.log);
         }
     }
