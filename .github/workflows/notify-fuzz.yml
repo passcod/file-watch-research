@@ -25,7 +25,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         notify:
           - { name: main, rev: '' }
-          - { name: pr1153, rev: f3cabaa6fb31aefb0ce654ccfa69614e34a23cb3 }
+          - { name: pr1153, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff }
         include:
           - os: ubuntu-latest
             notify: { name: pr1152, rev: 9b81c385b1411cfee21eec0c97c413a3f8afd78a }
@@ -64,6 +64,7 @@ jobs:
             "$bin/real" --runs 150 --show 3
             "$bin/real" --runs 100 --pace 3000 --show 3
             "$bin/real" --runs 300 --debounce 50 --show 6
+            "$bin/real" --runs 150 --outside --debounce 50 --show 3
           } > ../out/real.txt 2>&1
       - name: Show
         if: always()
