@@ -112,7 +112,9 @@ rename over a file, then rename it, 300 ms apart
 
 rename a file there and back, 0 ms apart
     Modify(Name(Any)) b
+    Create(File) a
     Modify(Name(Any)) a
+    Modify(Data(Content)) a
 
 rename a file there and back, 300 ms apart
     Create(File) a

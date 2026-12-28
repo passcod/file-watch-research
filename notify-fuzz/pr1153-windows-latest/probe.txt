@@ -50,6 +50,7 @@ create and delete, 0 ms apart
 create and delete, 300 ms apart
     Create(File) a
     Modify(Any) a
+    Modify(Any) a
     Remove(Any) a
 
 replace a file by a directory, 0 ms apart
