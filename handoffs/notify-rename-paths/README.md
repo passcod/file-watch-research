@@ -5,6 +5,23 @@
   pull request first.
 - **Files:** `notify/src/inotify.rs`, `notify/CHANGELOG.md`
 
+## Picked up
+
+The branch `inotify-rename-paths` in notify-rs/notify has this patch on top of #1152, and replaces
+the patch file here. No pull request is open yet. It adds a commit with a test for each of three
+cases which work in #1152, but not with the patch alone:
+
+- A relative link which was renamed itself kept the watch of its old target. `to.join("")` ends in
+  a slash, so the check for links followed the link.
+- A dangling link in a directory wasn't followed when moving the directory gave it a target. A
+  directory which gets another parent is now walked again too.
+- A link to a directory which moved out of the watched tree kept its watch, if another directory
+  then took the old path.
+
+`real`, 20,000 runs each, 16,000 of them with `--outside`: the patch alone had 13 with something
+missing and 28 with something left over, and the branch 19 and 32. That difference can be chance.
+FreeBSD is still untested, and so is the branch together with #1153.
+
 ## The bug
 
 Linux, in a recursive watch, without a debouncer:
