@@ -12,6 +12,11 @@ then updates the paths of its watches. `after_rename` shows it. notify-rs/notify
 this. A patch is in
 [handoffs/notify-rename-paths](../handoffs/notify-rename-paths).
 
+**macOS: removing a file and linking the same file again ends with a removal.** Seen, without the
+debouncer. With `a` and `other` as hard links to one file, `rm a; ln other a` reports a creation and
+then a removal. The model in `debouncer-check` predicted it, and `relink` shows it. A patch is in
+[handoffs/notify-fsevents-removal](../handoffs/notify-fsevents-removal).
+
 **Windows: moving a directory into another one says nothing about its contents.** Seen. It arrives
 as a removal and a creation, not as a rename, so a consumer can't tell that the "new" directory
 may already have something in it. Either the contract asks consumers to list new directories, or
@@ -34,10 +39,10 @@ Write `a/a/f`, `mv a/a b`, and `rm -r a`: `b/f` is never reported.
 
 ## Looked at, and not a problem so far
 
-**macOS: one notification for a deletion and a new creation.** Apple's documentation allows it, and
-it would make Notify report the creation first and the removal last. It wasn't seen in the probes
-or in 400 fuzz runs on a current macOS: flags were joined up to a removal, and the next creation
-came separately. Older versions may differ. `--merge` still has this behaviour.
+**macOS: one notification for a deletion and a new file.** This would make Notify report the
+creation first and the removal last. Current macOS doesn't do it: flags are only merged for the
+same file at the same path. `--merge` still has this behaviour, as Apple's documentation allows it.
+When the same file comes back, it does happen: see above.
 
 ## Submitted
 

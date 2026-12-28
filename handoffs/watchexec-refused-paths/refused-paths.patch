@@ -1,0 +1,557 @@
+From a51819cb7d92dfa35b364fdad3db9e3dae42f4c9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 20:45:12 +1300
+Subject: [PATCH] fix: carry on properly when refused permission, and refuse to
+ watch devices
+
+A folder that can't be watched no longer makes the whole watcher start again,
+and is tried again when its permissions change. Error messages say which path
+was refused, and why, so that one refusal no longer hides the others.
+
+Watching a device by name is now an error, except for /dev/null, which means
+"watch nothing".
+
+Assisted-by: Claude Opus 5.6
+---
+ crates/cli/src/args/filtering.rs      |  42 +++++++
+ crates/cli/src/config.rs              |  53 ++++++++-
+ crates/lib/src/sources/fs.rs          |   5 +
+ crates/lib/src/sources/fs/recursor.rs | 159 +++++++++++++++++++++++++-
+ 4 files changed, 250 insertions(+), 9 deletions(-)
+
+diff --git a/crates/cli/src/args/filtering.rs b/crates/cli/src/args/filtering.rs
+index 0f86b88..c4d1238 100644
+--- a/crates/cli/src/args/filtering.rs
++++ b/crates/cli/src/args/filtering.rs
+@@ -489,6 +489,7 @@ impl FilteringArgs {
+ 					.await
+ 					.into_diagnostic()?
+ 			};
++			refuse_device(&path).await?;
+ 			paths.insert(if recursive {
+ 				WatchedPath::recursive(path)
+ 			} else {
+@@ -526,6 +527,38 @@ impl FilteringArgs {
+ 	}
+ }
+ 
++/// Refuses to watch a device by name.
++///
++/// What a device does isn't reported as file events, only what programs do to its file, which isn't
++/// useful, and can reveal what other people are doing. Some systems no longer report even that.
++#[cfg(unix)]
++async fn refuse_device(path: &Path) -> Result<()> {
++	use std::os::unix::fs::FileTypeExt;
++
++	// This means "watch nothing", see `--watch`.
++	if path == Path::new("/dev/null") {
++		return Ok(());
++	}
++	// Anything wrong with the path is reported when it's watched.
++	let Ok(metadata) = tokio::fs::metadata(path).await else {
++		return Ok(());
++	};
++	let kind = metadata.file_type();
++	if kind.is_char_device() || kind.is_block_device() {
++		return Err(miette::miette!(
++			help = "to react to a device appearing or going away, watch the directory it's in, with --watch-non-recursive and --filter",
++			"cannot watch {path:?}, as it is a device"
++		));
++	}
++	Ok(())
++}
++
++#[cfg(not(unix))]
++#[allow(clippy::unused_async)]
++async fn refuse_device(_path: &Path) -> Result<()> {
++	Ok(())
++}
++
+ #[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+ pub enum FsEvent {
+ 	Access,
+@@ -541,6 +574,15 @@ mod tests {
+ 	use super::*;
+ 	use crate::args::Args;
+ 
++	#[cfg(unix)]
++	#[tokio::test]
++	async fn devices_are_refused_except_the_one_for_watching_nothing() {
++		assert!(refuse_device(Path::new("/dev/zero")).await.is_err());
++		assert!(refuse_device(Path::new("/dev/null")).await.is_ok());
++		assert!(refuse_device(Path::new("/dev")).await.is_ok());
++		assert!(refuse_device(Path::new("/does-not-exist")).await.is_ok());
++	}
++
+ 	/// The origin is an ancestor of the workdir here, so the two resolutions differ.
+ 	#[tokio::test]
+ 	async fn relative_watched_paths_resolve_against_the_workdir() {
+diff --git a/crates/cli/src/config.rs b/crates/cli/src/config.rs
+index 42ebaea..18cd470 100644
+--- a/crates/cli/src/config.rs
++++ b/crates/cli/src/config.rs
+@@ -17,7 +17,7 @@ use std::{
+ };
+ 
+ use clearscreen::ClearScreen;
+-use miette::{IntoDiagnostic, Report, Result};
++use miette::{IntoDiagnostic, Result};
+ use notify_rust::Notification;
+ use termcolor::{Color, ColorChoice, ColorSpec, StandardStream, WriteColor};
+ use tokio::{process::Command as TokioCommand, time::sleep};
+@@ -81,6 +81,22 @@ struct RuntimeErrorSampler {
+ 	capacity: usize,
+ }
+ 
++/// An error and its causes, on one line.
++fn describe_error(error: &dyn std::error::Error) -> String {
++	let mut message = error.to_string();
++	let mut cause = error.source();
++	while let Some(error) = cause {
++		let text = error.to_string();
++		// Some errors include their cause in their own text.
++		if !message.contains(&text) {
++			message.push_str(": ");
++			message.push_str(&text);
++		}
++		cause = error.source();
++	}
++	message
++}
++
+ impl RuntimeErrorSampler {
+ 	fn new(interval: Duration, capacity: usize) -> Self {
+ 		Self {
+@@ -158,11 +174,12 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 			return;
+ 		}
+ 
++		let message = describe_error(&err.error);
+ 		let should_emit = {
+ 			let mut sampler = runtime_error_sampler
+ 				.lock()
+ 				.unwrap_or_else(std::sync::PoisonError::into_inner);
+-			sampler.should_emit(err.error.to_string(), Instant::now())
++			sampler.should_emit(message.clone(), Instant::now())
+ 		};
+ 		if !should_emit {
+ 			return;
+@@ -172,7 +189,7 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 			eprintln!("[[{:?}]]", err.error);
+ 		}
+ 
+-		eprintln!("[[Error (not fatal)]]\n{}", Report::new(err.error));
++		eprintln!("[[Error (not fatal)]]\n{message}");
+ 	});
+ 
+ 	config.pathset(args.filtering.paths.clone());
+@@ -1101,9 +1118,17 @@ mod on_busy_signal_tests {
+ 
+ #[cfg(test)]
+ mod runtime_error_sampler_tests {
+-	use std::time::{Duration, Instant};
++	use std::{
++		io,
++		time::{Duration, Instant},
++	};
++
++	use watchexec::{
++		error::{FsWatcherError, RuntimeError},
++		sources::fs::Watcher,
++	};
+ 
+-	use super::RuntimeErrorSampler;
++	use super::{describe_error, RuntimeErrorSampler};
+ 
+ 	const WINDOW: Duration = Duration::from_secs(1);
+ 
+@@ -1111,6 +1136,24 @@ mod runtime_error_sampler_tests {
+ 		sampler.should_emit(message.to_string(), now)
+ 	}
+ 
++	#[test]
++	fn descriptions_say_what_was_refused_and_why() {
++		let error = |path: &str| {
++			describe_error(&RuntimeError::FsWatcher {
++				kind: Watcher::Native,
++				err: FsWatcherError::PathScan {
++					path: path.into(),
++					err: io::Error::new(io::ErrorKind::PermissionDenied, "not allowed"),
++				},
++			})
++		};
++		assert_eq!(
++			error("/a"),
++			r#"Native fs watcher error: while scanning "/a": not allowed"#
++		);
++		assert_ne!(error("/a"), error("/b"), "each path is reported");
++	}
++
+ 	#[test]
+ 	fn first_occurrence_emits_and_duplicate_suppresses() {
+ 		let now = Instant::now();
+diff --git a/crates/lib/src/sources/fs.rs b/crates/lib/src/sources/fs.rs
+index 2591325..57106b3 100644
+--- a/crates/lib/src/sources/fs.rs
++++ b/crates/lib/src/sources/fs.rs
+@@ -152,6 +152,7 @@ enum Topology {
+ 	Remove(PathBuf),
+ 	Rename { from: PathBuf, to: PathBuf },
+ 	Ambiguous(PathBuf),
++	Metadata(PathBuf),
+ 	Rescan,
+ }
+ 
+@@ -527,6 +528,7 @@ impl WorkerState {
+ 			Topology::Remove(path) => recursor.topology_remove(path),
+ 			Topology::Rename { from, to } => recursor.topology_rename(from, to),
+ 			Topology::Ambiguous(path) => recursor.topology_ambiguous(path),
++			Topology::Metadata(path) => recursor.topology_metadata(&path),
+ 			Topology::Rescan => recursor.rescan(),
+ 		}
+ 	}
+@@ -846,6 +848,9 @@ fn topology_messages(event: &notify::Event) -> Vec<Topology> {
+ 		EventKind::Modify(ModifyKind::Name(_)) | EventKind::Any | EventKind::Other => {
+ 			changes.extend(event.paths.iter().cloned().map(Topology::Ambiguous));
+ 		}
++		EventKind::Modify(ModifyKind::Metadata(_)) => {
++			changes.extend(event.paths.iter().cloned().map(Topology::Metadata));
++		}
+ 		_ => {}
+ 	}
+ 
+diff --git a/crates/lib/src/sources/fs/recursor.rs b/crates/lib/src/sources/fs/recursor.rs
+index c64d3c0..5aec3d9 100644
+--- a/crates/lib/src/sources/fs/recursor.rs
++++ b/crates/lib/src/sources/fs/recursor.rs
+@@ -206,6 +206,11 @@ enum ExplicitRootState {
+ 	Unsafe,
+ }
+ 
++/// Whether the system refused, which trying again won't change until someone changes permissions.
++fn permission_denied(error: &notify::Error) -> bool {
++	matches!(&error.kind, notify::ErrorKind::Io(error) if error.kind() == io::ErrorKind::PermissionDenied)
++}
++
+ const fn path_not_found(error: &notify::Error) -> bool {
+ 	matches!(error.kind, notify::ErrorKind::PathNotFound)
+ }
+@@ -257,6 +262,9 @@ pub(super) struct Recursor {
+ 	resource_reported: bool,
+ 	skipped_additions: HashSet<PathBuf>,
+ 	addition_failures: HashMap<PathBuf, u8>,
++	/// Directories and files we weren't allowed to watch, read, or look inside. Tried again when
++	/// their metadata changes.
++	refused: HashSet<PathBuf>,
+ 	retry_candidates: HashSet<(Root, PathBuf)>,
+ 	retry_roots: HashSet<Root>,
+ 	removed_prefixes: HashSet<PathBuf>,
+@@ -314,6 +322,7 @@ impl Recursor {
+ 			resource_reported: false,
+ 			skipped_additions: HashSet::new(),
+ 			addition_failures: HashMap::new(),
++			refused: HashSet::new(),
+ 			retry_candidates: HashSet::new(),
+ 			retry_roots: HashSet::new(),
+ 			removed_prefixes: HashSet::new(),
+@@ -627,6 +636,19 @@ impl Recursor {
+ 		}
+ 	}
+ 
++	/// The metadata of a path changed, so it may have become accessible.
++	pub(super) fn topology_metadata(&mut self, path: &Path) {
++		if self.refused.is_empty() || !self.is_managed() {
++			return;
++		}
++		let path = self.absolute(path);
++		for path in self.projected_topology_paths(&path) {
++			if self.refused.contains(&path) {
++				self.topology_create_one(path);
++			}
++		}
++	}
++
+ 	pub(super) fn topology_ambiguous(&mut self, path: PathBuf) {
+ 		if !self.is_managed() {
+ 			return;
+@@ -685,6 +707,8 @@ impl Recursor {
+ 			.retain(|candidate| !candidate.starts_with(path));
+ 		self.addition_failures
+ 			.retain(|candidate, _| !candidate.starts_with(path));
++		self.refused
++			.retain(|candidate| !candidate.starts_with(path));
+ 	}
+ 
+ 	fn requeue_guarded_roots_below(&mut self, path: &Path) {
+@@ -788,6 +812,7 @@ impl Recursor {
+ 		self.resource_reported = false;
+ 		self.skipped_additions.clear();
+ 		self.addition_failures.clear();
++		self.refused.clear();
+ 		self.rebuild_exclusions.clear();
+ 		self.refresh_tombstones = true;
+ 		self.restart_epoch_work();
+@@ -959,6 +984,10 @@ impl Recursor {
+ 						}
+ 						self.replay_desired.insert(identity, replay);
+ 					} else {
++						let refused = permission_denied(&error);
++						if refused {
++							self.refused.insert(attempted.clone());
++						}
+ 						let failures = self.addition_failures.entry(attempted.clone()).or_default();
+ 						*failures = failures.saturating_add(1);
+ 						result.errors.extend(notify_multi_path_errors(
+@@ -967,7 +996,7 @@ impl Recursor {
+ 							error,
+ 							false,
+ 						));
+-						if *failures >= 2 {
++						if refused || *failures >= 2 {
+ 							self.skipped_additions.insert(attempted);
+ 						} else {
+ 							self.replay_desired.insert(identity, replay);
+@@ -1464,6 +1493,10 @@ impl Recursor {
+ 	}
+ 
+ 	fn recheck_guarded_root(&mut self, root: Root, result: &mut StepResult) {
++		if self.refused.contains(&root.path) {
++			self.retry_roots.insert(root);
++			return;
++		}
+ 		match self.classify_explicit_root(&root.path) {
+ 			Ok(ExplicitRootState::Entry(_)) => {
+ 				self.removed_prefixes
+@@ -1493,6 +1526,11 @@ impl Recursor {
+ 			return;
+ 		}
+ 
++		if self.refused.contains(&root.path) {
++			self.ensure_guard(root, result);
++			return;
++		}
++
+ 		let tombstoned = self
+ 			.removed_prefixes
+ 			.iter()
+@@ -1532,6 +1570,7 @@ impl Recursor {
+ 			let mut ancestor = root.path.parent().map(Path::to_owned);
+ 			while let Some(path) = ancestor {
+ 				match self.scanner.classify(&path, true) {
++					Ok(EntryKind::Directory(_)) if self.refused.contains(&path) => {}
+ 					Ok(EntryKind::Directory(identity)) => {
+ 						// Metadata at processing time is authoritative after an atomic
+ 						// exchange, even if a From/Remove callback tombstoned this guard.
+@@ -1558,6 +1597,7 @@ impl Recursor {
+ 			prefixes.reverse();
+ 			for path in prefixes {
+ 				match self.scanner.classify(&path, false) {
++					Ok(EntryKind::Directory(_)) if self.refused.contains(&path) => {}
+ 					Ok(EntryKind::Directory(identity)) => {
+ 						let replaced = self.removed_prefixes.remove(&path);
+ 						found = Some((path, Identity::Canonical(identity), replaced));
+@@ -1695,6 +1735,10 @@ impl Recursor {
+ 							});
+ 						}
+ 					} else {
++						let refused = permission_denied(&error);
++						if refused {
++							self.refused.insert(path.clone());
++						}
+ 						let failures = self.addition_failures.entry(path.clone()).or_default();
+ 						*failures = failures.saturating_add(1);
+ 						result.errors.extend(notify_multi_path_errors(
+@@ -1703,8 +1747,13 @@ impl Recursor {
+ 							error,
+ 							false,
+ 						));
+-						if *failures >= 2 {
++						if refused || *failures >= 2 {
+ 							self.skipped_additions.insert(path);
++							if refused {
++								// Guard from further up, as that's where a change of permissions
++								// will be reported.
++								self.work.push_front(Work::Guard(root));
++							}
+ 						} else {
+ 							result.rebuild_backend = true;
+ 						}
+@@ -1954,6 +2003,10 @@ impl Recursor {
+ 					});
+ 				}
+ 			}
++			AddResult::Skipped if self.refused.contains(&root.path) => {
++				self.retry_roots.insert(root.clone());
++				self.ensure_guard(root, result);
++			}
+ 			AddResult::Skipped | AddResult::Rebuild => {
+ 				self.retry_roots.insert(root);
+ 			}
+@@ -1966,6 +2019,13 @@ impl Recursor {
+ 		}
+ 	}
+ 
++	/// Remembers a directory that we can't read or look inside.
++	fn note_refused(&mut self, path: Option<&Path>, error: &io::Error) {
++		if error.kind() == io::ErrorKind::PermissionDenied {
++			self.refused.extend(path.map(Path::to_owned));
++		}
++	}
++
+ 	fn retry_transient_candidate(&mut self, root: &Root, path: &Path, transient_retries: u8) {
+ 		self.retry_candidates
+ 			.remove(&(root.clone(), path.to_owned()));
+@@ -2017,6 +2077,7 @@ impl Recursor {
+ 				return;
+ 			}
+ 			Err(error) => {
++				self.note_refused(path.parent(), &error);
+ 				result.errors.push(self.scan_error(path.clone(), error));
+ 				self.retry_transient_candidate(&root, &path, transient_retries);
+ 				return;
+@@ -2157,6 +2218,7 @@ impl Recursor {
+ 				}
+ 			}
+ 			Err(error) => {
++				self.note_refused(Some(&path), &error);
+ 				result.errors.push(self.scan_error(path.clone(), error));
+ 				self.retry_candidates.remove(&(root.clone(), path.clone()));
+ 				self.retry_transient_scan(&root, &path, transient_retries);
+@@ -2218,7 +2280,8 @@ impl Recursor {
+ 						.iter()
+ 						.filter(|(root, generation)| {
+ 							**generation == self.epoch
+-								&& root.recursive && self.roots.contains(*root)
++								&& root.recursive
++								&& self.roots.contains(*root)
+ 						})
+ 						.map(|(root, _)| root.clone()),
+ 				);
+@@ -2324,6 +2387,10 @@ impl Recursor {
+ 					}
+ 					AddResult::Skipped
+ 				} else {
++					let refused = permission_denied(&error);
++					if refused {
++						self.refused.insert(path.clone());
++					}
+ 					let failures = self.addition_failures.entry(path.clone()).or_default();
+ 					*failures = failures.saturating_add(1);
+ 					result.errors.extend(notify_multi_path_errors(
+@@ -2332,7 +2399,7 @@ impl Recursor {
+ 						error,
+ 						false,
+ 					));
+-					if *failures >= 2 {
++					if refused || *failures >= 2 {
+ 						self.skipped_additions.insert(path);
+ 						AddResult::Skipped
+ 					} else {
+@@ -2688,6 +2755,7 @@ mod tests {
+ 		resource_failure: Option<PathBuf>,
+ 		path_not_found_failures: HashMap<PathBuf, usize>,
+ 		generic_failures: HashMap<PathBuf, usize>,
++		refused: HashSet<PathBuf>,
+ 		generic_unwatch_failures: HashMap<PathBuf, usize>,
+ 		batch_commit_failures: usize,
+ 		watch_not_found: HashSet<PathBuf>,
+@@ -2698,6 +2766,10 @@ mod tests {
+ 	fn fake_watch(state: &mut FakeBackendState, path: &Path) -> notify::Result<()> {
+ 		if state.resource_failure.as_deref() == Some(path) {
+ 			Err(notify::Error::new(ErrorKind::MaxFilesWatch))
++		} else if state.refused.contains(path) {
++			return Err(
++				notify::Error::io(io::ErrorKind::PermissionDenied.into()).add_path(path.into())
++			);
+ 		} else if let Some(remaining) = state.path_not_found_failures.get_mut(path) {
+ 			if *remaining > 0 {
+ 				*remaining -= 1;
+@@ -5202,6 +5274,85 @@ mod tests {
+ 		assert!(!recursor.skipped_additions.contains(Path::new("/root")));
+ 	}
+ 
++	#[test]
++	fn refused_descendants_do_not_rebuild_and_are_retried_when_metadata_changes() {
++		let (mut recursor, backend, scanner) = fixture();
++		for path in ["/root", "/root/a", "/root/b", "/root/c", "/root/a/inside"] {
++			directory(&scanner, path);
++		}
++		entries(&scanner, "/root", &["/root/a", "/root/b", "/root/c"]);
++		entries(&scanner, "/root/a", &["/root/a/inside"]);
++		for path in ["/root/a", "/root/b"] {
++			backend.lock().unwrap().refused.insert(path.into());
++		}
++		recursor.reconcile(&[WatchedPath::recursive("/root")], filter([]));
++		// `drain` fails if a rebuild is asked for.
++		let errors = drain(&mut recursor);
++		assert_eq!(errors.len(), 2, "each refusal is reported once");
++		assert_eq!(watched(&backend, "/root/c"), 1);
++
++		recursor.topology_metadata(Path::new("/root/c"));
++		assert!(!recursor.has_work(), "nothing was refused there");
++
++		backend.lock().unwrap().refused.remove(Path::new("/root/a"));
++		recursor.topology_metadata(Path::new("/root/a"));
++		assert!(drain(&mut recursor).is_empty());
++		assert!(recursor.logical.contains_key(Path::new("/root/a")));
++		assert!(recursor.logical.contains_key(Path::new("/root/a/inside")));
++		assert!(!recursor.logical.contains_key(Path::new("/root/b")));
++
++		// Still refused, so it's reported again, once.
++		recursor.topology_metadata(Path::new("/root/b"));
++		assert_eq!(drain(&mut recursor).len(), 1);
++	}
++
++	#[test]
++	fn refused_root_is_guarded_and_retried_when_metadata_changes() {
++		let (mut recursor, backend, scanner) = fixture();
++		for path in ["/a", "/a/b", "/a/b/root"] {
++			directory(&scanner, path);
++		}
++		for path in ["/a/b", "/a/b/root"] {
++			backend.lock().unwrap().refused.insert(path.into());
++		}
++		recursor.reconcile(&[WatchedPath::recursive("/a/b/root")], filter([]));
++		assert_eq!(drain(&mut recursor).len(), 2);
++		assert_eq!(
++			recursor.root_guards.values().next(),
++			Some(&PathBuf::from("/a")),
++			"the closest directory that can be watched"
++		);
++
++		backend.lock().unwrap().refused.clear();
++		recursor.topology_metadata(Path::new("/a/b"));
++		assert!(drain(&mut recursor).is_empty());
++		assert!(recursor.logical.contains_key(Path::new("/a/b/root")));
++	}
++
++	#[test]
++	fn unreadable_directory_is_scanned_again_when_metadata_changes() {
++		let (mut recursor, _backend, scanner) = fixture();
++		for path in ["/root", "/root/a", "/root/a/inside"] {
++			directory(&scanner, path);
++		}
++		entries(&scanner, "/root", &["/root/a"]);
++		entries(&scanner, "/root/a", &["/root/a/inside"]);
++		scanner
++			.lock()
++			.unwrap()
++			.classify_errors
++			.insert("/root/a/inside".into());
++		recursor.reconcile(&[WatchedPath::recursive("/root")], filter([]));
++		assert!(!drain(&mut recursor).is_empty());
++		assert!(recursor.logical.contains_key(Path::new("/root/a")));
++		assert!(!recursor.logical.contains_key(Path::new("/root/a/inside")));
++
++		scanner.lock().unwrap().classify_errors.clear();
++		recursor.topology_metadata(Path::new("/root/a"));
++		assert!(drain(&mut recursor).is_empty());
++		assert!(recursor.logical.contains_key(Path::new("/root/a/inside")));
++	}
++
+ 	#[test]
+ 	fn recreated_descendant_clears_persistent_watch_suppression() {
+ 		let (mut recursor, backend, scanner) = fixture();
+-- 
+2.43.0
+

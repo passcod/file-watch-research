@@ -8,7 +8,9 @@ written by Claude, and nobody has reviewed them yet, unless the state says other
 | --- | --- | --- | --- |
 | [notify-rename-paths](notify-rename-paths) | Notify | notify-rs/notify#1152 | Picked up: branch `inotify-rename-paths` in notify-rs/notify, no pull request yet |
 | [notify-debouncer-seal](notify-debouncer-seal) | Notify | notify-rs/notify#1153 | Prototype, to discuss first |
+| [notify-fsevents-removal](notify-fsevents-removal) | Notify | main | Ready to review |
 | [watchexec-event-bursts](watchexec-event-bursts) | Watchexec | main | Picked up: branch `keep-events-in-bursts` in watchexec/watchexec, no pull request yet |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Prototype |
+| [watchexec-refused-paths](watchexec-refused-paths) | Watchexec | main | Ready to review: branch `refused-paths` in watchexec/watchexec |
 
 When something is picked up or submitted, please say so here.

@@ -29,6 +29,8 @@ jobs:
         include:
           - os: ubuntu-latest
             notify: { name: pr1152, rev: 9b81c385b1411cfee21eec0c97c413a3f8afd78a }
+          - os: macos-latest
+            notify: { name: fsevents-removal, patch: handoffs/notify-fsevents-removal/removal.patch }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -47,6 +49,22 @@ jobs:
         env:
           REV: ${{ inputs.rev || matrix.notify.rev }}
         run: perl -pi -e 's/rev = "[^"]*"/rev = "$ENV{REV}"/' Cargo.toml
+      - name: Use Notify with a patch
+        if: matrix.notify.patch
+        env:
+          PATCH: ${{ matrix.notify.patch }}
+        run: |
+          rev=$(perl -ne 'print $1 if /^notify = .*rev = "([^"]*)"/' Cargo.toml)
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
+          git -C "$RUNNER_TEMP/notify" checkout -q "$rev"
+          git -C "$RUNNER_TEMP/notify" apply "$GITHUB_WORKSPACE/$PATCH"
+          {
+            echo; echo '[patch."https://github.com/notify-rs/notify"]'
+            for crate in notify notify-types notify-debouncer-full file-id; do
+              echo "$crate = { path = \"$RUNNER_TEMP/notify/$crate\" }"
+            done
+          } >> Cargo.toml
+          cd "$RUNNER_TEMP/notify" && cargo test -p notify --lib fsevent 2>&1 | tail -40
       - run: cargo build --release
       - name: Run
         run: |
