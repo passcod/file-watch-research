@@ -1,0 +1,37 @@
+notify = { git = "https://github.com/notify-rs/notify", rev = "f3cabaa6fb31aefb0ce654ccfa69614e34a23cb3" }
+
+macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              129 of 877
+
+macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              33 of 648
+
+macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              108 of 525
+
+macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 1034

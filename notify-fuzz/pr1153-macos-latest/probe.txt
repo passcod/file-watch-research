@@ -1,4 +1,4 @@
-notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+notify = { git = "https://github.com/notify-rs/notify", rev = "f3cabaa6fb31aefb0ce654ccfa69614e34a23cb3" }
 
 create a file, 0 ms apart
     Create(File) a

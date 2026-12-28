@@ -1,0 +1,153 @@
+notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+
+create a file, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+
+create a directory and a file in it, 0 ms apart
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+
+create a directory and a file in it, 300 ms apart
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+
+write to a file, 0 ms apart
+    Create(File) a
+    Modify(Metadata(Any)) a
+    Modify(Data(Content)) a
+
+delete a file and create it again, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+delete a file and create it again, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+create, delete, and create, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+create, delete, and create, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+create and delete, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+
+create and delete, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+
+replace a file by a directory, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(Folder) a
+
+replace a file by a directory, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(Folder) a
+
+rename a file, 0 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+
+rename over a file, 0 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+    Create(File) b
+    Modify(Name(Any)) b
+    Modify(Data(Content)) b
+
+rename over a file, then rename it, 0 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Create(File) b
+    Modify(Name(Any)) b
+    Modify(Data(Content)) b
+    Modify(Name(Any)) b
+    Modify(Name(Any)) c
+
+rename over a file, then rename it, 300 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+    Create(File) b
+    Modify(Name(Any)) b
+    Modify(Data(Content)) b
+    Modify(Name(Any)) b
+    Modify(Name(Any)) c
+
+rename a file there and back, 0 ms apart
+    Modify(Name(Any)) b
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+
+rename a file there and back, 300 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+    Modify(Name(Any)) b
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+
+rename a directory, 0 ms apart
+    Create(Folder) d
+    Modify(Name(Any)) d
+    Modify(Name(Any)) e
+
+delete a directory, 0 ms apart
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+    Remove(File) d/f
+    Create(Folder) d
+    Remove(Folder) d
+
+create a directory and rename it, 0 ms apart
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+    Create(Folder) d
+    Modify(Name(Any)) d
+    Modify(Name(Any)) e
+
+create a directory and rename it, 300 ms apart
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+    Create(Folder) d
+    Modify(Name(Any)) d
+    Modify(Name(Any)) e

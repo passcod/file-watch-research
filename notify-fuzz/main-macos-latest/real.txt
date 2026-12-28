@@ -7,7 +7,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              131 of 881
+  creations reported again:              128 of 878
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -16,7 +16,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              42 of 656
+  creations reported again:              39 of 653
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -25,13 +25,24 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              103 of 520
+  creations reported again:              106 of 523
 
-macos aarch64, 100 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
+seed 93: [Mkdir("a"), Mkdir("c"), Write("a/c"), Rename("a", "c"), Write("b"), Write("c/c")]
+    Create(Folder) 
+    Create(Folder) c
+    Create(File) a/c
+    Modify(Name(Any)) c
+    Create(File) b
+    Modify(Metadata(Any)) c/c
+    Modify(Data(Content)) c/c
+    Create(File) last
+  missing [], phantom ["a/c"]
+
+macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
-  runs where something was left over:    0
+  runs where something was left over:    1
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 341
+  creations reported again:              0 of 1033
