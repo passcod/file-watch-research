@@ -66,6 +66,10 @@ jobs:
             "$bin/real" --runs 300 --debounce 50 --show 6
             "$bin/real" --runs 150 --outside --debounce 50 --show 3
           } > ../out/real.txt 2>&1
+          {
+            grep '^notify = ' Cargo.toml
+            "$bin/replay" $(tr -d '\r' < cases.txt | sed 's/$/ --/')
+          } > ../out/replay.txt 2>&1
       - name: Show
         if: always()
         run: cat ../out/*.txt || true

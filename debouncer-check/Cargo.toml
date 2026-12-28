@@ -1,0 +1,18 @@
+[package]
+name = "debouncer-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Keep `rev` the same as in ../notify-fuzz.
+[dependencies]
+file-id = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+notify-fuzz = { path = "../notify-fuzz" }
+notify-types = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+log = "0.4"
+rustc-hash = "2"
+walkdir = "2"
+
+[profile.release]
+debug = 1

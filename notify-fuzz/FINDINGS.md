@@ -22,9 +22,14 @@ Rename `c` over `a`, then `a` to `b`: it reports `c` to `b`, and `a` seems to be
 Linux and macOS the events don't say that something was replaced, so this needs a decision. The same
 happens when a file is moved in over `b` and then renamed: `b` seems to be still there.
 
-**Debouncer: an event is lost when its path is used again after a parent moved.** Made-up events
-only. Create `b/a`, rename `b` to `c/b`, create `b`, and rename `c` to `b/a`: the creation of the
-file is never reported.
+**Debouncer: events are lost or misplaced when a renamed path is used again.** Seen on Linux, on
+main and with notify-rs/notify#1153. For example, `touch dist/app && mv dist old && mkdir dist &&
+touch dist/app` never reports the new `dist/app`. `debouncer-check` found this and others, which are
+in [`cases.txt`](cases.txt). A design that fixes them is in
+[handoffs/notify-debouncer-seal](../handoffs/notify-debouncer-seal).
+
+**Debouncer: removing a directory drops the events of what was moved out of it.** Seen on Linux.
+Write `a/a/f`, `mv a/a b`, and `rm -r a`: `b/f` is never reported.
 
 ## Looked at, and not a problem so far
 

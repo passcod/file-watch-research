@@ -19,6 +19,8 @@ What it has found so far is in [FINDINGS.md](FINDINGS.md).
   where the tree is right but only the debouncer reported an entry before its directory. The
   contract allows the last one, but it's awkward for a consumer.
 - `probe` prints what the platform reports for a few fixed operations.
+- `replay` does the operations given to it, and prints what the debouncer reports. `cases.txt` has
+  what [`debouncer-check`](../debouncer-check) found.
 - `after_rename` counts how often a file gets the old path of a directory which was just renamed.
 
 ```sh

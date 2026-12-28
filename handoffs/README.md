@@ -7,6 +7,7 @@ written by Claude, and nobody has reviewed them yet, unless the state says other
 | Folder | Project | Applies to | State |
 | --- | --- | --- | --- |
 | [notify-rename-paths](notify-rename-paths) | Notify | notify-rs/notify#1152 | Picked up: branch `inotify-rename-paths` in notify-rs/notify, no pull request yet |
+| [notify-debouncer-seal](notify-debouncer-seal) | Notify | notify-rs/notify#1153 | Prototype, to discuss first |
 | [watchexec-event-bursts](watchexec-event-bursts) | Watchexec | main | Ready to review |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Prototype |
 

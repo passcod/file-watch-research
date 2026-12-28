@@ -1,0 +1,13 @@
+write:a write:b watch mv:a:b gap mv:b:a gap
+mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
+write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
+write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
+mkdir:a watch mkdir:a/a gap mv:a:b gap mkdir:a gap rm:a gap
+mkdir:a watch write:a/a gap mv:a:b gap mkdir:a gap write:a/a gap
+mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
+mkdir:a mkdir:a/a watch write:a/a/a gap mv:a/a:b gap rm:a gap
+mkdir:a write:a/a watch rm:a gap mkdir:a gap mv:a:b gap
+mkdir:a watch mv:a:b gap write:b/a gap mv:b:a gap
+mkdir:a write:a/a watch mv:a:b gap rm:b/a gap mv:b:a gap
+mkdir:a write:a/a watch mkdir:b gap mv:a:b/a gap mv:b:a gap
+mkdir:a write:a/a watch mv:a/a:a/b gap mkdir:a/a gap mv:a:b gap
