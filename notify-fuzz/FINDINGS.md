@@ -1,0 +1,39 @@
+# Findings
+
+Counts are for Notify at `8b60b15` (just after 9.0.1) unless noted. "Seen" means that real events
+showed it, not only made-up ones.
+
+## Open
+
+**Windows: a file which is created again after a rename is lost by the debouncer.** Seen.
+Create `b`, rename it to `a`, and create a new `b`, as when rotating a log. The new `b` is never
+reported. If the new `b` exists before the debouncer handles the first events, the file ID it
+caches for `b` is the new one, so it can't pair the rename. It then skips the second creation as a
+duplicate of the first. [`debouncer-recreated-path.patch`](patches/debouncer-recreated-path.patch)
+fixes this: in 6,000 made-up Windows runs with late events, failures went from 47 to 6, on top of
+notify-rs/notify#1153.
+
+**Windows: moving a directory into another one says nothing about its contents.** Seen. It arrives
+as a removal and a creation, not as a rename, so a consumer can't tell that the "new" directory
+may already have something in it. Either the contract asks consumers to list new directories, or
+Notify does it for them.
+
+**Debouncer: a rename over a file, then of that file, loses the removal.** Seen on Linux.
+Rename `c` over `a`, then `a` to `b`: it reports `c` to `b`, and `a` seems to be still there. On
+Linux and macOS the events don't say that something was replaced, so this needs a decision.
+
+**Debouncer: an event is lost when its path is used again after a parent moved.** Made-up events
+only. Create `b/a`, rename `b` to `c/b`, create `b`, and rename `c` to `b/a`: the creation of the
+file is never reported.
+
+## Looked at, and not a problem so far
+
+**macOS: one notification for a deletion and a new creation.** Apple's documentation allows it, and
+it would make Notify report the creation first and the removal last. It wasn't seen in the probes
+or in 400 fuzz runs on a current macOS: flags were joined up to a removal, and the next creation
+came separately. Older versions may differ. `--merge` still has this behaviour.
+
+## Submitted
+
+- notify-rs/notify#1152: files in new directories on Linux.
+- notify-rs/notify#1153: events below renamed directories in the debouncer.

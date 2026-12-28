@@ -81,7 +81,9 @@ impl Follower {
         self.tree.retain(|known| !known.starts_with(path));
     }
 
+    /// Something else may have been here before, so nothing which was known below it is kept.
     fn arrive(&mut self, path: &Path) {
+        self.remove(path);
         self.insert(path);
         self.tree.extend(list(path));
     }

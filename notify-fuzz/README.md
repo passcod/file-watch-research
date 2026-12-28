@@ -8,6 +8,8 @@ Checks Notify against this working contract:
 Each tool does random operations in a temporary directory, and compares the disk with the tree of
 a consumer which only follows the events.
 
+What it has found so far is in [FINDINGS.md](FINDINGS.md).
+
 ## Tools
 
 - `real` uses the platform's own watcher. It's a race by nature, so counts vary between runs.
@@ -32,9 +34,8 @@ Awkward behaviour which `synthetic` can add:
 | Option | Effect |
 | --- | --- |
 | `--late N` | deliver events in groups, about one operation in N |
-| `--merge` | FSEvents: join a path's changes in a group into one notification |
-| `--sticky` | FSEvents: sometimes repeat flags which were already delivered |
-| `--duplicate` | deliver some events twice |
+| `--merge` | FSEvents: join a path's changes into one notification even across a removal, which is allowed but hasn't been seen |
+| `--duplicate` | deliver some creations and modifications twice |
 | `--overflow` | sometimes lose a whole group, and send a rescan notice |
 
 ## Testing a branch

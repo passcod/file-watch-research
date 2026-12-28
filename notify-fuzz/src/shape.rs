@@ -39,11 +39,11 @@ impl FromStr for Platform {
 pub struct Faults {
     /// Deliver events up to this many operations late, or 0 for at once.
     pub late: u64,
-    /// FSEvents: join the changes to one path in a delivery into one notification.
+    /// FSEvents: join changes to one path into one notification even across a removal. The
+    /// documentation allows it, but it hasn't been seen on a real Mac.
     pub merge: bool,
-    /// FSEvents: sometimes repeat flags which were already delivered for the path.
-    pub sticky: bool,
-    /// Deliver some events twice.
+    /// Deliver some creations and modifications twice. Renames and removals aren't repeated, as no
+    /// backend is known to do that.
     pub duplicate: bool,
     /// Sometimes lose a whole delivery, and send a rescan notice instead.
     pub overflow: bool,
@@ -55,7 +55,8 @@ pub struct Shape {
     faults: Faults,
     rng: Rng,
     cookie: usize,
-    delivered: HashMap<PathBuf, Flags>,
+    /// FSEvents: the flags of each path since it was last removed.
+    history: HashMap<PathBuf, Flags>,
 }
 
 /// The FSEvents flags which matter here.
@@ -110,7 +111,7 @@ impl Shape {
             faults,
             rng: Rng::new(seed ^ 0xFA17),
             cookie: 0,
-            delivered: HashMap::new(),
+            history: HashMap::new(),
         }
     }
 
@@ -142,7 +143,11 @@ impl Shape {
         }
         let mut repeated = vec![];
         for event in events {
-            if self.rng.one_in(6) {
+            let repeatable = matches!(
+                event.kind,
+                EventKind::Create(_) | EventKind::Modify(ModifyKind::Data(_) | ModifyKind::Any)
+            );
+            if repeatable && self.rng.one_in(6) {
                 repeated.push(event.clone());
             }
             repeated.push(event);
@@ -175,6 +180,7 @@ impl Shape {
 
     fn windows(&self, change: &Change) -> Vec<Event> {
         let modified = |path: &Path| event(EventKind::Modify(ModifyKind::Any), path);
+        let removed = |path: &Path| event(EventKind::Remove(RemoveKind::Any), path);
         // Changing a directory's entries also modifies the directory.
         let parent = |path: &Path| {
             path.parent()
@@ -187,24 +193,31 @@ impl Shape {
                 .chain(parent(path))
                 .collect(),
             Change::Written { path } => vec![modified(path)],
-            Change::Removed { path, is_dir } => [event(remove(*is_dir), path)]
-                .into_iter()
-                .chain(parent(path))
-                .collect(),
+            Change::Removed { path, .. } => {
+                [removed(path)].into_iter().chain(parent(path)).collect()
+            }
             Change::Renamed {
                 from,
                 to,
                 is_dir,
                 replaced,
-            } => replaced
-                .then(|| event(remove(*is_dir), to))
-                .into_iter()
-                .chain([
-                    event(name(RenameMode::From), from),
-                    event(name(RenameMode::To), to),
-                ])
-                .chain(parent(to))
-                .collect(),
+            } => {
+                let halves = if from.parent() == to.parent() {
+                    [
+                        event(name(RenameMode::From), from),
+                        event(name(RenameMode::To), to),
+                    ]
+                } else {
+                    // A move to another directory isn't reported as a rename.
+                    [removed(from), event(create(*is_dir), to)]
+                };
+                replaced
+                    .then(|| removed(to))
+                    .into_iter()
+                    .chain(halves)
+                    .chain(parent(to))
+                    .collect()
+            }
         }
     }
 
@@ -252,8 +265,8 @@ impl Shape {
                 }
             };
             for (path, mut flags) in both {
-                if self.faults.merge
-                    && let Some(index) = notifications.iter().position(|(known, _)| known == path)
+                if let Some(index) = notifications.iter().position(|(known, _)| known == path)
+                    && (self.faults.merge || !notifications[index].1.removed)
                 {
                     let mut earlier = notifications.remove(index).1;
                     earlier.join(flags);
@@ -264,16 +277,12 @@ impl Shape {
         }
 
         let mut events = vec![];
-        for (path, mut flags) in notifications {
-            if self.faults.sticky {
-                let known = self.delivered.entry(path.clone()).or_default();
-                let new = flags;
-                if self.rng.one_in(3) {
-                    let is_dir = flags.is_dir;
-                    flags.join(*known);
-                    flags.is_dir = is_dir;
-                }
-                known.join(new);
+        for (path, new) in notifications {
+            // A notification also repeats the earlier flags of the same file.
+            let mut flags = self.history.remove(&path).unwrap_or_default();
+            flags.join(new);
+            if !flags.removed {
+                self.history.insert(path.clone(), flags);
             }
             // Notify splits a notification in this order: see `translate_flags_with`.
             let kinds = [

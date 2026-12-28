@@ -235,7 +235,6 @@ fn main() {
     let faults = Faults {
         late: args.value("--late", 0),
         merge: args.flag("--merge"),
-        sticky: args.flag("--sticky"),
         duplicate: args.flag("--duplicate"),
         overflow: args.flag("--overflow"),
     };
