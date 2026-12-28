@@ -1,0 +1,17 @@
+[package]
+name = "watchexec-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+[dependencies]
+async-priority-channel = "0.2"
+miette = "7"
+notify-fuzz = { path = "../notify-fuzz" }
+tokio = { version = "1", features = ["rt", "time", "sync", "macros", "test-util"] }
+watchexec = { git = "https://github.com/watchexec/watchexec", rev = "38d0b56" }
+watchexec-events = { git = "https://github.com/watchexec/watchexec", rev = "38d0b56" }
+
+[profile.release]
+debug = 1

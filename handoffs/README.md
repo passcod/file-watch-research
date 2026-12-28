@@ -12,5 +12,6 @@ written by Claude, and nobody has reviewed them yet, unless the state says other
 | [watchexec-event-bursts](watchexec-event-bursts) | Watchexec | main | Picked up: branch `keep-events-in-bursts` in watchexec/watchexec, no pull request yet |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Prototype |
 | [watchexec-refused-paths](watchexec-refused-paths) | Watchexec | main | Ready to review: branch `refused-paths` in watchexec/watchexec |
+| [watchexec-queued-events](watchexec-queued-events) | Watchexec | main | Ready to review: branch `queued-runs-get-every-event` in watchexec/watchexec |
 
 When something is picked up or submitted, please say so here.

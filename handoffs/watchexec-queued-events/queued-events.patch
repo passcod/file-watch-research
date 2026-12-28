@@ -1,0 +1,140 @@
+From 03ff12151887d94c590ab5d493875742d629ad6b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 21:03:51 +1300
+Subject: [PATCH] fix(cli): tell queued runs about every change since the last
+ run
+
+With --on-busy-update=queue, several changes during a run lead to one more run,
+but it was only told about the last batch of them. The others weren't in the
+events given to any run.
+
+Assisted-by: Claude Opus 5.6
+---
+ crates/cli/src/config.rs  | 17 +++++++++++-
+ crates/cli/tests/queue.rs | 54 +++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 70 insertions(+), 1 deletion(-)
+ create mode 100644 crates/cli/tests/queue.rs
+
+diff --git a/crates/cli/src/config.rs b/crates/cli/src/config.rs
+index 42ebaea..6135b87 100644
+--- a/crates/cli/src/config.rs
++++ b/crates/cli/src/config.rs
+@@ -7,6 +7,7 @@ use std::{
+ 	fs::File,
+ 	io::{IsTerminal, Write},
+ 	iter::once,
++	mem::take,
+ 	path::Path,
+ 	process::{ExitCode, Stdio},
+ 	sync::{
+@@ -299,6 +300,8 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 	);
+ 
+ 	let queued = Arc::new(AtomicBool::new(false));
++	// In the queue mode, events that no run has been told about yet.
++	let untold = Arc::new(Mutex::new(Vec::<Event>::new()));
+ 	let quit_again = Arc::new(AtomicU8::new(0));
+ 	let paused = Arc::new(AtomicBool::new(false));
+ 	let should_quit = Arc::new(AtomicBool::new(false));
+@@ -310,6 +313,7 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 		let command = command.clone();
+ 		let state = state.clone();
+ 		let queued = queued.clone();
++		let untold = untold.clone();
+ 		let quit_again = quit_again.clone();
+ 		let paused = paused.clone();
+ 		let should_quit = should_quit.clone();
+@@ -334,11 +338,18 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 				let events = action.events.clone();
+ 				job.set_spawn_hook({
+ 					let state = state.clone();
++					let untold = untold.clone();
+ 					let initial_display = initial_display.clone();
+ 					move |command, _| {
+ 						let add_envs = add_envs.clone();
+ 						let state = state.clone();
+-						let events = events.clone();
++						// A queued run stands for every action since the last one started.
++						let untold = take(&mut *untold.lock().unwrap());
++						let events = if untold.is_empty() {
++							events.clone()
++						} else {
++							untold.into()
++						};
+ 
+ 						if let Some(ref workdir) = workdir.as_ref() {
+ 							debug!(?workdir, "set command workdir");
+@@ -651,6 +662,10 @@ pub fn make_config(args: &Args, state: &State) -> Result<Config> {
+ 				show_events();
+ 				state.rerun_timer.cancel();
+ 
++				if matches!(on_busy, OnBusyUpdate::Queue) {
++					untold.lock().unwrap().extend(action.events.iter().cloned());
++				}
++
+ 				if let Some(delay) = delay_run {
+ 					trace!("delaying run by sleeping inside the job");
+ 					job.run_async(move |_| {
+diff --git a/crates/cli/tests/queue.rs b/crates/cli/tests/queue.rs
+new file mode 100644
+index 0000000..e8cc3b2
+--- /dev/null
++++ b/crates/cli/tests/queue.rs
+@@ -0,0 +1,54 @@
++#![cfg(unix)]
++
++use std::{collections::BTreeSet, fs, path::Path, time::Duration};
++
++use tokio::{
++	process::Command,
++	time::{sleep, timeout},
++};
++
++async fn wait_for(log: &Path, text: &str, count: usize) -> String {
++	timeout(Duration::from_secs(20), async {
++		loop {
++			let log = fs::read_to_string(log).unwrap_or_default();
++			if log.matches(text).count() >= count {
++				return log;
++			}
++			sleep(Duration::from_millis(20)).await;
++		}
++	})
++	.await
++	.unwrap_or_else(|_| panic!("expected {count} of {text:?}"))
++}
++
++#[tokio::test]
++async fn a_queued_run_is_told_about_every_change_since_the_last() {
++	let dir = tempfile::tempdir().unwrap();
++	let watched = dir.path().join("watched");
++	let log = dir.path().join("log");
++	fs::create_dir(&watched).unwrap();
++	let _child = Command::new(env!("CARGO_BIN_EXE_watchexec"))
++		.current_dir(dir.path())
++		.args(["--quiet", "--on-busy-update=queue", "--emit-events-to=file"])
++		.args(["--watch", "watched", "-n", "--", "sh", "-c"])
++		.arg("echo start >>log; cat $WATCHEXEC_EVENTS_FILE >>log; sleep 1; echo end >>log")
++		.kill_on_drop(true)
++		.spawn()
++		.unwrap();
++	wait_for(&log, "start", 1).await;
++
++	// While the first run is busy, and far enough apart to be separate actions.
++	for name in ["one", "two", "three"] {
++		fs::write(watched.join(name), "").unwrap();
++		sleep(Duration::from_millis(150)).await;
++	}
++
++	let log = wait_for(&log, "end", 2).await;
++	let queued = log.split("start\n").nth(2).expect("a second run");
++	let told: BTreeSet<_> = queued
++		.lines()
++		.filter_map(|line| line.rsplit_once("/watched/"))
++		.map(|(_, name)| name)
++		.collect();
++	assert_eq!(told, BTreeSet::from(["one", "two", "three"]));
++}
+-- 
+2.43.0
+
