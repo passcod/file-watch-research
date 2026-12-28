@@ -32,6 +32,8 @@ pub struct Follower {
     root: PathBuf,
     pub tree: Tree,
     pub rescans: usize,
+    /// Events which put something into a directory that wasn't known at the time.
+    pub early: usize,
 }
 
 impl Follower {
@@ -40,6 +42,7 @@ impl Follower {
             root: root.to_owned(),
             tree: list(root),
             rescans: 0,
+            early: 0,
         }
     }
 
@@ -73,8 +76,16 @@ impl Follower {
 
     fn insert(&mut self, path: &Path) {
         if path != self.root && path.starts_with(&self.root) {
+            self.check_parent(path);
             self.tree.insert(path.to_owned());
         }
+    }
+
+    fn check_parent(&mut self, path: &Path) {
+        let known = path
+            .parent()
+            .is_some_and(|parent| parent == self.root || self.tree.contains(parent));
+        self.early += usize::from(!known);
     }
 
     fn remove(&mut self, path: &Path) {
@@ -101,6 +112,7 @@ impl Follower {
             .collect();
         self.remove(from);
         self.remove(to);
+        self.check_parent(to);
         self.tree.extend::<Vec<PathBuf>>(moved);
     }
 }

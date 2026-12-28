@@ -5,7 +5,7 @@ use notify_debouncer_full::{DebounceEventResult, new_debouncer};
 use notify_fuzz::{
     args::Args,
     follow::{Follower, Tree, describe, difference, list},
-    ops::{Mix, Op, generate},
+    ops::{Mix, Op, generate, outside},
     rng::Rng,
 };
 use std::{
@@ -86,7 +86,11 @@ fn main() {
     let count = args.value("--ops", 24);
     // The longest wait between two operations, in microseconds.
     let pace: u64 = args.value("--pace", 0);
-    let renames = !args.flag("--no-renames");
+    let mix = Mix {
+        renames: !args.flag("--no-renames"),
+        outside: args.flag("--outside"),
+        pause: 0,
+    };
     // Go through the full debouncer with this timeout in milliseconds, if not 0.
     let debounce = args.value("--debounce", 0);
     let default_quiet = if cfg!(target_os = "linux") { 40 } else { 200 };
@@ -109,7 +113,7 @@ fn main() {
 
         let mut rng = Rng::new(seed);
         let mut done: Vec<Op> = vec![];
-        for op in generate(&mut rng, count, Mix { renames, pause: 0 }) {
+        for op in generate(&mut rng, count, mix) {
             if op.apply(&root).is_ok() {
                 done.push(op);
             }
@@ -167,6 +171,7 @@ fn main() {
         }
         drop(watcher);
         let _ = fs::remove_dir_all(&root);
+        let _ = fs::remove_dir_all(outside(&root));
     }
     let _ = fs::remove_dir_all(&directory);
 
@@ -174,10 +179,11 @@ fn main() {
         "\n{} {}, {runs} runs of up to {count} operations, up to {pace} us apart, {}, {}",
         std::env::consts::OS,
         std::env::consts::ARCH,
-        if renames {
-            "with renames"
-        } else {
-            "no renames"
+        match (mix.renames, mix.outside) {
+            (true, false) => "with renames",
+            (false, false) => "no renames",
+            (true, true) => "with renames and moves in and out",
+            (false, true) => "with moves in and out, but no renames inside",
         },
         if debounce > 0 {
             format!("debounced by {debounce} ms")

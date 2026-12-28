@@ -7,7 +7,7 @@ use notify_debouncer_full::{
 use notify_fuzz::{
     args::Args,
     follow::{Follower, Tree, describe, difference, list},
-    ops::{Mix, Op, generate},
+    ops::{Mix, Op, generate, outside},
     rng::Rng,
     shape::{Faults, Platform, Shape},
 };
@@ -70,7 +70,9 @@ struct Outcome {
     disk: Tree,
     raw: Tree,
     raw_events: Vec<Event>,
+    raw_early: usize,
     debounced: Tree,
+    debounced_early: usize,
     debounced_events: Vec<Event>,
     /// The operations which did something.
     ops: Vec<Op>,
@@ -83,6 +85,14 @@ impl Outcome {
 
     fn debounced_is_wrong(&self) -> bool {
         self.debounced != self.disk
+    }
+
+    /// Only the debouncer reported an entry before its directory, and nothing else is wrong.
+    fn debounced_is_early(&self) -> bool {
+        !self.raw_is_wrong()
+            && !self.debounced_is_wrong()
+            && self.raw_early == 0
+            && self.debounced_early > 0
     }
 }
 
@@ -102,6 +112,7 @@ fn run(setup: &Setup, case: &Case) -> Outcome {
         run_with_cache(setup, case, root, FileIdMap::new())
     };
     let _ = fs::remove_dir_all(&outcome.root);
+    let _ = fs::remove_dir_all(outside(&outcome.root));
     outcome
 }
 
@@ -168,8 +179,10 @@ fn run_with_cache<C: FileIdCache + Send + 'static>(
     Outcome {
         disk: list(&root),
         root,
+        raw_early: raw.early,
         raw: raw.tree,
         raw_events,
+        debounced_early: follower.early,
         debounced: follower.tree,
         debounced_events,
         ops,
@@ -230,6 +243,7 @@ fn main() {
     let count = args.value("--ops", 8);
     let mix = Mix {
         renames: !args.flag("--no-renames"),
+        outside: args.flag("--outside"),
         pause: args.value("--pause", 0),
     };
     let faults = Faults {
@@ -257,6 +271,7 @@ fn main() {
     let next = AtomicU64::new(first_seed);
     let raw_wrong = Mutex::new(vec![]);
     let debounced_wrong = Mutex::new(vec![]);
+    let debounced_early = Mutex::new(vec![]);
     std::thread::scope(|scope| {
         for _ in 0..threads {
             scope.spawn(|| {
@@ -268,6 +283,7 @@ fn main() {
                     let mut rng = Rng::new(seed);
                     let quiet = Mix {
                         renames: false,
+                        outside: false,
                         pause: 0,
                     };
                     let start = generate(&mut rng, 6, quiet);
@@ -289,6 +305,8 @@ fn main() {
                         raw_wrong.lock().unwrap().push(case);
                     } else if outcome.debounced_is_wrong() {
                         debounced_wrong.lock().unwrap().push(case);
+                    } else if outcome.debounced_is_early() {
+                        debounced_early.lock().unwrap().push(case);
                     }
                 }
             });
@@ -297,6 +315,7 @@ fn main() {
 
     let mut raw_wrong = raw_wrong.into_inner().unwrap();
     let mut debounced_wrong = debounced_wrong.into_inner().unwrap();
+    let mut debounced_early = debounced_early.into_inner().unwrap();
     println!("{platform:?} {faults:?}, {runs} runs of {count} operations");
     println!(
         "  events don't lead to the real tree:        {}",
@@ -305,6 +324,10 @@ fn main() {
     println!(
         "  they do, but the debounced events don't:   {}",
         debounced_wrong.len()
+    );
+    println!(
+        "  both do, but debounced entries come before their directory: {}",
+        debounced_early.len()
     );
 
     let failures = raw_wrong.len() + debounced_wrong.len();
@@ -317,6 +340,7 @@ fn main() {
         (&mut debounced_wrong, true, |outcome| {
             !outcome.raw_is_wrong() && outcome.debounced_is_wrong()
         }),
+        (&mut debounced_early, true, Outcome::debounced_is_early),
     ] {
         cases.sort_by_key(|case| (case.ops.len(), case.seed));
         let mut shapes = HashSet::new();

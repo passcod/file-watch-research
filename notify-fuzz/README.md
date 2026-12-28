@@ -14,8 +14,10 @@ What it has found so far is in [FINDINGS.md](FINDINGS.md).
 
 - `real` uses the platform's own watcher. It's a race by nature, so counts vary between runs.
 - `synthetic` does real operations, but makes up the events, and sends them through the full
-  debouncer. It can use the events of any platform on any other. It prints two counts: cases where
-  the events were already wrong before the debouncer, and cases where only the debouncer was.
+  debouncer. It can use the events of any platform on any other. It prints three counts: cases where
+  the events were already wrong before the debouncer, cases where only the debouncer was, and cases
+  where the tree is right but only the debouncer reported an entry before its directory. The
+  contract allows the last one, but it's awkward for a consumer.
 - `probe` prints what the platform reports for a few fixed operations.
 - `after_rename` counts how often a file gets the old path of a directory which was just renamed.
 
@@ -29,6 +31,9 @@ cargo run --release --bin probe
 
 `--show N` prints examples, which `synthetic` first reduces to as few operations as it can.
 On Linux, set `TMPDIR=/dev/shm` to spare the disk.
+
+`--outside` makes `real` and `synthetic` also move things out of the watched directory and into it.
+Without it, a seed gives the same operations as before the option was added.
 
 Awkward behaviour which `synthetic` can add:
 

@@ -175,6 +175,14 @@ impl Shape {
                 .map(|event| event.set_tracker(self.cookie))
                 .to_vec()
             }
+            Change::MovedOut { path, .. } => {
+                self.cookie += 1;
+                vec![event(name(RenameMode::From), path).set_tracker(self.cookie)]
+            }
+            Change::MovedIn { path, .. } => {
+                self.cookie += 1;
+                vec![event(name(RenameMode::To), path).set_tracker(self.cookie)]
+            }
         }
     }
 
@@ -193,9 +201,20 @@ impl Shape {
                 .chain(parent(path))
                 .collect(),
             Change::Written { path } => vec![modified(path)],
-            Change::Removed { path, .. } => {
+            // Like a move to another directory, these aren't reported as renames.
+            Change::Removed { path, .. } | Change::MovedOut { path, .. } => {
                 [removed(path)].into_iter().chain(parent(path)).collect()
             }
+            Change::MovedIn {
+                path,
+                is_dir,
+                replaced,
+            } => replaced
+                .then(|| removed(path))
+                .into_iter()
+                .chain([event(create(*is_dir), path)])
+                .chain(parent(path))
+                .collect(),
             Change::Renamed {
                 from,
                 to,
@@ -262,6 +281,15 @@ impl Shape {
                         ..flags(*is_dir)
                     };
                     vec![(from, renamed), (to, renamed)]
+                }
+                Change::MovedOut { path, is_dir } | Change::MovedIn { path, is_dir, .. } => {
+                    vec![(
+                        path,
+                        Flags {
+                            renamed: true,
+                            ..flags(*is_dir)
+                        },
+                    )]
                 }
             };
             for (path, mut flags) in both {

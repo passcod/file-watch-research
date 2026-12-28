@@ -13,6 +13,10 @@ pub enum Op {
     Write(PathBuf),
     Remove(PathBuf),
     Rename(PathBuf, PathBuf),
+    /// Move something out of the watched directory.
+    MoveOut(PathBuf),
+    /// Move in what was last moved out, or a new file if there is nothing.
+    MoveIn(PathBuf),
     /// Wait this many milliseconds.
     Pause(u64),
 }
@@ -37,19 +41,34 @@ pub enum Change {
         is_dir: bool,
         replaced: bool,
     },
+    MovedOut {
+        path: PathBuf,
+        is_dir: bool,
+    },
+    MovedIn {
+        path: PathBuf,
+        is_dir: bool,
+        replaced: bool,
+    },
 }
 
 /// How likely each operation is, out of the total.
 #[derive(Clone, Copy)]
 pub struct Mix {
     pub renames: bool,
+    /// Also move things out of the watched directory, and into it.
+    pub outside: bool,
     /// The longest pause in milliseconds, or 0 for none.
     pub pause: u64,
 }
 
 pub fn generate(rng: &mut Rng, count: usize, mix: Mix) -> Vec<Op> {
+    // Without `outside`, a seed gives the same operations as before that was added.
+    let kinds = if mix.outside { 15 } else { 12 };
     (0..count)
-        .map(|_| match rng.below(12) {
+        .map(|_| match rng.below(kinds) {
+            12 | 13 => Op::MoveOut(random_path(rng)),
+            14 => Op::MoveIn(random_path(rng)),
             0..=2 => Op::Mkdir(random_path(rng)),
             3..=5 => Op::Write(random_path(rng)),
             6 | 7 => Op::Remove(random_path(rng)),
@@ -58,6 +77,11 @@ pub fn generate(rng: &mut Rng, count: usize, mix: Mix) -> Vec<Op> {
             _ => Op::Write(random_path(rng)),
         })
         .collect()
+}
+
+/// Where things go which move out of `root`. It's next to `root`, so that they can be renamed.
+pub fn outside(root: &Path) -> PathBuf {
+    root.with_extension("outside")
 }
 
 /// Few names and little depth, so that operations often meet.
@@ -110,6 +134,34 @@ impl Op {
                 Ok(vec![Change::Renamed {
                     from,
                     to,
+                    is_dir,
+                    replaced,
+                }])
+            }
+            Self::MoveOut(path) => {
+                let path = root.join(path);
+                let is_dir = fs::symlink_metadata(&path)?.is_dir();
+                let outside = outside(root);
+                fs::create_dir_all(&outside)?;
+                let count = fs::read_dir(&outside)?.count();
+                fs::rename(&path, outside.join(count.to_string()))?;
+                Ok(vec![Change::MovedOut { path, is_dir }])
+            }
+            Self::MoveIn(path) => {
+                let path = root.join(path);
+                let replaced = path.exists();
+                let outside = outside(root);
+                fs::create_dir_all(&outside)?;
+                // They are numbered from 0 without gaps, because the last one leaves first.
+                let last = fs::read_dir(&outside)?.count().saturating_sub(1);
+                let source = outside.join(last.to_string());
+                if !source.exists() {
+                    fs::write(&source, b"content")?;
+                }
+                let is_dir = fs::symlink_metadata(&source)?.is_dir();
+                fs::rename(&source, &path)?;
+                Ok(vec![Change::MovedIn {
+                    path,
                     is_dir,
                     replaced,
                 }])
