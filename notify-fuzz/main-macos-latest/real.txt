@@ -7,7 +7,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              137 of 885
+  creations reported again:              132 of 881
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -16,7 +16,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              33 of 650
+  creations reported again:              29 of 643
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -25,25 +25,30 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              103 of 520
-
-seed 278: [Mkdir("a"), Mkdir("c"), Mkdir("b"), Write("b/b"), Rename("b", "a/c"), Write("b"), Rename("b", "c/c")]
-    Create(Folder) 
-    Create(Folder) a
-    Create(Folder) c
-    Create(Folder) a/c
-    Create(File) b/b
-    Create(File) b
-    Modify(Name(Any)) b
-    Modify(Name(Any)) c/c
-    Create(File) last
-  missing ["a/c/b"], phantom []
+  creations reported again:              106 of 523
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 1033
+
+seed 146: [Mkdir("b"), MoveIn("b/b"), Mkdir("a"), Mkdir("c"), MoveOut("c"), Rename("b", "c")]
+    Create(Folder) 
+    Create(Folder) c
+    Modify(Name(Any)) b/b
+    Create(Folder) a
+    Create(File) last
+  missing ["c/b"], phantom []
+
+macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
   runs where something was missing:      1
   runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1035
+  creations reported again:              0 of 457

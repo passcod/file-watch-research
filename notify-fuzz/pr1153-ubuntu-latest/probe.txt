@@ -1,4 +1,4 @@
-notify = { git = "https://github.com/notify-rs/notify", rev = "f3cabaa6fb31aefb0ce654ccfa69614e34a23cb3" }
+notify = { git = "https://github.com/notify-rs/notify", rev = "e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff" }
 
 create a file, 0 ms apart
     Create(File) a
@@ -6,6 +6,7 @@ create a file, 0 ms apart
 
 create a directory and a file in it, 0 ms apart
     Create(Folder) d
+    Modify(Data(Any)) d/f
   WRONG: missing ["d/f"], phantom []
 
 create a directory and a file in it, 300 ms apart
@@ -126,6 +127,6 @@ create a directory and rename it, 300 ms apart
     Modify(Name(Both)) d -> e
 
 after a directory is renamed:
-0 us later: new path 0, old path 77, neither 23
+0 us later: new path 0, old path 17, neither 83
 1000 us later: new path 100, old path 0, neither 0
 20000 us later: new path 100, old path 0, neither 0

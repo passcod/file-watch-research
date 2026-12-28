@@ -1,4 +1,4 @@
-notify = { git = "https://github.com/notify-rs/notify", rev = "f3cabaa6fb31aefb0ce654ccfa69614e34a23cb3" }
+notify = { git = "https://github.com/notify-rs/notify", rev = "e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff" }
 
 windows x86_64, 150 runs of up to 24 operations, up to 0 us apart, no renames, raw events
   runs where something was missing:      0
@@ -12,6 +12,7 @@ windows x86_64, 150 runs of up to 24 operations, up to 0 us apart, no renames, r
 seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\c")]
     Create(Folder) a
     Create(File) a\c
+    Modify(Any) a\c
     Modify(Any) a\c
     Modify(Any) a
     Create(File) a\a
@@ -87,32 +88,16 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
     Create(File) last
   missing ["b\\c\\a", "b\\c\\c"], phantom []
 
-seed 45: [Mkdir("a"), Rename("a", "c"), Write("b"), Write("b"), Mkdir("c\\b"), Mkdir("a"), Rename("c\\b", "a\\b")]
-    Create(Folder) a
-    Modify(Name(From)) a
-    Modify(Name(To)) c
-    Create(File) b
-    Remove(Any) c\b
-    Create(Folder) a\b
-    Create(File) last
-  missing ["a"], phantom []
-
 seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), Rename("b", "c\\c"), Mkdir("c\\c\\a"), Mkdir("c\\a")]
     Create(Folder) c
+    Create(Folder) a
+    Modify(Name(From)) a
     Remove(Any) b
     Create(Folder) c\c
     Create(Folder) c\c\a
     Create(Folder) c\a
     Create(File) last
   missing ["c\\c\\c"], phantom []
-
-seed 233: [Mkdir("c"), Mkdir("b"), Remove("c"), Mkdir("a"), Rename("a", "c"), Mkdir("a"), Remove("c")]
-    Create(Folder) b
-    Create(Folder) a
-    Modify(Name(From)) a
-    Remove(Any) c
-    Create(File) last
-  missing ["a"], phantom []
 
 seed 278: [Mkdir("a"), Mkdir("c"), Mkdir("b"), Write("b\\b"), Rename("b", "a\\c"), Write("b"), Rename("b", "c\\c")]
     Create(Folder) a
@@ -124,10 +109,29 @@ seed 278: [Mkdir("a"), Mkdir("c"), Mkdir("b"), Write("b\\b"), Rename("b", "a\\c"
   missing ["a\\c\\b"], phantom []
 
 windows x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
-  runs where something was missing:      5
+  runs where something was missing:      3
   runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1028
+  creations reported again:              0 of 1023
+
+seed 104: [Mkdir("a"), Mkdir("c"), Write("c\\b"), MoveIn("a\\b"), Rename("c", "a\\a"), Mkdir("c"), Mkdir("a\\c"), Rename("c", "a\\c")]
+    Create(Folder) a
+    Create(File) a\b
+    Create(Folder) a\a
+    Remove(Any) a\c
+    Remove(Any) c
+    Create(Folder) a\c
+    Create(File) last
+  missing ["a\\a\\b"], phantom []
+
+windows x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
+  runs where something was missing:      1
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 464
