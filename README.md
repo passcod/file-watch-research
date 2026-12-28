@@ -5,5 +5,6 @@ Experiments on file watching, mainly for [Notify](https://github.com/notify-rs/n
 findings are leads until someone has checked them.
 
 - [`notify-fuzz`](notify-fuzz): fuzzes Notify's watchers and full debouncer.
+- [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 
 Written with AI assistance (Claude).

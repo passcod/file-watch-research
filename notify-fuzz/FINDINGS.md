@@ -9,7 +9,8 @@ showed it, not only made-up ones.
 debouncer. After `mv old new && touch new/file`, the creation is reported as `old/file` in 98 of 100
 runs, and in none if the file comes 1 ms later. Notify handles a batch of events first, and only
 then updates the paths of its watches. `after_rename` shows it. notify-rs/notify#1152 doesn't change
-this.
+this. A patch is in
+[handoffs/notify-rename-paths](../handoffs/notify-rename-paths).
 
 **Windows: moving a directory into another one says nothing about its contents.** Seen. It arrives
 as a removal and a creation, not as a rename, so a consumer can't tell that the "new" directory

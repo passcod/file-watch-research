@@ -1,0 +1,266 @@
+From 119338b7b6b1bf839ab7b61b6cba03ba8e224e8c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 14:22:01 +1300
+Subject: [PATCH] WIP: report changed files found by the filesystem walk
+
+On Linux, Watchexec watches each directory separately. Files created in a new
+directory before its watch is in place have no event, and neither do changes
+made during startup in directories which the walk hasn't reached.
+
+When the walk finds a file which changed since the walk began, report it.
+
+Still to do:
+- newly created files are reported twice, as topology changes check them too
+- tests for changes during startup and for directories that move in
+- macOS isn't covered, and Windows is untested
+
+Assisted-by: Claude Opus 5.6
+---
+ crates/lib/src/sources/fs.rs          | 30 +++++++++++++
+ crates/lib/src/sources/fs/recursor.rs | 63 +++++++++++++++++++++++++++
+ crates/lib/tests/fs_worker_real.rs    | 23 ++++++++++
+ 3 files changed, 116 insertions(+)
+
+diff --git a/crates/lib/src/sources/fs.rs b/crates/lib/src/sources/fs.rs
+index 2591325..1fbdf65 100644
+--- a/crates/lib/src/sources/fs.rs
++++ b/crates/lib/src/sources/fs.rs
+@@ -573,6 +573,25 @@ impl WorkerState {
+ 		message.topology_sequence <= self.processed_topology && !self.recursor_has_work()
+ 	}
+ 
++	/// Report a file which a walk found, and which may have changed before it was watched.
++	fn report_changed_path(&mut self, path: PathBuf, errors: &mut VecDeque<RuntimeError>) {
++		let event = notify::Event::new(EventKind::Create(CreateKind::File)).add_path(path);
++		let public = self
++			.recursor
++			.as_ref()
++			.map_or(false, |recursor| recursor.event_is_public(&event));
++		if !public {
++			return;
++		}
++		let watcher = self
++			.applied
++			.as_ref()
++			.map_or_else(Watcher::default, |applied| applied.watcher);
++		if let Err(error) = process_event(Ok(event), watcher, &self.events) {
++			errors.push_back(error);
++		}
++	}
++
+ 	fn handle_ordinary(&mut self, message: OrdinaryMessage, errors: &mut VecDeque<RuntimeError>) {
+ 		self.retained_generations
+ 			.retain(|generation| *generation >= message.generation);
+@@ -687,6 +706,7 @@ async fn run_worker(
+ 	let mut config_watch = config.watch();
+ 	let mut runtime_errors = VecDeque::new();
+ 	let mut pending_ordinary = None;
++	let mut changed_paths = VecDeque::new();
+ 
+ 	let revision = config_watch.next().await;
+ 	state.apply_config(&config)?;
+@@ -732,6 +752,7 @@ async fn run_worker(
+ 			if let Some(paths) = state.initial_paths.as_mut() {
+ 				paths.extend(step.initial_paths);
+ 			}
++			changed_paths.extend(step.changed_paths);
+ 			runtime_errors.extend(step.errors);
+ 			if step.rebuild_backend {
+ 				// Backend state and finite known-good replay must advance even while
+@@ -760,6 +781,13 @@ async fn run_worker(
+ 			}
+ 		}
+ 
++		if state.pending_ready.is_none() && !state.recursor_has_work() {
++			if let Some(path) = changed_paths.pop_front() {
++				state.report_changed_path(path, &mut runtime_errors);
++				progressed = true;
++			}
++		}
++
+ 		if state.pending_ready.is_none() {
+ 			if let Some(message) = pending_ordinary.take() {
+ 				if state.ordinary_ready(&message) {
+@@ -1442,6 +1470,8 @@ mod tests {
+ 				let directory = tempfile::tempdir().unwrap();
+ 				let existing = directory.path().join("existing");
+ 				std::fs::write(&existing, "existing").unwrap();
++				// Let the filesystem clock tick, so that the file predates the walk.
++				tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+ 				let (events, event_rx) = priority::bounded(16);
+ 				let event_rx = Arc::new(event_rx);
+ 				let snapshot_called = Arc::new(std::sync::atomic::AtomicBool::new(false));
+diff --git a/crates/lib/src/sources/fs/recursor.rs b/crates/lib/src/sources/fs/recursor.rs
+index c64d3c0..e2ffffb 100644
+--- a/crates/lib/src/sources/fs/recursor.rs
++++ b/crates/lib/src/sources/fs/recursor.rs
+@@ -4,6 +4,7 @@ use std::{
+ 	fs, io,
+ 	path::{Path, PathBuf},
+ 	sync::Arc,
++	time::{Duration, SystemTime},
+ };
+ 
+ use normalize_path::NormalizePath;
+@@ -26,6 +27,8 @@ pub(super) trait Scanner: Send {
+ 	fn classify(&self, path: &Path, follow_symlinks: bool) -> io::Result<EntryKind>;
+ 	fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
+ 	fn scan(&self, path: &Path, visit: &mut dyn FnMut(io::Result<PathBuf>)) -> io::Result<()>;
++	/// Whether the entry at `path` itself was created, modified, or moved at or after `since`.
++	fn changed_since(&self, path: &Path, since: SystemTime) -> bool;
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Eq)]
+@@ -73,6 +76,45 @@ impl Scanner for FsScanner {
+ 		}
+ 		Ok(())
+ 	}
++
++	fn changed_since(&self, path: &Path, since: SystemTime) -> bool {
++		let Ok(metadata) = fs::symlink_metadata(path) else {
++			return false;
++		};
++		// The change time also covers files which were moved here with an old modification time.
++		#[cfg(unix)]
++		let changed = {
++			use std::os::unix::fs::MetadataExt;
++			let nanos = u32::try_from(metadata.ctime_nsec()).unwrap_or(0);
++			u64::try_from(metadata.ctime())
++				.ok()
++				.map(|secs| SystemTime::UNIX_EPOCH + Duration::new(secs, nanos))
++		};
++		#[cfg(not(unix))]
++		let changed = metadata.created().ok().max(metadata.modified().ok());
++		changed.map_or(false, |changed| changed >= since)
++	}
++}
++
++/// The current time, as the filesystem would record it.
++///
++/// Linux stamps files from a clock which only advances on each timer tick, so a file written just
++/// after reading the precise clock can have an earlier time.
++fn filesystem_now() -> SystemTime {
++	#[cfg(any(target_os = "linux", target_os = "android"))]
++	{
++		let mut now = libc::timespec {
++			tv_sec: 0,
++			tv_nsec: 0,
++		};
++		// SAFETY: `now` is a valid timespec for the call to write to.
++		if unsafe { libc::clock_gettime(libc::CLOCK_REALTIME_COARSE, &mut now) } == 0 {
++			if let (Ok(secs), Ok(nanos)) = (u64::try_from(now.tv_sec), u32::try_from(now.tv_nsec)) {
++				return SystemTime::UNIX_EPOCH + Duration::new(secs, nanos);
++			}
++		}
++	}
++	SystemTime::now()
+ }
+ 
+ type Root = WatchedPath;
+@@ -187,6 +229,8 @@ pub(super) struct StepResult {
+ 	pub(super) errors: Vec<RuntimeError>,
+ 	pub(super) rebuild_backend: bool,
+ 	pub(super) initial_paths: Vec<PathBuf>,
++	/// Files found by the walk which may have changed before their directory was watched.
++	pub(super) changed_paths: Vec<PathBuf>,
+ }
+ 
+ const TRANSIENT_RETRIES: u8 = 1;
+@@ -234,6 +278,8 @@ pub(super) struct Recursor {
+ 	filter: Arc<dyn Filterer>,
+ 	roots: HashSet<Root>,
+ 	epoch: u64,
++	/// Files changed since then are reported when a walk finds them.
++	changed_since: SystemTime,
+ 	logical: HashMap<PathBuf, LogicalWatch>,
+ 	physical: HashMap<Identity, PhysicalWatch>,
+ 	coverage_desired: Vec<CoverageWatch>,
+@@ -285,6 +331,7 @@ impl Recursor {
+ 			filter,
+ 			roots: HashSet::new(),
+ 			epoch: 0,
++			changed_since: filesystem_now(),
+ 			logical: HashMap::new(),
+ 			physical: HashMap::new(),
+ 			coverage_desired: Vec::new(),
+@@ -780,6 +827,10 @@ impl Recursor {
+ 	}
+ 
+ 	fn begin_epoch(&mut self) {
++		// An unfinished walk may not have reached files changed since it began.
++		if !self.has_work() {
++			self.changed_since = filesystem_now();
++		}
+ 		self.epoch = self
+ 			.epoch
+ 			.checked_add(1)
+@@ -2024,6 +2075,13 @@ impl Recursor {
+ 		};
+ 		let EntryKind::Directory(identity) = classification else {
+ 			self.record_initial_path(&path, result);
++			// The parent was watched before it was listed, so this file either changed earlier and
++			// has no event, or later and has one too. Report it: a duplicate is harmless.
++			if self.strategy == RecursionStrategy::PerDirectory
++				&& self.scanner.changed_since(&path, self.changed_since)
++			{
++				result.changed_paths.push(path.clone());
++			}
+ 			self.retry_candidates.remove(&(root.clone(), path.clone()));
+ 			self.queue_remove_owner_prefix(&root, &path);
+ 			return;
+@@ -2775,6 +2833,7 @@ mod tests {
+ 
+ 	#[derive(Default)]
+ 	struct FakeScannerState {
++		changed: HashSet<PathBuf>,
+ 		directories: HashMap<PathBuf, PathBuf>,
+ 		entries: HashMap<PathBuf, Vec<PathBuf>>,
+ 		not_found: HashSet<PathBuf>,
+@@ -2789,6 +2848,10 @@ mod tests {
+ 	struct FakeScanner(Arc<Mutex<FakeScannerState>>);
+ 
+ 	impl Scanner for FakeScanner {
++		fn changed_since(&self, path: &Path, _since: SystemTime) -> bool {
++			self.0.lock().unwrap().changed.contains(path)
++		}
++
+ 		fn classify(&self, path: &Path, follow_symlinks: bool) -> io::Result<EntryKind> {
+ 			let mut state = self.0.lock().unwrap();
+ 			state.operations.push(Operation::Classify(path.to_owned()));
+diff --git a/crates/lib/tests/fs_worker_real.rs b/crates/lib/tests/fs_worker_real.rs
+index 08358da..41e6bd4 100644
+--- a/crates/lib/tests/fs_worker_real.rs
++++ b/crates/lib/tests/fs_worker_real.rs
+@@ -680,6 +680,29 @@ async fn a_change_just_before_a_pathset_change_is_reported_for_a_root_that_stays
+ 	}
+ }
+ 
++// The file has no native event if it's created before Watchexec watches the new directory.
++#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
++async fn files_created_with_their_directory_are_reported() {
++	for case in managed_watcher_cases() {
++		let temp = make_tempdir(case, "new-directory-files");
++		let mut harness =
++			FsHarness::start(case, vec![WatchedPath::recursive(temp.path())], true, ()).await;
++		for index in 0..10 {
++			let directory = temp.path().join(format!("new-{index}/nested"));
++			std::fs::create_dir_all(&directory).expect("create nested directories");
++			let file = directory.join("file");
++			write_file(&file, "content");
++			harness
++				.wait_for_any_path(
++					std::slice::from_ref(&file),
++					"creating a file with its directory",
++				)
++				.await;
++		}
++		harness.shutdown().await;
++	}
++}
++
+ #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+ async fn configured_root_is_reacquired_after_delete_and_recreate() {
+ 	for case in managed_watcher_cases() {
+-- 
+2.43.0
+

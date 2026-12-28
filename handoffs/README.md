@@ -1,0 +1,13 @@
+# Handoffs
+
+One folder for each piece of work which is ready to be picked up. Each has a patch, and a README
+with what it does, why, how it was tested, and what is left to do or check. The patches were
+written by Claude, and nobody has reviewed them yet.
+
+| Folder | Project | Applies to | State |
+| --- | --- | --- | --- |
+| [notify-rename-paths](notify-rename-paths) | Notify | notify-rs/notify#1152 | Ready to review |
+| [watchexec-event-bursts](watchexec-event-bursts) | Watchexec | main | Ready to review |
+| [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Prototype |
+
+When something is picked up or submitted, please say so here.
