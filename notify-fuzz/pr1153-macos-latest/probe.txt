@@ -52,8 +52,6 @@ create, delete, and create, 300 ms apart
 create and delete, 0 ms apart
     Create(File) a
     Modify(Data(Content)) a
-    Create(File) a
-    Modify(Data(Content)) a
     Remove(File) a
 
 create and delete, 300 ms apart
@@ -153,3 +151,8 @@ create a directory and rename it, 300 ms apart
     Create(Folder) d
     Modify(Name(Any)) d
     Modify(Name(Any)) e
+
+after a directory is renamed:
+0 us later: new path 100, old path 0, neither 0
+1000 us later: new path 100, old path 0, neither 0
+20000 us later: new path 100, old path 0, neither 0
