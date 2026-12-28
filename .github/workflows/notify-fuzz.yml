@@ -64,7 +64,10 @@ jobs:
               echo "$crate = { path = \"$RUNNER_TEMP/notify/$crate\" }"
             done
           } >> Cargo.toml
-          cd "$RUNNER_TEMP/notify" && cargo test -p notify --lib fsevent 2>&1 | tail -40
+          mkdir -p ../out
+          out=$PWD/../out/tests.txt
+          # Saved rather than failed on, as only the output can be read without signing in.
+          (cd "$RUNNER_TEMP/notify" && cargo test -p notify --lib fsevent) >"$out" 2>&1 || true
       - run: cargo build --release
       - name: Run
         run: |
