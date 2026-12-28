@@ -4,6 +4,11 @@
 - **Base:** notify-rs/notify main at `8b60b15`. It doesn't depend on #1152 or #1153.
 - **Files:** `notify/src/fsevent.rs`, `notify/CHANGELOG.md`
 
+## Picked up
+
+The branch `fsevents-removal-order` in notify-rs/notify has this patch on main, unchanged. No pull
+request is open yet.
+
 ## The bug
 
 macOS, in a recursive watch, without a debouncer. `a` and `other` are hard links to the same file:

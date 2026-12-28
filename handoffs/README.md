@@ -14,16 +14,19 @@ nobody has reviewed them yet, unless the state says otherwise.
 
 Please set it to "Taken" when starting on something, and push that before anything else.
 
-| Folder | Pick up | Project | Applies to | State |
-| --- | --- | --- | --- | --- |
-| [notify-rename-paths](notify-rename-paths) | Taken | Notify | notify-rs/notify#1152 | Picked up: branch `inotify-rename-paths` in notify-rs/notify, no pull request yet |
-| [notify-debouncer-seal](notify-debouncer-seal) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1153 | Prototype, to discuss first |
-| [notify-fsevents-removal](notify-fsevents-removal) | **Yes** | Notify | main | Ready to review |
-| [watchexec-event-bursts](watchexec-event-bursts) | Taken | Watchexec | main | Submitted: watchexec/watchexec#1253, on top of #1252 |
-| [watchexec-walk-changed-files](watchexec-walk-changed-files) | Taken | Watchexec | main | Submitted: watchexec/watchexec#1254, on top of #1253 |
-| [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals submitted: watchexec/watchexec#1258, on top of #1254. Devices not picked up yet: branch `refused-paths` |
-| [watchexec-queued-events](watchexec-queued-events) | Taken | Watchexec | main | Submitted: watchexec/watchexec#1257 |
-| [event-order](event-order) | **Yes**, the crate's patch. Not yet: Watchexec's, unless the crate doesn't take it | async-priority-channel, or Watchexec | main of either | Ready to review: two patches, only one is needed |
-| watchexec-restarted-events | Not yet: Claude is working on it | Watchexec | watchexec/watchexec#1257 | Tells a restarted run what the stopped one was told |
+**Branch** is where the work is now, in the repository of the project, and the branch it is based on.
+Once something is taken, its branch replaces the patch in the folder.
+
+| Folder | Pick up | Project | Applies to | Branch | State |
+| --- | --- | --- | --- | --- | --- |
+| [notify-rename-paths](notify-rename-paths) | Taken | Notify | notify-rs/notify#1152 | `inotify-rename-paths`, on `inotify-report-new-files` | Pushed with three fixes, no pull request yet |
+| [notify-debouncer-seal](notify-debouncer-seal) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1153 | None | Prototype, to discuss first |
+| [notify-fsevents-removal](notify-fsevents-removal) | Taken | Notify | main | `fsevents-removal-order`, on `main` | Reviewed and pushed, no pull request yet |
+| [watchexec-event-bursts](watchexec-event-bursts) | Taken | Watchexec | main | `keep-events-in-bursts`, on `faster-topology-changes` | Submitted: watchexec/watchexec#1253, on top of #1252 |
+| [watchexec-walk-changed-files](watchexec-walk-changed-files) | Taken | Watchexec | main | `walk-reports-changed-files`, on `keep-events-in-bursts` | Submitted: watchexec/watchexec#1254, on top of #1253 |
+| [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals: `carry-on-when-refused`, on `walk-reports-changed-files`. Devices: `refused-paths` | Refusals submitted: watchexec/watchexec#1258, on top of #1254. Devices not picked up yet |
+| [watchexec-queued-events](watchexec-queued-events) | Taken | Watchexec | main | `queued-runs-get-every-event`, on `main` | Submitted: watchexec/watchexec#1257 |
+| [event-order](event-order) | **Yes**, the crate's patch. Not yet: Watchexec's, unless the crate doesn't take it | async-priority-channel, or Watchexec | main of either | None | Ready to review: two patches, only one is needed |
+| watchexec-restarted-events | Not yet: Claude is working on it | Watchexec | watchexec/watchexec#1257 | None yet | Tells a restarted run what the stopped one was told |
 
 When something is picked up or submitted, please say so here.
