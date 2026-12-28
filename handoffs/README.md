@@ -9,8 +9,8 @@ written by Claude, and nobody has reviewed them yet, unless the state says other
 | [notify-rename-paths](notify-rename-paths) | Notify | notify-rs/notify#1152 | Picked up: branch `inotify-rename-paths` in notify-rs/notify, no pull request yet |
 | [notify-debouncer-seal](notify-debouncer-seal) | Notify | notify-rs/notify#1153 | Prototype, to discuss first |
 | [notify-fsevents-removal](notify-fsevents-removal) | Notify | main | Ready to review |
-| [watchexec-event-bursts](watchexec-event-bursts) | Watchexec | main | Picked up: branch `keep-events-in-bursts` in watchexec/watchexec, no pull request yet |
-| [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Prototype |
+| [watchexec-event-bursts](watchexec-event-bursts) | Watchexec | main | Submitted: watchexec/watchexec#1253, on top of #1252 |
+| [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Submitted: watchexec/watchexec#1254, on top of #1253 |
 | [watchexec-refused-paths](watchexec-refused-paths) | Watchexec | main | Ready to review: branch `refused-paths` in watchexec/watchexec |
 | [watchexec-queued-events](watchexec-queued-events) | Watchexec | main | Ready to review: branch `queued-runs-get-every-event` in watchexec/watchexec |
 

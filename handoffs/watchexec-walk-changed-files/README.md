@@ -7,6 +7,24 @@
 - **Files:** `sources/fs.rs`, `sources/fs/recursor.rs`, and `tests/fs_worker_real.rs` in
   `crates/lib`
 
+## Submitted
+
+watchexec/watchexec#1254 replaces the patch file here. It was rewritten on top of the burst fix, and
+differs from the prototype:
+
+- Reports join the worker's backlog. They wait when the queue is full, and merge with native events,
+  so new files aren't reported twice.
+- A changed file is reported as created, written, or changed in its metadata. The prototype reported
+  all of them as created, which `--fs-events` and `--no-meta` then got wrong.
+- Everything in a new directory is reported, whenever the walk began. The prototype could miss it if
+  the watched paths changed before the directory was walked.
+
+Still missed: files deleted during startup, changes before the walk begins when `--postpone` is used,
+and changes during startup to a file which is itself a watched path. macOS isn't covered.
+
+Also found, and not traced: after quick random renames and deletions, some directories stay
+unwatched. That was in 11 of 120 runs on main, and 8 with all three pull requests.
+
 ## The bug
 
 On Linux, Watchexec watches each directory by itself, so it doesn't get the fix of

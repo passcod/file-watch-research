@@ -6,17 +6,18 @@
 - **Files:** `sources/fs.rs`, `config.rs`, `CHANGELOG.md`, and `tests/fs_worker_real.rs` in
   `crates/lib`
 
-## Picked up
+## Submitted
 
 The branch `keep-events-in-bursts` in watchexec/watchexec has this patch and a fix on top, and
-replaces the patch file here. No pull request is open yet. Don't use the patch alone: after a burst
+replaces the patch file here. It's watchexec/watchexec#1253. Don't use the patch alone: after a burst
 of more than about 150,000 files, it kept a core busy and never ran the command.
 
 - Merging events in Notify's callback made it slow enough for the kernel's queue to overflow. The
   callback now only sends events to an unbounded channel, and the worker merges them. There is no
   separate overflow any more, so its order isn't a question either.
 - The rescan which follows such an overflow compared each change with every path in the queue. That
-  was already so on main, which rarely got there.
+  was already so on main, which rarely got there. watchexec/watchexec#1252 fixes it, and two other
+  slow lookups for each changed path.
 - Bursts of 3,000 to 400,000 files: the command ran in 36 of 36 tries, and in 34 of 36 on main.
 - The cost is memory and time in very large bursts: 347 MB and 3 seconds for 400,000 files.
 - Still not tried on macOS or Windows.
