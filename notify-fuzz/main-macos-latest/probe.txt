@@ -7,7 +7,6 @@ create a file, 0 ms apart
 create a directory and a file in it, 0 ms apart
     Create(Folder) d
     Create(File) d/f
-    Create(File) d/f
     Modify(Data(Content)) d/f
 
 create a directory and a file in it, 300 ms apart
@@ -81,13 +80,9 @@ rename a file, 0 ms apart
     Modify(Name(Any)) b
 
 rename over a file, 0 ms apart
-    Create(File) a
     Modify(Name(Any)) a
-    Modify(Data(Content)) a
     Modify(Name(Any)) b
-    Create(File) b
     Modify(Name(Any)) b
-    Modify(Data(Content)) b
 
 rename over a file, then rename it, 0 ms apart
     Create(File) a

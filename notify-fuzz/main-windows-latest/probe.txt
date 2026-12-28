@@ -8,11 +8,11 @@ create a directory and a file in it, 0 ms apart
     Create(Folder) d
     Create(File) d\f
     Modify(Any) d\f
+    Modify(Any) d\f
 
 create a directory and a file in it, 300 ms apart
     Create(Folder) d
     Create(File) d\f
-    Modify(Any) d\f
     Modify(Any) d\f
 
 write to a file, 0 ms apart
@@ -34,6 +34,7 @@ create, delete, and create, 0 ms apart
     Modify(Any) a
     Remove(Any) a
     Create(File) a
+    Modify(Any) a
     Modify(Any) a
 
 create, delete, and create, 300 ms apart

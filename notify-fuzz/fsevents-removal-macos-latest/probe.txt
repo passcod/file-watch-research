@@ -139,7 +139,6 @@ delete a directory, 0 ms apart
     Remove(Folder) d
 
 create a directory and rename it, 0 ms apart
-    Create(Folder) d
     Create(File) d/f
     Modify(Data(Content)) d/f
     Create(Folder) d

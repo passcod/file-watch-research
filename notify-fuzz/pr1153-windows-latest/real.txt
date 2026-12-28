@@ -16,6 +16,7 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
     Modify(Any) a
     Create(File) a\a
     Modify(Any) a\a
+    Modify(Any) a\a
     Create(Folder) b
     Modify(Any) a
     Remove(Any) a
@@ -89,10 +90,13 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
 
 seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), Rename("b", "c\\c"), Mkdir("c\\c\\a"), Mkdir("c\\a")]
     Create(Folder) c
+    Create(Folder) a
+    Modify(Name(From)) a
     Remove(Any) b
     Create(Folder) c\c
     Create(Folder) c\c\a
     Create(Folder) c\a
+    Modify(Any) c
     Create(File) last
   missing ["c\\c\\c"], phantom []
 
