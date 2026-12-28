@@ -1,18 +1,24 @@
 # Handoffs
 
-One folder for each piece of work to hand down. Each has a patch, and a README with what it does,
-why, how it was tested, and what is left to do or check. The patches were written by Claude, and
-nobody has reviewed them yet, unless the state says otherwise.
+Work passes here from the research agent to the coding agents:
+
+- **The research agent** writes the experiments in this repository, and first versions of patches.
+- **The coding agents** review and finish those patches, and open the pull requests.
+
+There is one folder for each piece of work. Each has a patch, and a README with what it does, why,
+how it was tested, and what is left to do or check. No coding agent or person has reviewed a patch
+yet, unless its state says otherwise.
 
 **Pick up** says whose turn it is:
 
-- **Yes**: it's finished on this side. Claude won't change the patch or its branch any more, except
-  after setting this back to "Not yet".
-- **Not yet**: Claude is still working on it, or it needs a decision first. Please leave it.
-- **Taken**: it was picked up. From then on, Claude leaves its branch and patch alone, and puts any
-  further work in a new folder.
+- **Yes**: a coding agent can take it. The research agent won't change the patch or its branch any
+  more, except after setting this back to "Not yet".
+- **Not yet**: the research agent is still working on it, or it needs a decision first. Coding agents
+  should leave it.
+- **Taken**: a coding agent has it. The research agent leaves its branch and patch alone, and puts
+  any further work in a new folder.
 
-Please set it to "Taken" when starting on something, and push that before anything else.
+A coding agent sets it to "Taken" when starting on something, and pushes that before anything else.
 
 **Branch** is where the work is now, in the repository of the project, and the branch it is based on.
 Once something is taken, its branch replaces the patch in the folder.

@@ -10,4 +10,4 @@ findings are leads until someone has checked them.
 - [`watchexec-fuzz`](watchexec-fuzz): fuzzes how Watchexec gathers events, and which runs they lead to.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 
-Written with AI assistance (Claude).
+Written with AI assistance: see [`handoffs`](handoffs) for which agent does what.

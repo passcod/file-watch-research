@@ -42,7 +42,7 @@ but then there is another notification.
 
 ## Testing
 
-- 3 new tests. One does the above with real files. They only run on macOS, and I had no Mac, so
+- 3 new tests. One does the above with real files. They only run on macOS, and the research agent had no Mac, so
   they were built and run in CI: see `fsevents-removal-macos-latest` on the `results` branch.
 - In a model of FSEvents (`fsevents` in `debouncer-check`), over every sequence of up to 3
   operations, this makes the wrong results go from 1,420 to 0 of 28,449 if it merges by path.
