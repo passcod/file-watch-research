@@ -67,5 +67,29 @@ From one CI run on real machines, with operations as fast as possible:
 | #1153: Windows, debounced: something missing | 13 of 300 | 7 of 300 |
 | #1153: Windows, debounced: something left over | 6 of 300 | 0 of 300 |
 
-That run had #1153 at `f3cabaa6`. What is left on Windows fits the lost file above, and the open
-finding about directories.
+That run had #1153 at `f3cabaa6`. A later one had it at `e84179f3`, with the lost file above fixed:
+
+| Test | Runs wrong on main | With #1153 |
+| --- | --- | --- |
+| Windows, debounced: something missing | 11 of 300 | 3 of 300 |
+| Windows, debounced: something left over | 5 of 300 | 0 of 300 |
+| Windows, debounced, `--outside`: something missing | 6 of 150 | 1 of 150 |
+| Windows, debounced, `--outside`: something left over | 3 of 150 | 0 of 150 |
+
+The four runs which are left on Windows all fit the open finding about directories. On macOS, nothing
+was wrong with #1153.
+
+Both pull requests together, on one Linux machine with `real`, 300 runs of each kind:
+
+| Test | | main | #1152 | #1153 | Both |
+| --- | --- | --- | --- | --- | --- |
+| Raw events | missing | 32 | 0 | 27 | 1 |
+| | left over | 1 | 2 | 3 | 1 |
+| Debounced | missing | 38 | 4 | 36 | 2 |
+| | left over | 5 | 6 | 0 | 2 |
+| Debounced, `--outside` | missing | 52 | 27 | 24 | 2 |
+| | left over | 3 | 4 | 0 | 0 |
+
+Most of what is left looks like the open finding about files created just after a rename. One may be
+something else, and wasn't traced: seed 16 without the debouncer, which creates `a`, renames it to `c`
+and back, and then writes `a/b`. The last file is never reported. It doesn't happen on every run.
