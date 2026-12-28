@@ -1,0 +1,207 @@
+From f76c1bc34649d26e10d15f3defc35396477123f9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 21:36:01 +1300
+Subject: [PATCH] Receive messages of the same priority in the order they were
+ sent
+
+Assisted-by: Claude Opus 5.6
+---
+ README.md          |  1 +
+ src/lib.rs         | 63 ++++++++++++++++++++++++++++++++++++----------
+ tests/unbounded.rs | 32 +++++++++++++++++++++++
+ 3 files changed, 83 insertions(+), 13 deletions(-)
+
+diff --git a/README.md b/README.md
+index b5d3fb6..b33c2bc 100644
+--- a/README.md
++++ b/README.md
+@@ -19,6 +19,7 @@ There are two kinds of channels:
+ A channel has the `Sender` and `Receiver` side. Both sides are cloneable and can be shared
+ among multiple threads. When sending, you pass in a message and its priority. When receiving,
+ you'll get back the pending message with the highest priotiy.
++Messages with the same priority are received in the order in which they were sent.
+ 
+ When all `Sender`s or all `Receiver`s are dropped, the channel becomes closed. When a
+ channel is closed, no more messages can be sent, but remaining messages can still be received.
+diff --git a/src/lib.rs b/src/lib.rs
+index 48a9a10..8b48e14 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -8,7 +8,8 @@
+ //! A channel has the [`Sender`] and [`Receiver`] side. Both sides are cloneable and can be shared
+ //! among multiple threads. When [sending][`Sender::send()`], you pass in a message and its
+ //! priority. When [receiving][`Receiver::recv()`], you'll get back the pending message with the
+-//! highest priotiy.
++//! highest priotiy. Messages with the same priority are received in the order in which they were
++//! sent.
+ //!
+ //! When all [`Sender`]s or all [`Receiver`]s are dropped, the channel becomes closed. When a
+ //! channel is closed, no more messages can be sent, but remaining messages can still be received.
+@@ -73,7 +74,7 @@ where
+     }
+ 
+     let channel = Arc::new(PriorityQueueChannel {
+-        heap: Mutex::new(BinaryHeap::new()),
++        queue: Mutex::new(Queue::new()),
+         len_and_closed: AwaitableAtomicCounterAndBit::new(0),
+         cap,
+         sender_count: AtomicUsize::new(1),
+@@ -115,7 +116,7 @@ where
+     P: Ord,
+ {
+     // the data that needs to be maintained under a mutex
+-    heap: Mutex<BinaryHeap<Item<I, P>>>,
++    queue: Mutex<Queue<I, P>>,
+ 
+     // number of items in the channel, and is the channel closed,
+     // all accessible without holding the mutex?
+@@ -287,16 +288,16 @@ where
+                 // but it's possible that two threads will get here at the same time
+                 // because we haven't acquired the lock yet, so lets acquire the lock
+                 // and only let one through
+-                let mut heap = self
++                let mut queue = self
+                     .channel
+-                    .heap
++                    .queue
+                     .lock()
+                     .expect("task panicked while holding lock");
+                 let mut n = 0;
+                 loop {
+-                    if heap.len().try_into().unwrap_or(u64::MAX) < self.channel.cap {
++                    if queue.heap.len().try_into().unwrap_or(u64::MAX) < self.channel.cap {
+                         if let Some((msg, priority)) = msgs.next() {
+-                            heap.push(Item { msg, priority });
++                            queue.push(msg, priority);
+                             n += 1;
+                         } else {
+                             break;
+@@ -430,12 +431,12 @@ where
+             (true, false) => Err(TryRecvError::Empty),
+             (false, _) => {
+                 // channel contains items and is either open or closed
+-                let mut heap = self
++                let mut queue = self
+                     .channel
+-                    .heap
++                    .queue
+                     .lock()
+                     .expect("task panicked while holding lock");
+-                let item = heap.pop();
++                let item = queue.heap.pop();
+                 match item {
+                     Some(item) => {
+                         self.channel.len_and_closed.decr();
+@@ -517,7 +518,39 @@ where
+     }
+ }
+ 
+-/// Private 2-tuple that sorts only by the `[priority]`
++/// The pending messages.
++#[derive(Debug)]
++struct Queue<I, P>
++where
++    P: Ord,
++{
++    heap: BinaryHeap<Item<I, P>>,
++    next_sequence: u64,
++}
++
++impl<I, P> Queue<I, P>
++where
++    P: Ord,
++{
++    fn new() -> Self {
++        Self {
++            heap: BinaryHeap::new(),
++            next_sequence: 0,
++        }
++    }
++
++    fn push(&mut self, msg: I, priority: P) {
++        let sequence = self.next_sequence;
++        self.next_sequence += 1;
++        self.heap.push(Item {
++            msg,
++            priority,
++            sequence,
++        });
++    }
++}
++
++/// A message, which sorts by its `priority`, and then by its `sequence`, earliest first.
+ #[derive(Debug)]
+ struct Item<I, P>
+ where
+@@ -525,6 +558,7 @@ where
+ {
+     msg: I,
+     priority: P,
++    sequence: u64,
+ }
+ 
+ impl<I, P> Ord for Item<I, P>
+@@ -532,7 +566,10 @@ where
+     P: Eq + Ord,
+ {
+     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+-        self.priority.cmp(&other.priority)
++        self.priority
++            .cmp(&other.priority)
++            // The heap gives its greatest item first, so the earliest has to be the greatest.
++            .then_with(|| other.sequence.cmp(&self.sequence))
+     }
+ }
+ 
+@@ -550,7 +587,7 @@ where
+     P: Eq + Ord,
+ {
+     fn eq(&self, other: &Self) -> bool {
+-        self.priority == other.priority
++        self.cmp(other) == std::cmp::Ordering::Equal
+     }
+ }
+ 
+diff --git a/tests/unbounded.rs b/tests/unbounded.rs
+index 992010c..b5ee6e3 100644
+--- a/tests/unbounded.rs
++++ b/tests/unbounded.rs
+@@ -160,3 +160,35 @@ async fn uclose_2() {
+     a.await.unwrap();
+     b.await.unwrap();
+ }
++
++#[tokio::test]
++async fn same_priority_in_order() {
++    let (s, r) = async_priority_channel::unbounded();
++    for i in 0..100 {
++        s.send(i, 0).await.unwrap();
++    }
++    for i in 0..100 {
++        assert_eq!(r.recv().await, Ok((i, 0)));
++    }
++}
++
++#[tokio::test]
++async fn same_priority_in_order_with_others_between() {
++    let (s, r) = async_priority_channel::unbounded();
++    let priority = |i: usize| [1, 0, 2, 1, 1][i % 5];
++    let mut expected = vec![];
++    // Receive some along the way, so that the queue shrinks and grows.
++    for round in 0..20 {
++        for i in round * 10..(round + 1) * 10 {
++            s.send(i, priority(i)).await.unwrap();
++            expected.push((i, priority(i)));
++        }
++        expected.sort_by_key(|&(i, priority)| (std::cmp::Reverse(priority), i));
++        for message in expected.drain(..7) {
++            assert_eq!(r.recv().await, Ok(message));
++        }
++    }
++    for message in expected {
++        assert_eq!(r.recv().await, Ok(message));
++    }
++}
+-- 
+2.43.0
+

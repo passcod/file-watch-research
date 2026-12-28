@@ -1,6 +1,5 @@
 //! Sends random events at random times, and checks the batches they arrive in.
 
-use async_priority_channel as priority;
 use notify_fuzz::{args::Args, rng::Rng};
 use std::{
     collections::{HashMap, HashSet},
@@ -10,7 +9,7 @@ use std::{
 use tokio::{sync::mpsc, time::Instant};
 use watchexec::{Config, error::RuntimeError, filter::Filterer};
 use watchexec_events::{Event, Priority, Source, Tag};
-use watchexec_fuzz::gather::throttle_collect;
+use watchexec_fuzz::{gather::throttle_collect, priority};
 
 /// What the filter does with an event.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

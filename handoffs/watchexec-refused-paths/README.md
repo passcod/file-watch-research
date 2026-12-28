@@ -35,10 +35,32 @@ And `-w /dev/something` is accepted. It reports what programs write to that file
   refused path is one that was asked for, it watches the closest folder above that it can, like it
   does for paths that don't exist yet.
 - Messages have the whole chain of causes on one line.
-- Watching a character or block device by name is an error. `/dev/null` still means "watch nothing".
-  Pipes and sockets are still accepted, and so is a folder with devices in it.
+- Watching a character or block device by name prints a warning. If the system doesn't report what
+  programs write to devices, it's an error instead. `/dev/null` still means "watch nothing". Pipes
+  and sockets are still accepted, and so is a folder with devices in it.
 
 It doesn't check permissions itself, or hide events: what may be seen is for the system to decide.
+
+## Devices
+
+On Linux 6.18, with a terminal:
+
+| | Watched by name | Through its folder |
+| --- | --- | --- |
+| A program writes to it | `MODIFY` | Nothing |
+| Someone types | Nothing | Nothing |
+| A program reads what was typed | `ACCESS`, which Notify doesn't ask for | Nothing |
+
+The second column is [a change from December
+2025](https://mirrors.lzu.edu.cn/git/linux-nf/-/commit/635bc4def026a24e071436f4f356ea08c0eed6ff),
+because it showed activity to people who can't read the device. Watching it by name needs read
+access, so the same reason doesn't apply there.
+
+To find out if it works, `device_writes_are_reported` watches `/dev/null`, writes a byte to it, and
+waits up to a second for an event. The kernel has no difference between devices here, and a write to
+any other device could do something. It only runs if a device is named, and not with `--poll`.
+
+This adds `notify` as a dependency of the CLI. It was already one through the library.
 
 ## Testing
 
@@ -49,8 +71,8 @@ It doesn't check permissions itself, or hide events: what may be seen is for the
 
 ## To decide, or check
 
-- Refusing devices breaks `-w /dev/ttyUSB0` to notice that it's plugged in or out. The error suggests
-  watching the folder and filtering instead. It could be a warning.
+- The error for devices is untested on a real system that needs it. It was only simulated, by making
+  the watch fail silently. macOS may be such a system, as FSEvents may not cover `/dev`.
 - Every refused folder now has a message, so watching a large tree with many can be noisy.
 - With `--poll`, each unreadable path is still reported at every scan. Now that messages are
   different, more of them show. This probably needs its own fix.

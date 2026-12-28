@@ -13,5 +13,6 @@ written by Claude, and nobody has reviewed them yet, unless the state says other
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Watchexec | main | Submitted: watchexec/watchexec#1254, on top of #1253 |
 | [watchexec-refused-paths](watchexec-refused-paths) | Watchexec | main | Ready to review: branch `refused-paths` in watchexec/watchexec |
 | [watchexec-queued-events](watchexec-queued-events) | Watchexec | main | Ready to review: branch `queued-runs-get-every-event` in watchexec/watchexec |
+| [event-order](event-order) | async-priority-channel, or Watchexec | main of either | Ready to review: two patches, only one is needed |
 
 When something is picked up or submitted, please say so here.

@@ -1,0 +1,759 @@
+From cb9c7046deeaf6c4eff1d58c1674c68875520ed9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 21:36:01 +1300
+Subject: [PATCH] fix(lib)!: keep events of the same priority in order
+
+The async-priority-channel crate only compares priorities, so events of the same
+one could be received in any order. This replaces it with a channel of our own,
+which has the same interface.
+
+Assisted-by: Claude Opus 5.6
+---
+ Cargo.lock                         |  30 --
+ crates/lib/CHANGELOG.md            |   3 +
+ crates/lib/Cargo.toml              |   1 -
+ crates/lib/src/action/worker.rs    |   2 +-
+ crates/lib/src/error/critical.rs   |   2 +-
+ crates/lib/src/error/runtime.rs    |   4 +-
+ crates/lib/src/lib.rs              |   1 +
+ crates/lib/src/priority_channel.rs | 442 +++++++++++++++++++++++++++++
+ crates/lib/src/sources/fs.rs       |   6 +-
+ crates/lib/src/sources/keyboard.rs |   4 +-
+ crates/lib/src/sources/signal.rs   |   4 +-
+ crates/lib/src/watchexec.rs        |   5 +-
+ crates/lib/tests/fs_worker_real.rs |   6 +-
+ 13 files changed, 461 insertions(+), 49 deletions(-)
+ create mode 100644 crates/lib/src/priority_channel.rs
+
+diff --git a/Cargo.lock b/Cargo.lock
+index e11ce4e..b8750ab 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -113,15 +113,6 @@ version = "0.7.9"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
+ 
+-[[package]]
+-name = "async-priority-channel"
+-version = "0.2.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "acde96f444d31031f760c5c43dc786b97d3e1cb2ee49dd06898383fe9a999758"
+-dependencies = [
+- "event-listener",
+-]
+-
+ [[package]]
+ name = "async-trait"
+ version = "0.1.95"
+@@ -479,15 +470,6 @@ version = "1.0.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
+ 
+-[[package]]
+-name = "concurrent-queue"
+-version = "2.5.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973"
+-dependencies = [
+- "crossbeam-utils",
+-]
+-
+ [[package]]
+ name = "console-api"
+ version = "0.9.0"
+@@ -777,17 +759,6 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
+-[[package]]
+-name = "event-listener"
+-version = "4.0.3"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "67b215c49b2b248c855fb73579eb1f4f26c38ffdc12973e20e07b91d78d5646e"
+-dependencies = [
+- "concurrent-queue",
+- "parking",
+- "pin-project-lite",
+-]
+-
+ [[package]]
+ name = "eyra"
+ version = "0.22.0"
+@@ -3757,7 +3728,6 @@ dependencies = [
+ name = "watchexec"
+ version = "8.5.1"
+ dependencies = [
+- "async-priority-channel",
+  "atomic-take",
+  "futures",
+  "libc",
+diff --git a/crates/lib/CHANGELOG.md b/crates/lib/CHANGELOG.md
+index 8ea4443..023a377 100644
+--- a/crates/lib/CHANGELOG.md
++++ b/crates/lib/CHANGELOG.md
+@@ -1,6 +1,9 @@
+ # Changelog
+ 
+ ## Next (YYYY-MM-DD)
++- **Breaking:** events go through the new `priority_channel` module, instead of the `async-priority-channel` crate. To update, replace `use async_priority_channel` by `use watchexec::priority_channel`. The capacity given to `bounded` is now a `usize`.
++- Fix: keep events of the same priority in order.
++
+ ## v8.5.1 (2026-12-28)
+ - Fix: ignore path events without a file event kind when reporting environment variables.
+ - Fix: keep the `FSEvents` watcher when the pathset changes, preserving pending events on roots which stay watched ([#1185](https://github.com/watchexec/watchexec/issues/1185))
+diff --git a/crates/lib/Cargo.toml b/crates/lib/Cargo.toml
+index b19a752..376d738 100644
+--- a/crates/lib/Cargo.toml
++++ b/crates/lib/Cargo.toml
+@@ -16,7 +16,6 @@ rust-version = "1.91.0"
+ edition = "2021"
+ 
+ [dependencies]
+-async-priority-channel = "0.2.0"
+ atomic-take = "1.0.0"
+ futures = "0.3.29"
+ miette = "7.2.0"
+diff --git a/crates/lib/src/action/worker.rs b/crates/lib/src/action/worker.rs
+index ffe287c..70aee7e 100644
+--- a/crates/lib/src/action/worker.rs
++++ b/crates/lib/src/action/worker.rs
+@@ -5,7 +5,7 @@ use std::{
+ 	time::{Duration, Instant},
+ };
+ 
+-use async_priority_channel as priority;
++use crate::priority_channel as priority;
+ use tokio::{sync::mpsc, time::timeout};
+ use tracing::{debug, trace};
+ use watchexec_events::{Event, Priority};
+diff --git a/crates/lib/src/error/critical.rs b/crates/lib/src/error/critical.rs
+index 1e5844b..d79af68 100644
+--- a/crates/lib/src/error/critical.rs
++++ b/crates/lib/src/error/critical.rs
+@@ -51,7 +51,7 @@ pub enum CriticalError {
+ 
+ 	/// Error received when an event cannot be sent to the events channel.
+ 	#[error("cannot send event to internal channel: {0}")]
+-	EventChannelSend(#[from] async_priority_channel::SendError<(Event, Priority)>),
++	EventChannelSend(#[from] crate::priority_channel::SendError<(Event, Priority)>),
+ 
+ 	/// Error received when joining the main watchexec task.
+ 	#[error("main task join: {0}")]
+diff --git a/crates/lib/src/error/runtime.rs b/crates/lib/src/error/runtime.rs
+index 8afbfbd..4f7c656 100644
+--- a/crates/lib/src/error/runtime.rs
++++ b/crates/lib/src/error/runtime.rs
+@@ -109,7 +109,7 @@ pub enum RuntimeError {
+ 
+ 		/// The underlying error.
+ 		#[source]
+-		err: async_priority_channel::SendError<(Event, Priority)>,
++		err: crate::priority_channel::SendError<(Event, Priority)>,
+ 	},
+ 
+ 	/// Error received when an event cannot be sent to the event channel.
+@@ -122,7 +122,7 @@ pub enum RuntimeError {
+ 
+ 		/// The underlying error.
+ 		#[source]
+-		err: async_priority_channel::TrySendError<(Event, Priority)>,
++		err: crate::priority_channel::TrySendError<(Event, Priority)>,
+ 	},
+ 
+ 	/// Error received when a [`Handler`][crate::handler::Handler] errors.
+diff --git a/crates/lib/src/lib.rs b/crates/lib/src/lib.rs
+index 620e50e..4a5ea90 100644
+--- a/crates/lib/src/lib.rs
++++ b/crates/lib/src/lib.rs
+@@ -64,6 +64,7 @@ pub mod action;
+ pub mod error;
+ pub mod filter;
+ pub mod paths;
++pub mod priority_channel;
+ pub mod sources;
+ 
+ // the core experience
+diff --git a/crates/lib/src/priority_channel.rs b/crates/lib/src/priority_channel.rs
+new file mode 100644
+index 0000000..83ca4f1
+--- /dev/null
++++ b/crates/lib/src/priority_channel.rs
+@@ -0,0 +1,442 @@
++//! A channel which delivers messages by priority, and in order within a priority.
++//!
++//! This is what events go through between their sources and the [action worker](crate::action).
++//!
++//! Messages with a higher priority are received first. Those with the same priority are received in
++//! the order in which they were sent.
++//!
++//! Both sides can be cloned. The channel closes when either side has no more handles, or explicitly.
++//! Nothing can be sent into a closed channel, but what is still in it can be received.
++//!
++//! ```
++//! # #[tokio::main(flavor = "current_thread")] async fn main() {
++//! let (sender, receiver) = watchexec::priority_channel::bounded(8);
++//! sender.send("first", 1).await.unwrap();
++//! sender.send("second", 1).await.unwrap();
++//! sender.send("urgent", 2).await.unwrap();
++//!
++//! assert_eq!(receiver.recv().await, Ok(("urgent", 2)));
++//! assert_eq!(receiver.recv().await, Ok(("first", 1)));
++//! assert_eq!(receiver.recv().await, Ok(("second", 1)));
++//! # }
++//! ```
++
++use std::{
++	collections::{BTreeMap, VecDeque},
++	fmt,
++	sync::{Arc, Mutex, MutexGuard, PoisonError},
++};
++
++use thiserror::Error;
++use tokio::sync::Notify;
++
++/// Create a channel with space for `capacity` messages.
++///
++/// # Panics
++///
++/// If `capacity` is zero.
++#[must_use]
++pub fn bounded<T, P>(capacity: usize) -> (Sender<T, P>, Receiver<T, P>) {
++	assert!(capacity > 0, "capacity must be positive");
++	let channel = Arc::new(Channel {
++		capacity,
++		state: Mutex::new(State {
++			queues: BTreeMap::new(),
++			len: 0,
++			closed: false,
++			senders: 1,
++			receivers: 1,
++		}),
++		sent: Notify::new(),
++		received: Notify::new(),
++	});
++	(Sender(channel.clone()), Receiver(channel))
++}
++
++struct Channel<T, P> {
++	capacity: usize,
++	state: Mutex<State<T, P>>,
++	/// Wakes receivers, when there is a message or the channel is closed.
++	sent: Notify,
++	/// Wakes senders, when there is space or the channel is closed.
++	received: Notify,
++}
++
++struct State<T, P> {
++	/// None of these are empty.
++	queues: BTreeMap<P, VecDeque<T>>,
++	/// Of all the queues together.
++	len: usize,
++	closed: bool,
++	senders: usize,
++	receivers: usize,
++}
++
++impl<T, P> Channel<T, P> {
++	fn state(&self) -> MutexGuard<'_, State<T, P>> {
++		// Nothing in here can panic halfway through a change.
++		self.state.lock().unwrap_or_else(PoisonError::into_inner)
++	}
++
++	/// Returns whether it was still open.
++	fn close(&self) -> bool {
++		let was_closed = std::mem::replace(&mut self.state().closed, true);
++		self.sent.notify_waiters();
++		self.received.notify_waiters();
++		!was_closed
++	}
++}
++
++impl<T, P> fmt::Debug for Channel<T, P> {
++	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++		let state = self.state();
++		f.debug_struct("Channel")
++			.field("capacity", &self.capacity)
++			.field("len", &state.len)
++			.field("closed", &state.closed)
++			.finish_non_exhaustive()
++	}
++}
++
++/// The side which sends into a channel.
++#[derive(Debug)]
++pub struct Sender<T, P>(Arc<Channel<T, P>>);
++
++impl<T, P: Ord> Sender<T, P> {
++	/// Send a message if there is space for it now.
++	pub fn try_send(&self, message: T, priority: P) -> Result<(), TrySendError<(T, P)>> {
++		let mut state = self.0.state();
++		if state.closed {
++			return Err(TrySendError::Closed((message, priority)));
++		}
++		if state.len >= self.0.capacity {
++			return Err(TrySendError::Full((message, priority)));
++		}
++		state.queues.entry(priority).or_default().push_back(message);
++		state.len += 1;
++		drop(state);
++		self.0.sent.notify_waiters();
++		Ok(())
++	}
++
++	/// Send a message, after waiting for space if needed.
++	pub async fn send(&self, message: T, priority: P) -> Result<(), SendError<(T, P)>> {
++		let mut pending = (message, priority);
++		loop {
++			// This is notified of anything that happens from here on, so before trying.
++			let received = self.0.received.notified();
++			match self.try_send(pending.0, pending.1) {
++				Ok(()) => return Ok(()),
++				Err(TrySendError::Closed(message)) => return Err(SendError(message)),
++				Err(TrySendError::Full(message)) => pending = message,
++			}
++			received.await;
++		}
++	}
++}
++
++impl<T, P> Sender<T, P> {
++	/// Close the channel, and return whether this call is what closed it.
++	#[allow(clippy::must_use_candidate)]
++	pub fn close(&self) -> bool {
++		self.0.close()
++	}
++
++	/// Whether the channel is closed.
++	#[must_use]
++	pub fn is_closed(&self) -> bool {
++		self.0.state().closed
++	}
++}
++
++impl<T, P> Clone for Sender<T, P> {
++	fn clone(&self) -> Self {
++		self.0.state().senders += 1;
++		Self(self.0.clone())
++	}
++}
++
++impl<T, P> Drop for Sender<T, P> {
++	fn drop(&mut self) {
++		let mut state = self.0.state();
++		state.senders -= 1;
++		let last = state.senders == 0;
++		drop(state);
++		if last {
++			self.0.close();
++		}
++	}
++}
++
++/// The side which receives from a channel.
++#[derive(Debug)]
++pub struct Receiver<T, P>(Arc<Channel<T, P>>);
++
++impl<T, P: Ord + Copy> Receiver<T, P> {
++	/// Receive a message if there is one now.
++	pub fn try_recv(&self) -> Result<(T, P), TryRecvError> {
++		let mut state = self.0.state();
++		let Some(mut queue) = state.queues.last_entry() else {
++			return Err(if state.closed {
++				TryRecvError::Closed
++			} else {
++				TryRecvError::Empty
++			});
++		};
++		let priority = *queue.key();
++		let message = queue.get_mut().pop_front().expect("a queue is never empty");
++		if queue.get().is_empty() {
++			queue.remove();
++		}
++		state.len -= 1;
++		drop(state);
++		self.0.received.notify_waiters();
++		Ok((message, priority))
++	}
++
++	/// Receive a message, after waiting for one if needed.
++	///
++	/// This only takes a message as it returns it, so nothing is lost if the future is dropped.
++	pub async fn recv(&self) -> Result<(T, P), RecvError> {
++		loop {
++			// This is notified of anything that happens from here on, so before trying.
++			let sent = self.0.sent.notified();
++			match self.try_recv() {
++				Ok(message) => return Ok(message),
++				Err(TryRecvError::Closed) => return Err(RecvError),
++				Err(TryRecvError::Empty) => sent.await,
++			}
++		}
++	}
++}
++
++impl<T, P> Receiver<T, P> {
++	/// Close the channel, and return whether this call is what closed it.
++	#[allow(clippy::must_use_candidate)]
++	pub fn close(&self) -> bool {
++		self.0.close()
++	}
++
++	/// Whether the channel is closed. There may still be messages in it.
++	#[must_use]
++	pub fn is_closed(&self) -> bool {
++		self.0.state().closed
++	}
++}
++
++impl<T, P> Clone for Receiver<T, P> {
++	fn clone(&self) -> Self {
++		self.0.state().receivers += 1;
++		Self(self.0.clone())
++	}
++}
++
++impl<T, P> Drop for Receiver<T, P> {
++	fn drop(&mut self) {
++		let mut state = self.0.state();
++		state.receivers -= 1;
++		let last = state.receivers == 0;
++		drop(state);
++		if last {
++			self.0.close();
++		}
++	}
++}
++
++/// The channel is closed, so the message couldn't be sent. It's returned in this error.
++#[derive(Clone, Copy, Eq, Error, PartialEq)]
++#[error("sending into a closed channel")]
++pub struct SendError<T>(pub T);
++
++// The message may not be `Debug`, and errors have to be.
++impl<T> fmt::Debug for SendError<T> {
++	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++		f.write_str("SendError(..)")
++	}
++}
++
++/// The message couldn't be sent now. It's returned in this error.
++#[derive(Clone, Copy, Eq, Error, PartialEq)]
++pub enum TrySendError<T> {
++	/// The channel is full.
++	#[error("sending into a full channel")]
++	Full(T),
++
++	/// The channel is closed.
++	#[error("sending into a closed channel")]
++	Closed(T),
++}
++
++impl<T> fmt::Debug for TrySendError<T> {
++	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++		f.write_str(match self {
++			Self::Full(_) => "Full(..)",
++			Self::Closed(_) => "Closed(..)",
++		})
++	}
++}
++
++/// The channel is closed, and there is nothing left in it.
++#[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
++#[error("receiving from an empty and closed channel")]
++pub struct RecvError;
++
++/// There is nothing to receive now.
++#[derive(Clone, Copy, Debug, Eq, Error, PartialEq)]
++pub enum TryRecvError {
++	/// The channel is empty.
++	#[error("receiving from an empty channel")]
++	Empty,
++
++	/// The channel is closed, and there is nothing left in it.
++	#[error("receiving from an empty and closed channel")]
++	Closed,
++}
++
++#[cfg(test)]
++mod tests {
++	use std::{future::Future, time::Duration};
++
++	use tokio::time::timeout;
++
++	use super::*;
++
++	async fn soon<T>(future: impl Future<Output = T>) -> T {
++		timeout(Duration::from_secs(10), future)
++			.await
++			.expect("should finish")
++	}
++
++	#[test]
++	fn higher_priorities_come_first_and_the_rest_in_order() {
++		let (sender, receiver) = bounded(1000);
++		let priority = |n: usize| [1, 0, 2, 1, 1][n % 5];
++		let mut expected = Vec::new();
++		// Receive some along the way, so that queues empty and fill again.
++		for round in 0..20 {
++			for n in round * 10..(round + 1) * 10 {
++				sender.try_send(n, priority(n)).unwrap();
++				expected.push((n, priority(n)));
++			}
++			expected.sort_by_key(|&(n, priority)| (std::cmp::Reverse(priority), n));
++			for message in expected.drain(..7) {
++				assert_eq!(receiver.try_recv(), Ok(message));
++			}
++		}
++		for message in expected {
++			assert_eq!(receiver.try_recv(), Ok(message));
++		}
++		assert_eq!(receiver.try_recv(), Err(TryRecvError::Empty));
++	}
++
++	#[test]
++	fn capacity_is_for_all_priorities_together() {
++		let (sender, receiver) = bounded(2);
++		sender.try_send("a", 0).unwrap();
++		sender.try_send("b", 1).unwrap();
++		assert_eq!(
++			sender.try_send("c", 2),
++			Err(TrySendError::Full(("c", 2))),
++			"the message comes back"
++		);
++		receiver.try_recv().unwrap();
++		sender.try_send("c", 2).unwrap();
++	}
++
++	#[test]
++	fn closed_channels_can_be_emptied() {
++		let (sender, receiver) = bounded(2);
++		sender.try_send("a", 0).unwrap();
++		assert!(sender.close());
++		assert!(!receiver.close(), "already closed");
++		assert_eq!(sender.try_send("b", 0), Err(TrySendError::Closed(("b", 0))));
++		assert_eq!(receiver.try_recv(), Ok(("a", 0)));
++		assert_eq!(receiver.try_recv(), Err(TryRecvError::Closed));
++	}
++
++	#[test]
++	fn closes_with_the_last_handle_of_either_side() {
++		let (sender, receiver) = bounded::<(), u8>(1);
++		drop(sender.clone());
++		drop(receiver.clone());
++		assert!(!receiver.is_closed());
++		drop(sender);
++		assert!(receiver.is_closed());
++
++		let (sender, receiver) = bounded::<(), u8>(1);
++		drop(receiver);
++		assert!(sender.is_closed());
++	}
++
++	#[tokio::test]
++	async fn waiting_ends_when_the_channel_closes() {
++		let (sender, receiver) = bounded::<&str, u8>(1);
++		let waiting = tokio::spawn({
++			let receiver = receiver.clone();
++			async move { receiver.recv().await }
++		});
++		tokio::task::yield_now().await;
++		sender.close();
++		assert_eq!(soon(waiting).await.unwrap(), Err(RecvError));
++
++		let (sender, receiver) = bounded(1);
++		sender.try_send("a", 0).unwrap();
++		let waiting = tokio::spawn(async move { sender.send("b", 0).await });
++		tokio::task::yield_now().await;
++		drop(receiver);
++		assert_eq!(soon(waiting).await.unwrap(), Err(SendError(("b", 0))));
++	}
++
++	#[tokio::test]
++	async fn abandoned_receives_lose_nothing() {
++		let (sender, receiver) = bounded(8);
++		for n in 0..100 {
++			let mut abandoned = Box::pin(receiver.recv());
++			assert!(futures::poll!(&mut abandoned).is_pending());
++			sender.try_send(n, 0).unwrap();
++			drop(abandoned);
++			assert_eq!(soon(receiver.recv()).await, Ok((n, 0)));
++		}
++	}
++
++	#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
++	async fn busy_senders_and_receivers_lose_nothing() {
++		const EACH: usize = 5000;
++		let (sender, receiver) = bounded(3);
++		let senders: Vec<_> = (0..4)
++			.map(|from| {
++				let sender = sender.clone();
++				tokio::spawn(async move {
++					for n in 0..EACH {
++						sender.send((from, n), (n % 3) as u8).await.unwrap();
++					}
++				})
++			})
++			.collect();
++		drop(sender);
++		let receivers: Vec<_> = (0..3)
++			.map(|_| {
++				let receiver = receiver.clone();
++				tokio::spawn(async move {
++					let mut received = Vec::new();
++					while let Ok((message, _)) = receiver.recv().await {
++						received.push(message);
++					}
++					received
++				})
++			})
++			.collect();
++		for sender in senders {
++			soon(sender).await.unwrap();
++		}
++		let mut all = Vec::new();
++		for receiver in receivers {
++			all.extend(soon(receiver).await.unwrap());
++		}
++		all.sort_unstable();
++		let expected: Vec<_> = (0..4)
++			.flat_map(|from| (0..EACH).map(move |n| (from, n)))
++			.collect();
++		assert_eq!(all, expected);
++	}
++}
+diff --git a/crates/lib/src/sources/fs.rs b/crates/lib/src/sources/fs.rs
+index 2591325..23f928a 100644
+--- a/crates/lib/src/sources/fs.rs
++++ b/crates/lib/src/sources/fs.rs
+@@ -31,7 +31,7 @@ use std::{
+ 	time::Duration,
+ };
+ 
+-use async_priority_channel as priority;
++use crate::priority_channel as priority;
+ use normalize_path::NormalizePath;
+ use notify::{
+ 	event::{CreateKind, ModifyKind, RemoveKind, RenameMode},
+@@ -640,7 +640,7 @@ fn deliver_errors_before_critical(
+ /// Direct usage:
+ ///
+ /// ```no_run
+-/// use async_priority_channel as priority;
++/// use watchexec::priority_channel as priority;
+ /// use tokio::sync::mpsc;
+ /// use watchexec::{Config, sources::fs::worker};
+ ///
+@@ -968,11 +968,11 @@ mod tests {
+ 		strategy_requires_recreation, topology_messages, worker, CallbackFence, ControlMessage,
+ 		OrdinaryMessage, RecursionStrategy, Topology, Watcher, WorkerState,
+ 	};
++	use crate::priority_channel as priority;
+ 	use crate::{
+ 		error::{FsWatcherError, RuntimeError},
+ 		Config,
+ 	};
+-	use async_priority_channel as priority;
+ 	use futures::FutureExt as _;
+ 	use notify::{
+ 		event::{Flag, ModifyKind, RemoveKind, RenameMode},
+diff --git a/crates/lib/src/sources/keyboard.rs b/crates/lib/src/sources/keyboard.rs
+index feffbee..4fefbf5 100644
+--- a/crates/lib/src/sources/keyboard.rs
++++ b/crates/lib/src/sources/keyboard.rs
+@@ -3,7 +3,7 @@ use std::io::Read;
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::sync::Arc;
+ 
+-use async_priority_channel as priority;
++use crate::priority_channel as priority;
+ use tokio::{
+ 	spawn,
+ 	sync::{mpsc, oneshot},
+@@ -470,7 +470,7 @@ mod tests {
+ 	use std::sync::atomic::Ordering;
+ 	use std::time::Duration;
+ 
+-	use async_priority_channel as priority;
++	use crate::priority_channel as priority;
+ 	use tokio::sync::{mpsc, oneshot};
+ 	use tokio::time::{sleep, timeout};
+ 	use watchexec_events::{Event, Priority};
+diff --git a/crates/lib/src/sources/signal.rs b/crates/lib/src/sources/signal.rs
+index 6155664..0252823 100644
+--- a/crates/lib/src/sources/signal.rs
++++ b/crates/lib/src/sources/signal.rs
+@@ -2,7 +2,7 @@
+ 
+ use std::sync::Arc;
+ 
+-use async_priority_channel as priority;
++use crate::priority_channel as priority;
+ use tokio::{select, sync::mpsc};
+ use tracing::{debug, trace};
+ use watchexec_events::{Event, Priority, Source, Tag};
+@@ -24,7 +24,7 @@ use crate::{
+ ///
+ /// ```no_run
+ /// use tokio::sync::mpsc;
+-/// use async_priority_channel as priority;
++/// use watchexec::priority_channel as priority;
+ /// use watchexec::sources::signal::worker;
+ ///
+ /// #[tokio::main]
+diff --git a/crates/lib/src/watchexec.rs b/crates/lib/src/watchexec.rs
+index 130ebe0..f38a39e 100644
+--- a/crates/lib/src/watchexec.rs
++++ b/crates/lib/src/watchexec.rs
+@@ -4,7 +4,7 @@ use std::{
+ 	sync::{Arc, OnceLock},
+ };
+ 
+-use async_priority_channel as priority;
++use crate::priority_channel as priority;
+ use atomic_take::AtomicTake;
+ use futures::TryFutureExt;
+ use miette::Diagnostic;
+@@ -143,8 +143,7 @@ impl Watchexec {
+ 		let notify = Arc::new(Notify::new());
+ 		let start_lock = notify.clone();
+ 
+-		let (ev_s, ev_r) =
+-			priority::bounded(config.event_channel_size.try_into().unwrap_or(u64::MAX));
++		let (ev_s, ev_r) = priority::bounded(config.event_channel_size);
+ 		let event_input = ev_s.clone();
+ 
+ 		trace!("creating main task");
+diff --git a/crates/lib/tests/fs_worker_real.rs b/crates/lib/tests/fs_worker_real.rs
+index 08358da..52a6d17 100644
+--- a/crates/lib/tests/fs_worker_real.rs
++++ b/crates/lib/tests/fs_worker_real.rs
+@@ -7,7 +7,6 @@ use std::{
+ #[cfg(target_os = "linux")]
+ use std::fmt;
+ 
+-use async_priority_channel as priority;
+ use notify::EventKind;
+ use tempfile::TempDir;
+ use tokio::{
+@@ -20,6 +19,7 @@ use watchexec::error::FsWatcherError;
+ use watchexec::{
+ 	error::{CriticalError, RuntimeError},
+ 	filter::Filterer,
++	priority_channel as priority,
+ 	sources::fs::{worker, Watcher},
+ 	Config, WatchedPath,
+ };
+@@ -124,9 +124,7 @@ impl FsHarness {
+ 		// Subscribe after configuring but before spawning: the worker has not yet
+ 		// emitted the initial readiness notification, so it cannot be missed.
+ 		let ready = config.fs_ready();
+-		let event_capacity =
+-			u64::try_from(config.event_channel_size).expect("event channel size does not fit u64");
+-		let (event_tx, events) = priority::bounded(event_capacity);
++		let (event_tx, events) = priority::bounded(config.event_channel_size);
+ 		let (error_tx, errors) = mpsc::channel(config.error_channel_size);
+ 		let task = tokio::spawn(worker(config.clone(), error_tx, event_tx));
+ 
+-- 
+2.43.0
+

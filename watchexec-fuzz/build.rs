@@ -8,6 +8,14 @@ use std::{env, fs, path::Path};
 fn main() {
     println!("cargo::rerun-if-env-changed=WATCHEXEC_SRC");
     let source = env::var("WATCHEXEC_SRC").expect("WATCHEXEC_SRC: a checkout of Watchexec");
+    // Some versions have a channel of their own.
+    println!("cargo::rustc-check-cfg=cfg(own_channel)");
+    if Path::new(&source)
+        .join("crates/lib/src/priority_channel.rs")
+        .exists()
+    {
+        println!("cargo::rustc-cfg=own_channel");
+    }
     let worker = Path::new(&source).join("crates/lib/src/action/worker.rs");
     println!("cargo::rerun-if-changed={}", worker.display());
     let worker = fs::read_to_string(worker).unwrap();

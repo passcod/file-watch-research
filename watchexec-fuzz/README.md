@@ -39,12 +39,8 @@ real program and `--only-emit-events`, of 50 files that were created and removed
 had the creation as their last event.
 
 This doesn't change when commands run, but it does for a program that follows the events, and for
-users of the library. Ways to fix it:
-
-- In `async-priority-channel`: number the messages, and compare that after the priority. It's a few
-  lines, and doesn't change its interface, but it's someone else's crate, last released years ago.
-- In Watchexec: put the number in the priority, or replace the channel. Both change public types, as
-  `action::worker` and the sources take the channel's ends.
+users of the library. There are [two patches](../handoffs/event-order), for the crate or for
+Watchexec. With either, `gather` finds no problems.
 
 ### Runs aren't told about every change
 

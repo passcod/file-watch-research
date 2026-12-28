@@ -1,7 +1,12 @@
 //! The part of Watchexec that gathers events into batches, with a fake clock.
 
+#[cfg(not(own_channel))]
+pub use async_priority_channel as priority;
+#[cfg(own_channel)]
+pub use watchexec::priority_channel as priority;
+
 pub mod gather {
-    use async_priority_channel as priority;
+    use super::priority;
     use std::{sync::Arc, time::Duration};
     // The original uses the system's clock. This one can be paused.
     use tokio::{
