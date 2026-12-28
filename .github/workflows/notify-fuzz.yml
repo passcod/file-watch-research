@@ -3,7 +3,7 @@ name: notify-fuzz
 on:
   push:
     branches: [main]
-    paths: [notify-fuzz/**, .github/workflows/notify-fuzz.yml]
+    paths: [notify-fuzz/**, '!notify-fuzz/**.md', .github/workflows/notify-fuzz.yml]
   workflow_dispatch:
     inputs:
       rev:
@@ -55,6 +55,8 @@ jobs:
           {
             grep '^notify = ' Cargo.toml
             "$bin/probe"
+            echo; echo 'after a directory is renamed:'
+            "$bin/after_rename"
           } > ../out/probe.txt 2>&1
           {
             grep '^notify = ' Cargo.toml

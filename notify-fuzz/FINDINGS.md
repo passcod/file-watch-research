@@ -5,6 +5,12 @@ showed it, not only made-up ones.
 
 ## Open
 
+**Linux: a file created just after its directory is renamed gets the old path.** Seen, without the
+debouncer. After `mv old new && touch new/file`, the creation is reported as `old/file` in 98 of 100
+runs, and in none if the file comes 1 ms later. Notify handles a batch of events first, and only
+then updates the paths of its watches. `after_rename` shows it. notify-rs/notify#1152 doesn't change
+this.
+
 **Windows: a file which is created again after a rename is lost by the debouncer.** Seen.
 Create `b`, rename it to `a`, and create a new `b`, as when rotating a log. The new `b` is never
 reported. If the new `b` exists before the debouncer handles the first events, the file ID it
@@ -37,3 +43,14 @@ came separately. Older versions may differ. `--merge` still has this behaviour.
 
 - notify-rs/notify#1152: files in new directories on Linux.
 - notify-rs/notify#1153: events below renamed directories in the debouncer.
+
+From one CI run on real machines, with operations as fast as possible:
+
+| Test | Runs wrong on main | With the pull request |
+| --- | --- | --- |
+| #1152: Linux, raw events, no renames: something missing | 30 of 150 | 0 of 150 |
+| #1152: Linux, raw events, renames: something missing | 20 of 150 | 0 of 150 |
+| #1153: Windows, debounced: something missing | 13 of 300 | 7 of 300 |
+| #1153: Windows, debounced: something left over | 6 of 300 | 0 of 300 |
+
+What is left on Windows with #1153 fits the two Windows findings above.

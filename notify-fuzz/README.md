@@ -17,6 +17,7 @@ What it has found so far is in [FINDINGS.md](FINDINGS.md).
   debouncer. It can use the events of any platform on any other. It prints two counts: cases where
   the events were already wrong before the debouncer, and cases where only the debouncer was.
 - `probe` prints what the platform reports for a few fixed operations.
+- `after_rename` counts how often a file gets the old path of a directory which was just renamed.
 
 ```sh
 cargo run --release --bin real -- --no-renames --show 1
