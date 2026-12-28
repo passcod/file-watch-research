@@ -50,7 +50,7 @@ fn wait_for(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
     true
 }
 
-fn run(watchexec: &Path, root: &Path, mode: &str, seed: u64) -> Outcome {
+fn run(watchexec: &Path, root: &Path, mode: &str, seed: u64, extra: Option<&str>) -> Outcome {
     let mut rng = Rng::new(seed);
     let _ = fs::remove_dir_all(root);
     fs::create_dir_all(root.join("tree")).unwrap();
@@ -71,6 +71,7 @@ fn run(watchexec: &Path, root: &Path, mode: &str, seed: u64) -> Outcome {
         ])
         .args(["--emit-events-to=file", "--debounce", debounce])
         .arg(format!("--on-busy-update={mode}"))
+        .args(extra)
         .args(["--", "sh", "-c", SCRIPT, "sh"])
         .arg(format!("{}", duration.as_secs_f64()))
         .stdin(Stdio::null())
@@ -161,6 +162,8 @@ fn main() {
     let jobs = args.value("--jobs", 8u64);
     let show = args.flag("--show");
     let modes = args.value("--mode", "queue,restart,do-nothing".to_owned());
+    // Uses a Watchman server. Watchexec has to be built with that feature.
+    let extra = args.flag("--watchman").then_some("--watchman");
     args.finish();
     let watchexec = watchexec.canonicalize().unwrap_or(watchexec);
     let base = std::env::temp_dir().join(format!("watchexec-fuzz-{}", std::process::id()));
@@ -183,7 +186,7 @@ fn main() {
                             if seed >= first + runs {
                                 return outcomes;
                             }
-                            outcomes.push((seed, run(watchexec, &root, mode, seed)));
+                            outcomes.push((seed, run(watchexec, &root, mode, seed, extra)));
                         }
                     })
                 })

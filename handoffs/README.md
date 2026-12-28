@@ -34,5 +34,6 @@ Once something is taken, its branch replaces the patch in the folder.
 | [watchexec-queued-events](watchexec-queued-events) | Taken | Watchexec | main | `queued-runs-get-every-event`, on `main` | Merged: watchexec/watchexec#1257 |
 | [event-order](event-order) | **Yes**, the crate's patch. Not yet: Watchexec's, unless the crate doesn't take it | async-priority-channel, or Watchexec | main of either | None | Ready to review: two patches, only one is needed |
 | [watchexec-restarted-events](watchexec-restarted-events) | **Yes** | Watchexec | main | `restarted-runs-get-every-event`, on `main` | Ready to review |
+| [watchexec-watchman](watchexec-watchman) | Not yet: decide if it's wanted | Watchexec | main | `watchman-backend`, on `main` | Prototype |
 
 When something is picked up or submitted, please say so here.

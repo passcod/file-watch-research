@@ -1,0 +1,15 @@
+[package]
+name = "watchman-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+notify-fuzz = { path = "../notify-fuzz" }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
+watchman_client = "0.9"
+
+[profile.release]
+debug = 1
