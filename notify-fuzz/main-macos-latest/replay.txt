@@ -1,0 +1,74 @@
+notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+
+replay write:a write:b watch mv:a:b gap mv:b:a gap
+    Create(File) a
+    Modify(Name(Any)) a
+  WRONG: missing [], phantom ["b"]
+
+replay mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
+    Modify(Name(Any)) a/b
+    Create(File) a/a
+    Modify(Name(Any)) a/a
+    Create(Folder) b
+  WRONG: missing ["b/a"], phantom ["a"]
+
+replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
+    Create(Folder) a/a
+    Create(File) b/a
+    Create(Folder) a
+  WRONG: missing ["a/a/a"], phantom ["b/a"]
+
+replay write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
+    Create(Folder) a
+    Create(File) b/a
+    Create(File) b/b
+  WRONG: missing ["a/a", "a/b"], phantom ["b/a", "b/b"]
+
+replay mkdir:a watch mkdir:a/a gap mv:a:b gap mkdir:a gap rm:a gap
+    Create(Folder) a/a
+    Create(Folder) b
+    Remove(Folder) a
+  WRONG: missing ["b/a"], phantom []
+
+replay mkdir:a watch write:a/a gap mv:a:b gap mkdir:a gap write:a/a gap
+    Create(File) a/a
+    Create(Folder) b
+    Create(Folder) a
+  WRONG: missing ["b/a"], phantom []
+
+replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
+    Create(Folder) a/a
+    Create(Folder) a
+    Modify(Name(Both)) b/a -> b/b
+  WRONG: missing ["a/b"], phantom ["a/a", "b/b"]
+
+replay mkdir:a mkdir:a/a watch write:a/a/a gap mv:a/a:b gap rm:a gap
+    Create(Folder) b
+    Remove(Folder) a
+  WRONG: missing ["b/a"], phantom []
+
+replay mkdir:a write:a/a watch rm:a gap mkdir:a gap mv:a:b gap
+    Remove(Folder) a
+    Create(Folder) b
+  right
+
+replay mkdir:a watch mv:a:b gap write:b/a gap mv:b:a gap
+    Modify(Name(Both)) a -> a
+    Create(File) b/a
+  WRONG: missing ["a/a"], phantom ["b/a"]
+
+replay mkdir:a write:a/a watch mv:a:b gap rm:b/a gap mv:b:a gap
+    Create(Folder) a
+    Remove(File) b/a
+  WRONG: missing [], phantom ["a/a"]
+
+replay mkdir:a write:a/a watch mkdir:b gap mv:a:b/a gap mv:b:a gap
+    Modify(Name(Both)) a -> b/a
+    Create(Folder) a
+  WRONG: missing ["a/a", "a/a/a"], phantom ["b/a", "b/a/a"]
+
+replay mkdir:a write:a/a watch mv:a/a:a/b gap mkdir:a/a gap mv:a:b gap
+    Create(File) a/b
+    Create(Folder) a/a
+    Modify(Name(Both)) a -> b
+  right

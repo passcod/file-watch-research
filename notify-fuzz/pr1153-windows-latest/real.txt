@@ -13,7 +13,6 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
     Create(Folder) a
     Create(File) a\c
     Modify(Any) a\c
-    Modify(Any) a\c
     Modify(Any) a
     Create(File) a\a
     Modify(Any) a\a
@@ -34,6 +33,7 @@ seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), 
     Modify(Name(From)) a
     Modify(Name(To)) b
     Create(File) b\c
+    Modify(Any) b\c
     Modify(Any) b\c
     Modify(Any) b
     Remove(Any) b
@@ -90,8 +90,6 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
 
 seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), Rename("b", "c\\c"), Mkdir("c\\c\\a"), Mkdir("c\\a")]
     Create(Folder) c
-    Create(Folder) a
-    Modify(Name(From)) a
     Remove(Any) b
     Create(Folder) c\c
     Create(Folder) c\c\a
@@ -115,7 +113,7 @@ windows x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames,
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1023
+  creations reported again:              0 of 1025
 
 seed 104: [Mkdir("a"), Mkdir("c"), Write("c\\b"), MoveIn("a\\b"), Rename("c", "a\\a"), Mkdir("c"), Mkdir("a\\c"), Rename("c", "a\\c")]
     Create(Folder) a
@@ -134,4 +132,4 @@ windows x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 464
+  creations reported again:              0 of 463

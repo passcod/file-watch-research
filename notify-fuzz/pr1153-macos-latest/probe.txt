@@ -15,7 +15,6 @@ create a directory and a file in it, 300 ms apart
     Modify(Data(Content)) d/f
 
 write to a file, 0 ms apart
-    Create(File) a
     Modify(Metadata(Any)) a
     Modify(Data(Content)) a
 
@@ -155,4 +154,4 @@ create a directory and rename it, 300 ms apart
 after a directory is renamed:
 0 us later: new path 100, old path 0, neither 0
 1000 us later: new path 100, old path 0, neither 0
-20000 us later: new path 100, old path 0, neither 0
+20000 us later: new path 99, old path 0, neither 1
