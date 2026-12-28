@@ -11,9 +11,18 @@ index dbc1972..bceb8d7 100644
  [#1143]: https://github.com/notify-rs/notify/issues/1143
  
 diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
-index 3343a4a..9545edd 100644
+index 3343a4a..27bb346 100644
 --- a/notify/src/fsevent.rs
 +++ b/notify/src/fsevent.rs
+@@ -55,7 +55,7 @@ use std::thread;
+ 
+ bitflags::bitflags! {
+     #[repr(C)]
+-    #[derive(Debug)]
++    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+     struct StreamFlags: u32 {
+         const NONE = fs::kFSEventStreamEventFlagNone;
+         const MUST_SCAN_SUBDIRS = fs::kFSEventStreamEventFlagMustScanSubDirs;
 @@ -238,6 +238,38 @@ fn translate_flags(flags: StreamFlags, precise: bool) -> Vec<Event> {
      evs
  }
