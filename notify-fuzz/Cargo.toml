@@ -1,0 +1,13 @@
+[package]
+name = "notify-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Change `rev` in both lines to test another version: see "Testing a branch" in the README.
+[dependencies]
+notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+notify-debouncer-full = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+
+[profile.release]
+debug = 1

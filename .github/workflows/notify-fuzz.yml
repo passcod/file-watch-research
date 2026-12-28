@@ -1,0 +1,96 @@
+name: notify-fuzz
+
+on:
+  push:
+    branches: [main]
+    paths: [notify-fuzz/**, .github/workflows/notify-fuzz.yml]
+  workflow_dispatch:
+    inputs:
+      rev:
+        description: Commit, branch, or tag of Notify to test, instead of the one in Cargo.toml
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notify-fuzz
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: notify-fuzz
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: notify-fuzz
+      - name: Use another version of Notify
+        if: inputs.rev
+        env:
+          REV: ${{ inputs.rev }}
+        run: perl -pi -e 's/rev = "[^"]*"/rev = "$ENV{REV}"/' Cargo.toml
+      - run: cargo build --release
+      - name: Run
+        run: |
+          mkdir -p ../out
+          bin=target/release
+          {
+            grep '^notify = ' Cargo.toml
+            "$bin/probe"
+          } > ../out/probe.txt 2>&1
+          {
+            grep '^notify = ' Cargo.toml
+            "$bin/real" --runs 150 --no-renames --show 3
+            "$bin/real" --runs 150 --show 3
+            "$bin/real" --runs 100 --pace 3000 --show 3
+            "$bin/real" --runs 100 --debounce 50 --show 3
+          } > ../out/real.txt 2>&1
+      - name: Show
+        if: always()
+        run: cat ../out/*.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.os }}
+          path: out
+
+  save:
+    needs: fuzz
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+      - name: Save the output to the results branch
+        env:
+          MESSAGE: Results for ${{ github.sha }} (${{ inputs.rev || 'default' }}), run ${{ github.run_id }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv out "$RUNNER_TEMP/out"
+          if git fetch --depth 1 origin results; then
+            git switch -c results FETCH_HEAD
+          else
+            git switch --orphan results
+          fi
+          rm -rf notify-fuzz
+          mv "$RUNNER_TEMP/out" notify-fuzz
+          git add notify-fuzz
+          git commit --allow-empty -m "$MESSAGE"
+          git push origin results
