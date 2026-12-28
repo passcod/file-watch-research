@@ -1,6 +1,5 @@
 # Watchexec: a restarted run isn't told what the stopped one was
 
-- **Pick up:** yes, it's finished on this side.
 - **Patch:** [`restarted-events.patch`](restarted-events.patch), for `git am`. It's also the branch
   `restarted-runs-get-every-event` in watchexec/watchexec.
 - **Base:** watchexec/watchexec#1257 at `4b512f3`. It replaces the list that was added there.

@@ -1,6 +1,5 @@
 # Notify: a design change for the debouncer
 
-- **Pick up:** not yet, it needs a discussion with the maintainers first.
 - **Patch:** [`seal.patch`](seal.patch), for `git apply`. It's a prototype to show that the idea
   works. **Please discuss it with the maintainers before opening a pull request**: it overlaps with
   notify-rs/notify#1104, which is recent.

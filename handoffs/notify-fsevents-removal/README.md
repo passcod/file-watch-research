@@ -1,6 +1,5 @@
 # Notify on macOS: a removal is reported after the creation that followed it
 
-- **Pick up:** yes, it's finished on this side.
 - **Patch:** [`removal.patch`](removal.patch), for `git apply`
 - **Base:** notify-rs/notify main at `8b60b15`. It doesn't depend on #1152 or #1153.
 - **Files:** `notify/src/fsevent.rs`, `notify/CHANGELOG.md`
