@@ -7,7 +7,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              133 of 881
+  creations reported again:              131 of 879
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -16,7 +16,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              30 of 644
+  creations reported again:              32 of 648
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -25,7 +25,7 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              106 of 522
+  creations reported again:              107 of 524
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
@@ -34,4 +34,13 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1033
+  creations reported again:              1 of 1035
+
+macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 457

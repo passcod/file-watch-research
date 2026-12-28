@@ -4,10 +4,10 @@ seed 2: [Mkdir("c"), Write("c/a"), Mkdir("b"), Write("c/a"), Write("c/b"), Write
     Create(Folder) c
     Create(Folder) b
     Modify(Data(Any)) c/a
-    Modify(Data(Any)) c/a
     Create(File) c/b
     Modify(Data(Any)) c/b
     Modify(Data(Any)) c/a
+    Modify(Data(Any)) c/b
     Modify(Data(Any)) c/b
     Create(File) c/c
     Modify(Data(Any)) c/c
@@ -21,9 +21,7 @@ seed 18: [Write("b"), Mkdir("a"), Write("a/b"), Mkdir("c"), Write("c/a"), Write(
     Create(File) b
     Modify(Data(Any)) b
     Create(Folder) a
-    Modify(Data(Any)) a/b
     Create(Folder) c
-    Modify(Data(Any)) c/a
     Create(File) c/b
     Modify(Data(Any)) c/b
     Create(File) a/a
@@ -54,19 +52,20 @@ linux x86_64, 150 runs of up to 24 operations, up to 0 us apart, no renames, raw
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
-  runs with an error:                    1
-  creations reported again:              10 of 727
+  runs with an error:                    0
+  creations reported again:              6 of 728
 
-seed 10: [Mkdir("a"), Write("a/c"), Write("a/a"), Mkdir("b"), Rename("a", "b/c")]
+seed 4: [Write("b"), Mkdir("c"), Mkdir("a"), Mkdir("a/c"), Write("a/b"), Mkdir("c/b"), Remove("b")]
+    Create(File) b
+    Modify(Data(Any)) b
+    Create(Folder) c
     Create(Folder) a
-    Create(File) a/a
-    Modify(Data(Any)) a/a
-    Create(Folder) b
-    Create(Folder) b/c
-    Modify(Name(From)) a
+    Create(Folder) a/c
+    Create(Folder) c/b
+    Remove(File) b
     Create(File) last
     Modify(Data(Any)) last
-  missing ["b/c/a", "b/c/c"], phantom []
+  missing ["a/b"], phantom []
 
 seed 12: [Mkdir("a"), Write("a/a"), Write("b")]
     Create(Folder) a
@@ -77,21 +76,27 @@ seed 12: [Mkdir("a"), Write("a/a"), Write("b")]
     Modify(Data(Any)) last
   missing ["a/a"], phantom []
 
-seed 20: [Mkdir("a"), Write("a/c"), Mkdir("c")]
+seed 27: [Write("b"), Mkdir("a"), Mkdir("c"), Write("c/b"), Write("b"), Mkdir("a/c"), Write("b")]
+    Create(File) b
+    Modify(Data(Any)) b
     Create(Folder) a
     Create(Folder) c
+    Modify(Data(Any)) b
+    Modify(Data(Any)) b
+    Create(Folder) a/c
+    Modify(Data(Any)) b
     Create(File) last
     Modify(Data(Any)) last
-  missing ["a/c"], phantom []
+  missing ["c/b"], phantom []
 
 linux x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
-  runs where something was missing:      18
-  runs where something was left over:    1
+  runs where something was missing:      15
+  runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
-  runs with an error:                    0
-  creations reported again:              14 of 599
+  runs with an error:                    1
+  creations reported again:              10 of 596
 
 linux x86_64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -101,6 +106,16 @@ linux x86_64, 100 runs of up to 24 operations, up to 3000 us apart, with renames
   runs with a rescan notice:             0
   runs with an error:                    0
   creations reported again:              0 of 409
+
+seed 4: [Write("b"), Mkdir("c"), Mkdir("a"), Mkdir("a/c"), Write("a/b"), Mkdir("c/b"), Remove("b")]
+    Create(Folder) c
+    Create(Folder) a
+    Create(Folder) a/c
+    Modify(Data(Any)) a/b
+    Create(Folder) c/b
+    Remove(File) b
+    Create(File) last
+  missing ["a/b"], phantom []
 
 seed 10: [Mkdir("a"), Write("a/c"), Write("a/a"), Mkdir("b"), Rename("a", "b/c")]
     Create(Folder) b
@@ -116,17 +131,18 @@ seed 12: [Mkdir("a"), Write("a/a"), Write("b")]
     Create(File) last
   missing ["a/a"], phantom []
 
-seed 18: [Mkdir("b"), Mkdir("a"), Write("b/b")]
-    Create(Folder) b
+seed 20: [Mkdir("a"), Write("a/c"), Mkdir("c")]
     Create(Folder) a
-    Modify(Data(Any)) b/b
+    Modify(Data(Any)) a/c
+    Create(Folder) c
     Create(File) last
-  missing ["b/b"], phantom []
+  missing ["a/c"], phantom []
 
 seed 27: [Write("b"), Mkdir("a"), Mkdir("c"), Write("c/b"), Write("b"), Mkdir("a/c"), Write("b")]
     Create(File) b
     Create(Folder) a
     Create(Folder) c
+    Modify(Data(Any)) c/b
     Create(Folder) a/c
     Create(File) last
   missing ["c/b"], phantom []
@@ -134,26 +150,18 @@ seed 27: [Write("b"), Mkdir("a"), Mkdir("c"), Write("c/b"), Write("b"), Mkdir("a
 seed 34: [Mkdir("b"), Write("c"), Mkdir("b/c"), Write("b/c/c")]
     Create(Folder) b
     Create(File) c
-    Create(File) last
     Create(Folder) b/c
+    Create(File) last
   missing ["b/c/c"], phantom []
 
-seed 35: [Write("a"), Write("a"), Mkdir("c"), Write("b"), Write("c/b"), Write("c/c"), Remove("a"), Mkdir("a"), Remove("c/b")]
-    Create(Folder) c
-    Create(File) b
-    Remove(File) a
-    Create(Folder) a
-    Create(File) last
-  missing ["c/c"], phantom []
-
 linux x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
-  runs where something was missing:      45
-  runs where something was left over:    1
+  runs where something was missing:      39
+  runs where something was left over:    2
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 985
+  creations reported again:              0 of 994
 
 seed 2: [Mkdir("c"), Write("c/a")]
     Create(Folder) c
@@ -171,14 +179,16 @@ seed 14: [Mkdir("b"), Write("b/a"), Write("c"), Mkdir("b/b"), Write("a"), Remove
 seed 19: [Mkdir("a"), Mkdir("c"), Rename("a", "b"), MoveIn("c/c"), Mkdir("b/b")]
     Create(Folder) b
     Create(Folder) c
+    Modify(Name(To)) c/c
+    Create(Folder) a/b
     Create(File) last
-  missing ["b/b", "c/c"], phantom []
+  missing ["b/b"], phantom ["a/b"]
 
 linux x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
-  runs where something was missing:      18
-  runs where something was left over:    0
+  runs where something was missing:      16
+  runs where something was left over:    1
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
-  runs with an error:                    1
+  runs with an error:                    0
   creations reported again:              1 of 452

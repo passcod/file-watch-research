@@ -95,6 +95,7 @@ seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), 
     Create(Folder) c\c
     Create(Folder) c\c\a
     Create(Folder) c\a
+    Modify(Any) c
     Create(File) last
   missing ["c\\c\\c"], phantom []
 
@@ -114,7 +115,7 @@ windows x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames,
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1026
+  creations reported again:              0 of 1031
 
 seed 104: [Mkdir("a"), Mkdir("c"), Write("c\\b"), MoveIn("a\\b"), Rename("c", "a\\a"), Mkdir("c"), Mkdir("a\\c"), Rename("c", "a\\c")]
     Create(Folder) a

@@ -116,10 +116,14 @@ rename a file there and back, 0 ms apart
     Modify(Data(Content)) a
 
 rename a file there and back, 300 ms apart
+    Create(File) a
     Modify(Name(Any)) a
+    Modify(Data(Content)) a
     Modify(Name(Any)) b
     Modify(Name(Any)) b
+    Create(File) a
     Modify(Name(Any)) a
+    Modify(Data(Content)) a
 
 rename a directory, 0 ms apart
     Create(Folder) d
