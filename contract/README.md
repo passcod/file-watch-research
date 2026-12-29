@@ -74,7 +74,7 @@ From [`interleave`](../interleave), [`notify-fuzz`](../notify-fuzz), [`sync-chec
 
 | | inotify | FSEvents | Windows | kqueue |
 | --- | --- | --- | --- | --- |
-| C1 | No: renames, [patch](../handoffs/notify-rename-paths), and changes to new directories, [patch](../handoffs/notify-watch-before-telling) | Nearly: [hard links](../handoffs/notify-fsevents-removal), and [a watched path that comes back](../handoffs/notify-fsevents-root-returns) | Nearly: [files watched in another case](../handoffs/notify-windows-file-case) | No, [patch](../handoffs/notify-kqueue-new-entries), and [another](../handoffs/notify-kqueue-lost-renames) |
+| C1 | No: renames, [patch](../handoffs/notify-rename-paths), and changes to new directories, [patch](../handoffs/notify-watch-before-telling) | Nearly: [hard links](../handoffs/notify-fsevents-removal) | Nearly: [files watched in another case](../handoffs/notify-windows-file-case) | No, [patch](../handoffs/notify-kqueue-new-entries), and [another](../handoffs/notify-kqueue-lost-renames) |
 | C2 | Yes | Yes | Yes | Yes |
 | C3 | Yes | Yes | Yes | No, if [watches overlap](../interleave#results) |
 | C4 | No: #1152, and [watched too late](../handoffs/notify-watch-before-telling) | Yes | Yes | No, [patch](../handoffs/notify-kqueue-new-entries) |

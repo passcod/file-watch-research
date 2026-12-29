@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   explore:
+    # Not needed when only a patch's test changed.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'test of the patch')
     strategy:
       fail-fast: false
       matrix:
@@ -110,7 +112,7 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin results
             git switch -C results FETCH_HEAD
-            rm -rf interleave; cp -r "$RUNNER_TEMP/out" interleave
+            mkdir -p interleave; cp -r "$RUNNER_TEMP/out/." interleave
             git add -f interleave
             git commit -qm "Interleaving for $GITHUB_SHA, run $GITHUB_RUN_ID"
             git push origin results && break
