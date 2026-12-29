@@ -1,39 +1,42 @@
 diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
-index 87938f4..c72485a 100644
+index 87938f4..bd3cd49 100644
 --- a/notify-debouncer-full/src/lib.rs
 +++ b/notify-debouncer-full/src/lib.rs
 @@ -973,6 +973,9 @@ impl<T: FileIdCache> DebounceDataInner<T> {
              remaining.extend(source_queue.events.pop_front());
          }
  
-+        // Whether another file or directory was at the path before, among the pending events.
-+        let reused = !remaining.is_empty();
++        // When the path was last left by something else, if that is among the pending events.
++        let left = remaining.back().map(|event| event.time);
 +
          // add the events that are not about what moves back to the events map
          remaining.append(&mut later);
          if !remaining.is_empty() {
-@@ -1013,7 +1016,7 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+@@ -1013,7 +1016,10 @@ impl<T: FileIdCache> DebounceDataInner<T> {
          // A path between a creation or an earlier rename and this rename is never delivered, so the
          // queued events below it must not name it either.
          let moved = arrived
 -            .map(|arrived| self.take_events_below(&path, arrived))
-+            .map(|arrived| self.take_events_below(&path, arrived, source_queue.was_created() && !reused))
++            .map(|arrived| {
++                let created = source_queue.was_created().then_some(left);
++                self.take_events_below(&path, arrived, created)
++            })
              .filter(|moved| !moved.is_empty())
              .map(|moved| (moved, path.clone(), event.paths[0].clone()));
  
-@@ -1080,13 +1083,22 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+@@ -1080,13 +1086,23 @@ impl<T: FileIdCache> DebounceDataInner<T> {
  
      /// Takes the events below the directory that arrived at `path` at `arrived`. Earlier events
      /// belong to a directory that had the path before.
 -    fn take_events_below(&mut self, path: &Path, arrived: Instant) -> Vec<(PathBuf, Queue)> {
 +    ///
-+    /// FSEvents can report what is in a new directory before the directory. With `new`, there was
-+    /// none at `path` before, and what was created there earlier belongs to this one.
++    /// FSEvents can report what is in a new directory before the directory. If it was `created`, with
++    /// when something else last left the path, then what was created below it since is in this one.
 +    fn take_events_below(
 +        &mut self,
 +        path: &Path,
 +        arrived: Instant,
-+        new: bool,
++        created: Option<Option<Instant>>,
 +    ) -> Vec<(PathBuf, Queue)> {
          let (current, earlier): (Vec<_>, Vec<_>) = take_descendants(&mut self.queues, path)
              .partition(|(_, queue)| {
@@ -41,15 +44,16 @@ index 87938f4..c72485a 100644
 -                    .events
 -                    .front()
 -                    .is_some_and(|event| event.time >= arrived)
-+                (new && queue.was_created())
-+                    || queue
-+                        .events
-+                        .front()
-+                        .is_some_and(|event| event.time >= arrived)
++                queue.events.front().is_some_and(|event| {
++                    event.time >= arrived
++                        || (queue.was_created()
++                            && created
++                                .is_some_and(|left| left.is_none_or(|left| event.time > left)))
++                })
              });
          self.queues.extend(earlier);
          current
-@@ -2328,6 +2340,46 @@ mod tests {
+@@ -2328,6 +2344,46 @@ mod tests {
          assert!(state.debounced_events().is_empty());
      }
  
