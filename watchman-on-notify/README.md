@@ -89,6 +89,23 @@ The last column needs [`notify-sync.patch`](notify-sync.patch) here, Notify with
 [`handoffs/notify-sync`](../handoffs/notify-sync), and `WATCHMAN_NOTIFY_SYNC=1`. It only changes what
 waits for Notify, which is one part of a query that has to be up to date.
 
+### Where memory could still be saved
+
+None of these are done. The amounts are estimates, for the 120,000 files above.
+
+- **Smaller details for each file, about 10 MB or more.** `Node` has 152 bytes, and could have about 60: times as one
+  number of nanoseconds rather than two numbers (24 bytes less), when it was deleted in a separate
+  map as few files are (16), ticks only, with one table of when each tick was (16), and the device,
+  mode, and owner as a number for each combination, as there are few of those (about 20).
+- **Paths by directory, about 5 MB.** Every file has its whole path in an allocation of its own, for 13
+  bytes of path on average. A map for each directory would only need names, and could share them.
+- **What stays after a big answer, about 11 MB.** An answer is built as a tree of values, and then
+  written. Writing it as it goes would avoid that, and be faster. Giving freed memory back with
+  `malloc_trim` is easier, and also helps after the first crawl.
+- **Notify's own, up to about 10 MB.** It has about 700 bytes for each watch on Linux, as the path is in
+  `watches`, `watch_paths`, `paths`, and the watch's own `reported_path`. That would help everyone
+  who uses Notify, with an `Arc<Path>` for all four, for example.
+
 ## Left out
 
 Saved state, source control aware queries, `debug-` commands that the tests don't need, and anything
