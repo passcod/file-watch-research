@@ -25,7 +25,7 @@ jobs:
           - { name: macos-kqueue, os: macos-latest, features: --features kqueue }
           - { name: windows, os: windows-latest }
           - { name: macos-pr1153, os: macos-latest, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff }
-          - { name: macos-pr1153-fixed, os: macos-latest, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff, patch: notify-1153-macos-renames/any-renames.patch }
+          - { name: macos-pr1153-fixed, os: macos-latest, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff, patch: notify-1153-macos-renames/both.patch }
           - { name: macos-young-renames, os: macos-latest, patch: notify-debouncer-young-renames/young-renames.patch }
           - { name: macos-root-returns, os: macos-latest, patch: notify-fsevents-root-returns/root-returns.patch, tests: fsevent }
           - { name: macos-kqueue-new-entries, os: macos-latest, features: --features kqueue, patch: notify-kqueue-new-entries/new-entries.patch }

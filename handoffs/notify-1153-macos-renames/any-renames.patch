@@ -1,4 +1,4 @@
-From 760f7f48dde25ea22a7355051b2805ac9dd400bc Mon Sep 17 00:00:00 2001
+From c30a70535045cedbe777748fb3ab6c74625aec2c Mon Sep 17 00:00:00 2001
 From: Research agent <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 18:14:45 +1300
 Subject: [PATCH] fix(debouncer-full): pair renames that have no direction
@@ -9,16 +9,46 @@ one, and kept the events of the old path behind the rename.
 
 Queue the side that is gone as `From`, which is what it was taken for already.
 
+FSEvents also tells that a file was modified after telling that it was renamed.
+Don't take that for a new file at the old path.
+
 Assisted-by: Claude Opus 5.6
 ---
- notify-debouncer-full/src/lib.rs | 44 ++++++++++++++++++++++++++++++++
- 1 file changed, 44 insertions(+)
+ notify-debouncer-full/src/lib.rs     | 69 ++++++++++++++++++++++++++++
+ notify-debouncer-full/src/testing.rs |  1 +
+ 2 files changed, 70 insertions(+)
 
 diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
-index b8ee700..5343804 100644
+index b8ee700..20c4db4 100644
 --- a/notify-debouncer-full/src/lib.rs
 +++ b/notify-debouncer-full/src/lib.rs
-@@ -743,6 +743,11 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+@@ -419,6 +419,8 @@ pub(crate) struct DebounceDataInner<T> {
+     /// covers it, so the sources of one rename share a tracker.
+     rename_events: Vec<(DebouncedEvent, Option<FileId>)>,
+     pending_rename_destinations: Vec<DebouncedEvent>,
++    /// The path of the last event, if that said that it was renamed and it was gone.
++    renamed_away: Option<PathBuf>,
+     rescan_event: Option<DebouncedEvent>,
+     errors: Vec<Error>,
+     timeout: Duration,
+@@ -436,6 +438,7 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+             cache,
+             rename_events: Vec::new(),
+             pending_rename_destinations: Vec::new(),
++            renamed_away: None,
+             rescan_event: None,
+             errors: Vec::new(),
+             timeout,
+@@ -731,6 +734,8 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+             }
+         };
+ 
++        let renamed_away = self.renamed_away.take().as_ref() == Some(path);
++
+         match &event.kind {
+             EventKind::Create(_) => {
+                 self.add_event_path(path);
+@@ -743,6 +748,12 @@ impl<T: FileIdCache> DebounceDataInner<T> {
                          if event.paths[0].exists() {
                              self.handle_rename_to(event);
                          } else {
@@ -27,10 +57,34 @@ index b8ee700..5343804 100644
 +                                kind: RENAME_FROM,
 +                                ..event
 +                            };
++                            self.renamed_away = Some(event.paths[0].clone());
                              self.handle_rename_from(event);
                          }
                      }
-@@ -1650,6 +1655,45 @@ mod tests {
+@@ -766,6 +777,22 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+             EventKind::Other => {
+                 // ignore meta events
+             }
++            // FSEvents tells everything that happened to a path at once, and always a rename before
++            // what was modified. That is about what was renamed, not about a new file.
++            _ if renamed_away => {
++                let queue_path = path.clone();
++                let queue = self.queues.entry(queue_path.clone()).or_default();
++                let from = queue
++                    .events
++                    .iter()
++                    .rposition(|event| event.kind == RENAME_FROM)
++                    .unwrap_or(queue.events.len());
++                // As elsewhere, what follows a creation is a part of it.
++                if !queue.was_created() {
++                    queue.events.insert(from, DebouncedEvent::new(event, now()));
++                }
++                self.renamed_away = Some(queue_path);
++            }
+             _ => {
+                 if self.cache.cached_file_id(path).is_none() {
+                     self.add_event_path(path);
+@@ -1650,6 +1677,47 @@ mod tests {
      use testing::TestCase;
      use time::MockTime;
  
@@ -56,6 +110,8 @@ index b8ee700..5343804 100644
 +        state.add_event(event(modified, &old));
 +        fs::rename(&old, &new).unwrap();
 +        state.add_event(event(renamed, &old));
++        // FSEvents repeats this for the old path, after the rename.
++        state.add_event(event(modified, &old));
 +        state.add_event(event(renamed, &new));
 +
 +        MockTime::advance(Duration::from_millis(100));
@@ -76,6 +132,26 @@ index b8ee700..5343804 100644
      #[rstest]
      #[case::root_and_descendants(
          "a/b",
+@@ -2251,6 +2319,7 @@ mod tests {
+             cache: NoCache,
+             rename_events: Vec::new(),
+             pending_rename_destinations: Vec::new(),
++            renamed_away: None,
+             rescan_event: None,
+             errors: Vec::new(),
+             timeout: Duration::from_millis(50),
+diff --git a/notify-debouncer-full/src/testing.rs b/notify-debouncer-full/src/testing.rs
+index 4e73dc5..79d595f 100644
+--- a/notify-debouncer-full/src/testing.rs
++++ b/notify-debouncer-full/src/testing.rs
+@@ -283,6 +283,7 @@ impl schema::State {
+             cache,
+             rename_events,
+             pending_rename_destinations: Vec::new(),
++            renamed_away: None,
+             rescan_event,
+             errors: Vec::new(),
+             timeout: Duration::from_millis(self.timeout.unwrap_or(50)),
 -- 
 2.43.0
 

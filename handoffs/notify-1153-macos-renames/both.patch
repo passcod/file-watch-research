@@ -1,0 +1,184 @@
+diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
+index b8ee700..fe569c2 100644
+--- a/notify-debouncer-full/src/lib.rs
++++ b/notify-debouncer-full/src/lib.rs
+@@ -419,6 +419,8 @@ pub(crate) struct DebounceDataInner<T> {
+     /// covers it, so the sources of one rename share a tracker.
+     rename_events: Vec<(DebouncedEvent, Option<FileId>)>,
+     pending_rename_destinations: Vec<DebouncedEvent>,
++    /// The path of the last event, if that said that it was renamed and it was gone.
++    renamed_away: Option<PathBuf>,
+     rescan_event: Option<DebouncedEvent>,
+     errors: Vec<Error>,
+     timeout: Duration,
+@@ -436,6 +438,7 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+             cache,
+             rename_events: Vec::new(),
+             pending_rename_destinations: Vec::new(),
++            renamed_away: None,
+             rescan_event: None,
+             errors: Vec::new(),
+             timeout,
+@@ -731,7 +734,17 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+             }
+         };
+ 
++        let renamed_away = self.renamed_away.take().as_ref() == Some(path);
++
+         match &event.kind {
++            // FSEvents marks a file as created for a while after it was, so also when it is gone or
++            // renamed. Its creation may be delivered already, and would then hide what follows.
++            EventKind::Create(_)
++                if self.cache.cached_file_id(path).is_some()
++                    && path.symlink_metadata().is_err() =>
++            {
++                log::trace!("skipping the creation of a known path that is gone: {event:?}");
++            }
+             EventKind::Create(_) => {
+                 self.add_event_path(path);
+ 
+@@ -743,6 +756,12 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+                         if event.paths[0].exists() {
+                             self.handle_rename_to(event);
+                         } else {
++                            // The queues tell what a rename took away by this kind.
++                            let event = Event {
++                                kind: RENAME_FROM,
++                                ..event
++                            };
++                            self.renamed_away = Some(event.paths[0].clone());
+                             self.handle_rename_from(event);
+                         }
+                     }
+@@ -766,6 +785,22 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+             EventKind::Other => {
+                 // ignore meta events
+             }
++            // FSEvents tells everything that happened to a path at once, and always a rename before
++            // what was modified. That is about what was renamed, not about a new file.
++            _ if renamed_away => {
++                let queue_path = path.clone();
++                let queue = self.queues.entry(queue_path.clone()).or_default();
++                let from = queue
++                    .events
++                    .iter()
++                    .rposition(|event| event.kind == RENAME_FROM)
++                    .unwrap_or(queue.events.len());
++                // As elsewhere, what follows a creation is a part of it.
++                if !queue.was_created() {
++                    queue.events.insert(from, DebouncedEvent::new(event, now()));
++                }
++                self.renamed_away = Some(queue_path);
++            }
+             _ => {
+                 if self.cache.cached_file_id(path).is_none() {
+                     self.add_event_path(path);
+@@ -1650,6 +1685,88 @@ mod tests {
+     use testing::TestCase;
+     use time::MockTime;
+ 
++    #[test]
++    fn a_rename_without_a_direction_is_paired_once() {
++        let dir = tempdir().unwrap();
++        let root = dir.path().canonicalize().unwrap();
++        let (old, new) = (root.join("old"), root.join("new"));
++        fs::write(&old, "").unwrap();
++        MockTime::set_time(now());
++        let mut state = DebounceDataInner::new(FileIdMap::new(), Duration::from_millis(50));
++        state.cache.add_path(&root, RecursiveMode::Recursive);
++        state.roots = VecDeque::from([WatchRoot {
++            path: root,
++            recursive_mode: RecursiveMode::Recursive,
++        }]);
++
++        // FSEvents and kqueue don't tell the two sides of a rename apart.
++        let event =
++            |kind, path: &PathBuf| Event::new(EventKind::Modify(kind)).add_path(path.clone());
++        let modified = ModifyKind::Data(DataChange::Content);
++        let renamed = ModifyKind::Name(RenameMode::Any);
++        state.add_event(event(modified, &old));
++        fs::rename(&old, &new).unwrap();
++        state.add_event(event(renamed, &old));
++        // FSEvents repeats this for the old path, after the rename.
++        state.add_event(event(modified, &old));
++        state.add_event(event(renamed, &new));
++
++        MockTime::advance(Duration::from_millis(100));
++        let events: Vec<_> = state
++            .debounced_events()
++            .into_iter()
++            .map(|event| (event.kind, event.paths.clone()))
++            .collect();
++        assert_eq!(
++            events,
++            [
++                (RENAME, vec![old, new.clone()]),
++                (EventKind::Modify(modified), vec![new]),
++            ]
++        );
++    }
++
++    #[test]
++    fn renaming_a_file_that_fsevents_still_calls_new_is_a_rename() {
++        let dir = tempdir().unwrap();
++        let root = dir.path().canonicalize().unwrap();
++        let (old, new) = (root.join("old"), root.join("new"));
++        MockTime::set_time(now());
++        let mut state = DebounceDataInner::new(FileIdMap::new(), Duration::from_millis(50));
++        state.roots = VecDeque::from([WatchRoot {
++            path: root,
++            recursive_mode: RecursiveMode::Recursive,
++        }]);
++        let deliver = |state: &mut DebounceDataInner<FileIdMap>| {
++            MockTime::advance(Duration::from_millis(100));
++            let events = state.debounced_events().into_iter();
++            events
++                .map(|event| (event.kind, event.paths.clone()))
++                .collect::<Vec<_>>()
++        };
++        let created = EventKind::Create(CreateKind::File);
++        let renamed = EventKind::Modify(ModifyKind::Name(RenameMode::Any));
++
++        fs::write(&old, "").unwrap();
++        state.add_event(Event::new(created).add_path(old.clone()));
++        assert_eq!(deliver(&mut state), [(created, vec![old.clone()])]);
++
++        fs::rename(&old, &new).unwrap();
++        for path in [&old, &new] {
++            for kind in [created, renamed] {
++                state.add_event(Event::new(kind).add_path(path.clone()));
++            }
++        }
++        assert_eq!(deliver(&mut state), [(RENAME, vec![old, new.clone()])]);
++
++        // The same goes for a file that is removed.
++        fs::remove_file(&new).unwrap();
++        state.add_event(Event::new(created).add_path(new.clone()));
++        let removed = EventKind::Remove(RemoveKind::File);
++        state.add_event(Event::new(removed).add_path(new.clone()));
++        assert_eq!(deliver(&mut state), [(removed, vec![new])]);
++    }
++
+     #[rstest]
+     #[case::root_and_descendants(
+         "a/b",
+@@ -2251,6 +2368,7 @@ mod tests {
+             cache: NoCache,
+             rename_events: Vec::new(),
+             pending_rename_destinations: Vec::new(),
++            renamed_away: None,
+             rescan_event: None,
+             errors: Vec::new(),
+             timeout: Duration::from_millis(50),
+diff --git a/notify-debouncer-full/src/testing.rs b/notify-debouncer-full/src/testing.rs
+index 4e73dc5..79d595f 100644
+--- a/notify-debouncer-full/src/testing.rs
++++ b/notify-debouncer-full/src/testing.rs
+@@ -283,6 +283,7 @@ impl schema::State {
+             cache,
+             rename_events,
+             pending_rename_destinations: Vec::new(),
++            renamed_away: None,
+             rescan_event,
+             errors: Vec::new(),
+             timeout: Duration::from_millis(self.timeout.unwrap_or(50)),

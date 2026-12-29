@@ -1,0 +1,83 @@
+From 5ca2db3c8cbcd377a571cd13a9a0454e2a82a44f Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:25:46 +1300
+Subject: [PATCH] fix(debouncer-full): don't take a renamed young file for a
+ new one
+
+The same as for main, on top of notify-rs/notify#1153.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify-debouncer-full/src/lib.rs | 49 ++++++++++++++++++++++++++++++++
+ 1 file changed, 49 insertions(+)
+
+diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
+index 20c4db4..fe569c2 100644
+--- a/notify-debouncer-full/src/lib.rs
++++ b/notify-debouncer-full/src/lib.rs
+@@ -737,6 +737,14 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+         let renamed_away = self.renamed_away.take().as_ref() == Some(path);
+ 
+         match &event.kind {
++            // FSEvents marks a file as created for a while after it was, so also when it is gone or
++            // renamed. Its creation may be delivered already, and would then hide what follows.
++            EventKind::Create(_)
++                if self.cache.cached_file_id(path).is_some()
++                    && path.symlink_metadata().is_err() =>
++            {
++                log::trace!("skipping the creation of a known path that is gone: {event:?}");
++            }
+             EventKind::Create(_) => {
+                 self.add_event_path(path);
+ 
+@@ -1718,6 +1726,47 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn renaming_a_file_that_fsevents_still_calls_new_is_a_rename() {
++        let dir = tempdir().unwrap();
++        let root = dir.path().canonicalize().unwrap();
++        let (old, new) = (root.join("old"), root.join("new"));
++        MockTime::set_time(now());
++        let mut state = DebounceDataInner::new(FileIdMap::new(), Duration::from_millis(50));
++        state.roots = VecDeque::from([WatchRoot {
++            path: root,
++            recursive_mode: RecursiveMode::Recursive,
++        }]);
++        let deliver = |state: &mut DebounceDataInner<FileIdMap>| {
++            MockTime::advance(Duration::from_millis(100));
++            let events = state.debounced_events().into_iter();
++            events
++                .map(|event| (event.kind, event.paths.clone()))
++                .collect::<Vec<_>>()
++        };
++        let created = EventKind::Create(CreateKind::File);
++        let renamed = EventKind::Modify(ModifyKind::Name(RenameMode::Any));
++
++        fs::write(&old, "").unwrap();
++        state.add_event(Event::new(created).add_path(old.clone()));
++        assert_eq!(deliver(&mut state), [(created, vec![old.clone()])]);
++
++        fs::rename(&old, &new).unwrap();
++        for path in [&old, &new] {
++            for kind in [created, renamed] {
++                state.add_event(Event::new(kind).add_path(path.clone()));
++            }
++        }
++        assert_eq!(deliver(&mut state), [(RENAME, vec![old, new.clone()])]);
++
++        // The same goes for a file that is removed.
++        fs::remove_file(&new).unwrap();
++        state.add_event(Event::new(created).add_path(new.clone()));
++        let removed = EventKind::Remove(RemoveKind::File);
++        state.add_event(Event::new(removed).add_path(new.clone()));
++        assert_eq!(deliver(&mut state), [(removed, vec![new])]);
++    }
++
+     #[rstest]
+     #[case::root_and_descendants(
+         "a/b",
+-- 
+2.43.0
+
