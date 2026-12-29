@@ -16,7 +16,7 @@ linux x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames, r
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              1 of 612
+  creations reported again:              2 of 613
 
 seed 19: [Mkdir("a"), Mkdir("c"), Rename("a", "b"), MoveIn("c/c"), Mkdir("b/b")]
     Create(Folder) a
@@ -37,7 +37,7 @@ linux x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames an
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 539
+  creations reported again:              0 of 538
 
 linux x86_64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -68,7 +68,7 @@ seed 38: [Mkdir("b"), Mkdir("b/a"), Rename("b", "c"), Write("b"), Mkdir("c/a/b")
     Create(File) a/c
     Create(File) last
   missing [], phantom ["b/a"]
-  error: Error { kind: Io(Os { code: 20, kind: NotADirectory, message: "Not a directory" }), paths: ["/tmp/notify-fuzz-3708/38/b/a"], user_data: None }
+  error: Error { kind: Io(Os { code: 20, kind: NotADirectory, message: "Not a directory" }), paths: ["/tmp/notify-fuzz-4166/38/b/a"], user_data: None }
 
 seed 93: [Mkdir("a"), Mkdir("c"), Write("a/c"), Rename("a", "c"), Write("b"), Write("c/c")]
     Create(Folder) c
@@ -95,16 +95,17 @@ seed 218: [Mkdir("c"), Write("b"), Mkdir("a"), Remove("c"), Mkdir("a/c"), Mkdir(
     Create(File) last
   missing [], phantom ["a/b", "a/c"]
 
-seed 255: [Mkdir("a"), Write("c"), Mkdir("a/c"), Mkdir("b"), Rename("a", "b"), Remove("b")]
-    Create(File) c
-    Create(Folder) a/c
+seed 257: [Mkdir("b"), Mkdir("c"), Mkdir("c/b"), Remove("b"), Rename("c", "a"), Mkdir("b")]
+    Create(Folder) a
+    Create(Folder) c/b
     Remove(Folder) b
+    Create(Folder) b
     Create(File) last
-  missing [], phantom ["a/c"]
+  missing [], phantom ["c/b"]
 
 linux x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
-  runs where something was left over:    8
+  runs where something was left over:    7
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
@@ -137,7 +138,7 @@ seed 35: [Write("c"), Mkdir("b"), Mkdir("a"), Write("c"), MoveOut("b"), Mkdir("b
   missing ["b"], phantom []
 
 linux x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
-  runs where something was missing:      12
+  runs where something was missing:      11
   runs where something was left over:    3
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0

@@ -8,7 +8,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              173 of 889
+  creations reported again:              194 of 903
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -17,7 +17,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              45 of 649
+  creations reported again:              44 of 647
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, raw events
   runs where something was missing:      0
@@ -26,7 +26,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              53 of 578
+  creations reported again:              59 of 580
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -35,7 +35,7 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              108 of 525
+  creations reported again:              107 of 524
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
@@ -44,7 +44,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              17 of 1055
+  creations reported again:              17 of 1053
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
   runs where something was missing:      0
@@ -53,4 +53,4 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              5 of 463
+  creations reported again:              6 of 464

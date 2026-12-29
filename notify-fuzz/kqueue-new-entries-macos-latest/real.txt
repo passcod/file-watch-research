@@ -8,7 +8,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 701
+  creations reported again:              0 of 711
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -26,7 +26,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 573
+  creations reported again:              0 of 579
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -53,4 +53,4 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 510
+  creations reported again:              0 of 508

@@ -133,7 +133,7 @@ move a directory in from outside, 0 ms apart
     Modify(Name(To)) d
 
 after a directory is renamed:
-0 us later: new path 0, old path 55, neither 45
+0 us later: new path 0, old path 92, neither 8
 1000 us later: new path 100, old path 0, neither 0
 20000 us later: new path 100, old path 0, neither 0
 

@@ -15,6 +15,7 @@ create a directory and a file in it, 300 ms apart
 
 write to a file, 0 ms apart
     Modify(Data(Any)) a
+    Modify(Data(Any)) a
 
 delete a file and create it again, 0 ms apart
     Remove(File) a
@@ -132,7 +133,7 @@ move a directory in from outside, 0 ms apart
     Modify(Name(To)) d
 
 after a directory is renamed:
-0 us later: new path 0, old path 85, neither 15
+0 us later: new path 0, old path 76, neither 24
 1000 us later: new path 100, old path 0, neither 0
 20000 us later: new path 100, old path 0, neither 0
 

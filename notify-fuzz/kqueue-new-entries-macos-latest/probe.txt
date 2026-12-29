@@ -33,6 +33,7 @@ delete a file and create it again, 300 ms apart
 create, delete, and create, 0 ms apart
     Modify(Data(Any)) 
     Create(File) a
+    Modify(Data(Any)) 
 
 create, delete, and create, 300 ms apart
     Create(File) a
@@ -42,7 +43,7 @@ create, delete, and create, 300 ms apart
     Create(File) a
 
 create and delete, 0 ms apart
-    Create(File) a
+    Create(Other) a
     Modify(Any) a
     Remove(Any) a
     Modify(Data(Any)) 
@@ -78,7 +79,6 @@ rename over a file, 0 ms apart
 rename over a file, then rename it, 0 ms apart
     Remove(Any) b
     Modify(Name(Any)) a
-    Modify(Data(Any)) 
     Create(File) c
 
 rename over a file, then rename it, 300 ms apart
@@ -90,8 +90,8 @@ rename over a file, then rename it, 300 ms apart
 
 rename a file there and back, 0 ms apart
     Modify(Name(Any)) a
-    Modify(Name(Any)) a
     Create(File) a
+    Modify(Data(Any)) 
 
 rename a file there and back, 300 ms apart
     Modify(Name(Any)) a
@@ -115,7 +115,6 @@ move a directory into another, 0 ms apart
 delete a directory, 0 ms apart
     Modify(Any) d/f
     Remove(Any) d/f
-    Modify(Data(Any)) d
     Modify(Any) d
     Remove(Any) d
     Modify(Any) 
@@ -150,8 +149,8 @@ after a directory is renamed:
 unlink a file and link it again, 0 ms apart
     Modify(Any) a
     Remove(Any) a
-    Create(File) a
     Modify(Data(Any)) 
+    Create(File) a
   right
 
 unlink a file and link it again, 300 ms apart
