@@ -27,7 +27,7 @@ index e5c47e9..3077e4f 100644
    "CFError",
    "CFURL",
 diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
-index 27bb346..6e85772 100644
+index 27bb346..01fb406 100644
 --- a/notify/src/fsevent.rs
 +++ b/notify/src/fsevent.rs
 @@ -17,7 +17,16 @@
@@ -78,7 +78,7 @@ index 27bb346..6e85772 100644
  
  bitflags::bitflags! {
      #[repr(C)]
-@@ -238,6 +251,244 @@ fn translate_flags(flags: StreamFlags, precise: bool) -> Vec<Event> {
+@@ -238,6 +251,243 @@ fn translate_flags(flags: StreamFlags, precise: bool) -> Vec<Event> {
      evs
  }
  
@@ -245,10 +245,9 @@ index 27bb346..6e85772 100644
 +                rename: (!is_known).then(|| (RenameMode::To, self.tracker(file, RenameMode::To))),
 +            };
 +        }
-+        // Whatever else happened to it here was before it went. If it was also created here, that can
-+        // have been before the watch, and the file is reported at its new path anyway.
++        // Whatever else happened to it here was before it went.
 +        let mut parts = vec![];
-+        let earlier = flags - (StreamFlags::ITEM_RENAMED | StreamFlags::ITEM_CREATED);
++        let earlier = flags - StreamFlags::ITEM_RENAMED;
 +        if !(earlier - CONTEXT_FLAGS).is_empty() {
 +            parts.push(earlier);
 +        }
@@ -323,7 +322,7 @@ index 27bb346..6e85772 100644
  /// Splits off the removal, if it has to be reported before the other flags.
  ///
  /// FSEvents merges changes to the same file at the same path, without saying in which order they
-@@ -256,16 +507,8 @@ fn split_earlier_removal(
+@@ -256,16 +506,8 @@ fn split_earlier_removal(
          return (None, flags);
      }
  
@@ -341,7 +340,7 @@ index 27bb346..6e85772 100644
          flags - StreamFlags::ITEM_REMOVED,
      )
  }
-@@ -466,6 +709,9 @@ struct StreamContextInfo {
+@@ -466,6 +708,9 @@ struct StreamContextInfo {
      recursive_info: Arc<Mutex<HashMap<PathBuf, WatchInfo>>>,
      event_kinds: EventKindMask,
      stop_flag: Arc<AtomicBool>,
@@ -351,7 +350,7 @@ index 27bb346..6e85772 100644
  }
  
  // Free the context when the stream created by `FSEventStreamCreate` is released.
-@@ -494,7 +740,10 @@ impl FsEventWatcher {
+@@ -494,7 +739,10 @@ impl FsEventWatcher {
              latency,
              flags: fs::kFSEventStreamCreateFlagFileEvents
                  | fs::kFSEventStreamCreateFlagNoDefer
@@ -363,7 +362,7 @@ index 27bb346..6e85772 100644
              event_handler,
              runloop: None,
              watches: HashMap::new(),
-@@ -986,6 +1235,10 @@ impl FsEventWatcher {
+@@ -986,6 +1234,10 @@ impl FsEventWatcher {
              recursive_info: recursive_info.clone(),
              event_kinds: self.event_kinds,
              stop_flag: stop_flag.clone(),
@@ -374,7 +373,7 @@ index 27bb346..6e85772 100644
          }));
  
          let stream_context = fs::FSEventStreamContext {
-@@ -1307,6 +1560,139 @@ fn watch_for<'a>(
+@@ -1307,6 +1559,139 @@ fn watch_for<'a>(
          })
  }
  
@@ -514,7 +513,7 @@ index 27bb346..6e85772 100644
  unsafe fn callback_impl(
      _stream_ref: fs::ConstFSEventStreamRef,
      info: *mut libc::c_void,
-@@ -1315,18 +1701,18 @@ unsafe fn callback_impl(
+@@ -1315,18 +1700,18 @@ unsafe fn callback_impl(
      event_flags: NonNull<fs::FSEventStreamEventFlags>, // const FSEventStreamEventFlags eventFlags[]
      event_ids: NonNull<fs::FSEventStreamEventId>,      // const FSEventStreamEventId eventIds[]
  ) {
@@ -538,7 +537,7 @@ index 27bb346..6e85772 100644
  
          // SAFETY: FSEvents provides `num_events` flags, and `p` is within that range.
          let raw_flag = unsafe { *event_flags.as_ptr().add(p) };
-@@ -1337,6 +1723,53 @@ unsafe fn callback_impl(
+@@ -1337,6 +1722,53 @@ unsafe fn callback_impl(
              log::trace!("unknown FSEventStreamEventFlags bits: 0x{unknown_bits:08x}");
          }
  
@@ -592,7 +591,7 @@ index 27bb346..6e85772 100644
          // SAFETY: FSEvents provides `num_events` IDs, and `p` is within that range.
          let event_id = unsafe { *event_ids.as_ptr().add(p) };
          // Keep ID-zero events (such as RootChanged) and rescan notices regardless of watch age.
-@@ -1380,7 +1813,31 @@ unsafe fn callback_impl(
+@@ -1380,7 +1812,31 @@ unsafe fn callback_impl(
              }
              continue;
          };
@@ -625,7 +624,7 @@ index 27bb346..6e85772 100644
          if translated_count == 0 {
              continue;
          }
-@@ -1394,6 +1851,12 @@ unsafe fn callback_impl(
+@@ -1394,6 +1850,12 @@ unsafe fn callback_impl(
          log::trace!("FSEvent: path = `{}`, flag = {:?}", path.display(), flag);
  
          let mut deliver = |mut ev: Event| {
@@ -638,7 +637,7 @@ index 27bb346..6e85772 100644
              // Filter events based on EventKindMask before adding the path.
              if !event_kinds.matches(&ev.kind) {
                  return;
-@@ -1424,11 +1887,9 @@ unsafe fn callback_impl(
+@@ -1424,11 +1886,9 @@ unsafe fn callback_impl(
              });
          };
  
@@ -652,7 +651,7 @@ index 27bb346..6e85772 100644
      }
  }
  
-@@ -2544,7 +3005,6 @@ mod tests {
+@@ -2544,7 +3004,6 @@ mod tests {
          recursive_info: HashMap<PathBuf, WatchInfo>,
          events: &[(&[u8], u32, fs::FSEventStreamEventId)],
      ) -> Vec<crate::Result<Event>> {
@@ -660,7 +659,7 @@ index 27bb346..6e85772 100644
          use std::ptr;
  
          let (tx, rx) = std::sync::mpsc::channel::<crate::Result<Event>>();
-@@ -2555,15 +3015,28 @@ mod tests {
+@@ -2555,15 +3014,28 @@ mod tests {
              recursive_info: Arc::new(Mutex::new(recursive_info)),
              event_kinds: EventKindMask::ALL,
              stop_flag: Arc::default(),
@@ -693,7 +692,7 @@ index 27bb346..6e85772 100644
  
          let flags_arr: Vec<fs::FSEventStreamEventFlags> = events
              .iter()
-@@ -2752,9 +3225,7 @@ mod tests {
+@@ -2752,9 +3224,7 @@ mod tests {
      }
  
      #[test]
@@ -704,7 +703,7 @@ index 27bb346..6e85772 100644
          let mut recursive_info = HashMap::new();
          recursive_info.insert(
              PathBuf::from("/tmp"),
-@@ -2764,23 +3235,16 @@ mod tests {
+@@ -2764,23 +3234,16 @@ mod tests {
              },
          );
  
@@ -734,7 +733,7 @@ index 27bb346..6e85772 100644
      }
  
      #[test]
-@@ -2874,6 +3338,342 @@ mod tests {
+@@ -2874,6 +3337,342 @@ mod tests {
          assert_eq!(evs[0].info(), Some("root changed"));
      }
  
@@ -1077,7 +1076,16 @@ index 27bb346..6e85772 100644
      #[test]
      fn earlier_removal_is_reported_first() {
          let flags = StreamFlags::ITEM_CREATED
-@@ -3089,8 +3889,8 @@ mod tests {
+@@ -3027,7 +3826,7 @@ mod tests {
+ 
+         std::fs::rename(&path, &new_path).expect("rename");
+ 
+-        rx.wait_unordered([expected(path).rename_any(), expected(new_path).rename_any()]);
++        rx.wait_unordered([expected(path).rename_from(), expected(new_path).rename_to()]);
+     }
+ 
+     #[test]
+@@ -3089,8 +3888,8 @@ mod tests {
          rx.wait_unordered([
              expected(&overwriting_file).create(),
              expected(&overwriting_file).modify_data_content().multiple(),
@@ -1088,7 +1096,7 @@ index 27bb346..6e85772 100644
          ]);
      }
  
-@@ -3135,8 +3935,8 @@ mod tests {
+@@ -3135,8 +3934,8 @@ mod tests {
          std::fs::rename(&path, &new_path).expect("rename");
  
          rx.wait_ordered([
@@ -1099,7 +1107,7 @@ index 27bb346..6e85772 100644
          ]);
      }
  
-@@ -3169,9 +3969,9 @@ mod tests {
+@@ -3169,9 +3968,9 @@ mod tests {
          std::fs::rename(&new_path, &new_path2).expect("rename2");
  
          rx.wait_unordered([
@@ -1112,7 +1120,7 @@ index 27bb346..6e85772 100644
          ]);
      }
  
-@@ -3190,7 +3990,7 @@ mod tests {
+@@ -3190,7 +3989,7 @@ mod tests {
  
          std::fs::rename(&path, &new_path).expect("rename");
  
@@ -1121,7 +1129,7 @@ index 27bb346..6e85772 100644
      }
  
      #[test]
-@@ -3215,8 +4015,8 @@ mod tests {
+@@ -3215,8 +4014,8 @@ mod tests {
              expected(&file1).create_file(),
              expected(&file1).modify_data_content(),
              expected(&file2).modify_data_content(),
@@ -1132,7 +1140,7 @@ index 27bb346..6e85772 100644
              expected(&new_path).modify_data_content(),
              expected(&new_path).remove_file(),
          ]);
-@@ -3238,9 +4038,9 @@ mod tests {
+@@ -3238,9 +4037,9 @@ mod tests {
          std::fs::rename(&new_path1, &new_path2).expect("rename2");
  
          rx.wait_unordered([
@@ -1145,7 +1153,7 @@ index 27bb346..6e85772 100644
          ]);
      }
  
-@@ -4139,6 +4939,7 @@ mod tests {
+@@ -4139,6 +4938,7 @@ mod tests {
              recursive_info: Arc::default(),
              event_kinds: EventKindMask::ALL,
              stop_flag: handle.stop_flag.clone(),
