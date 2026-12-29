@@ -27,7 +27,7 @@ index e5c47e9..3077e4f 100644
    "CFError",
    "CFURL",
 diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
-index 27bb346..f6da73b 100644
+index 27bb346..6e85772 100644
 --- a/notify/src/fsevent.rs
 +++ b/notify/src/fsevent.rs
 @@ -17,7 +17,16 @@
@@ -1145,3 +1145,11 @@ index 27bb346..f6da73b 100644
          ]);
      }
  
+@@ -4139,6 +4939,7 @@ mod tests {
+             recursive_info: Arc::default(),
+             event_kinds: EventKindMask::ALL,
+             stop_flag: handle.stop_flag.clone(),
++            files: Mutex::default(),
+         });
+         // The source owns its context and is released along with the runloop.
+         let mut context = cf::CFRunLoopSourceContext {
