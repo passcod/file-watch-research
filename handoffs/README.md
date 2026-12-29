@@ -29,6 +29,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-debouncer-seal](notify-debouncer-seal) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1153 | None | Prototype, to discuss first |
 | [notify-fsevents-removal](notify-fsevents-removal) | Taken | Notify | main | `fsevents-removal-order`, on `main` | Reviewed and pushed, no pull request yet |
 | [notify-kqueue-new-entries](notify-kqueue-new-entries) | Taken | Notify | main | None | In review, and being tested on the BSDs |
+| [notify-watch-memory](notify-watch-memory) | **Yes** | Notify | `inotify-rename-paths` | None | Ready to review, after the rename fixes |
 | [notify-sync](notify-sync) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1152 | None | Prototype, works on everything but FSEvents |
 | [watchexec-event-bursts](watchexec-event-bursts) | Taken | Watchexec | main | `keep-events-in-bursts`, on `faster-topology-changes` | Merged: watchexec/watchexec#1253 |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Taken | Watchexec | main | `walk-reports-changed-files`, on `keep-events-in-bursts` | Merged: watchexec/watchexec#1254 |

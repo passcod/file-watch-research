@@ -91,7 +91,7 @@ waits for Notify, which is one part of a query that has to be up to date.
 
 ### Where memory could still be saved
 
-None of these are done. The amounts are estimates, for the 120,000 files above.
+Only the last of these is done. The amounts are estimates, for the 120,000 files above.
 
 - **Smaller details for each file, about 10 MB or more.** `Node` has 152 bytes, and could have about 60: times as one
   number of nanoseconds rather than two numbers (24 bytes less), when it was deleted in a separate
@@ -102,9 +102,8 @@ None of these are done. The amounts are estimates, for the 120,000 files above.
 - **What stays after a big answer, about 11 MB.** An answer is built as a tree of values, and then
   written. Writing it as it goes would avoid that, and be faster. Giving freed memory back with
   `malloc_trim` is easier, and also helps after the first crawl.
-- **Notify's own, up to about 10 MB.** It has about 700 bytes for each watch on Linux, as the path is in
-  `watches`, `watch_paths`, `paths`, and the watch's own `reported_path`. That would help everyone
-  who uses Notify, with an `Arc<Path>` for all four, for example.
+- **Notify's own, about 6 MB: done**, in [`notify-watch-memory`](../handoffs/notify-watch-memory). Each
+  watch's path was stored four times.
 
 ## Left out
 
