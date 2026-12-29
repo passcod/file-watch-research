@@ -13,13 +13,13 @@ replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
     Create(Folder) a/a
     Modify(Name(Both)) a -> a/a/a
     Create(Folder) a
-  WRONG: missing ["a/a"], phantom ["a/a/a/a"]
+  WRONG: missing ["a/a"], phantom ["a/a/a/a", "a/a/a/a/a"]
 
 replay write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
     Create(File) a/a
     Modify(Name(Both)) a -> a/b
     Create(Folder) a
-  WRONG: missing ["a/a"], phantom ["a/b/a"]
+  WRONG: missing [], phantom ["a/b/a"]
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mkdir:a gap rm:a gap
     Modify(Name(Both)) a -> b

@@ -101,6 +101,11 @@ rename a directory, 0 ms apart
     Modify(Name(From)) d
     Modify(Name(To)) e
 
+move a directory into another, 0 ms apart
+    Remove(Any) d
+    Create(Folder) e\d
+    Modify(Any) e
+
 delete a directory, 0 ms apart
     Remove(Any) d\f
     Modify(Any) d
@@ -109,9 +114,8 @@ delete a directory, 0 ms apart
 create a directory and rename it, 0 ms apart
     Create(Folder) d
     Create(File) d\f
-    Modify(Any) d\f
-    Modify(Any) d\f
     Modify(Any) d
+    Modify(Any) d\f
     Modify(Name(From)) d
     Modify(Name(To)) e
 
@@ -122,6 +126,9 @@ create a directory and rename it, 300 ms apart
     Modify(Any) d
     Modify(Name(From)) d
     Modify(Name(To)) e
+
+move a directory in from outside, 0 ms apart
+    Create(Folder) d
 
 after a directory is renamed:
 0 us later: new path 100, old path 0, neither 0

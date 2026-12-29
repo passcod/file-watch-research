@@ -22,7 +22,6 @@ write to a file, 0 ms apart
 delete a file and create it again, 0 ms apart
     Modify(Any) a
     Remove(Any) a
-    Modify(Data(Any)) 
     Create(File) a
 
 delete a file and create it again, 300 ms apart
@@ -32,9 +31,7 @@ delete a file and create it again, 300 ms apart
     Create(File) a
 
 create, delete, and create, 0 ms apart
-    Create(File) a
-    Modify(Any) a
-    Remove(Any) a
+    Modify(Data(Any)) 
     Create(File) a
     Modify(Data(Any)) 
 
@@ -47,6 +44,8 @@ create, delete, and create, 300 ms apart
 
 create and delete, 0 ms apart
     Create(File) a
+    Modify(Data(Any)) a
+    Modify(Data(Size)) a
     Modify(Any) a
     Remove(Any) a
     Modify(Data(Any)) 
@@ -60,9 +59,8 @@ create and delete, 300 ms apart
 replace a file by a directory, 0 ms apart
     Modify(Any) a
     Remove(Any) a
-    Create(Folder) a
     Modify(Any) 
-    Modify(Data(Any)) 
+    Create(Folder) a
 
 replace a file by a directory, 300 ms apart
     Modify(Any) a
@@ -108,6 +106,14 @@ rename a directory, 0 ms apart
     Create(Folder) e
     Create(File) e/f
 
+move a directory into another, 0 ms apart
+    Modify(Any) 
+    Modify(Any) e
+    Modify(Name(Any)) d
+    Modify(Data(Any)) 
+    Create(Folder) e/d
+    Create(File) e/d/f
+
 delete a directory, 0 ms apart
     Modify(Any) d/f
     Remove(Any) d/f
@@ -132,6 +138,11 @@ create a directory and rename it, 300 ms apart
     Modify(Name(Any)) d
     Create(Folder) e
     Create(File) e/f
+
+move a directory in from outside, 0 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
 
 after a directory is renamed:
 0 us later: new path 100, old path 0, neither 0
