@@ -1,0 +1,18 @@
+[package]
+name = "pathwatch-claims"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+kqueue = ["notify/macos_kqueue"]
+
+[dependencies]
+notify = { git = "https://github.com/notify-rs/notify", rev = "69fda3101295e09ef2e3cc2daac5531c7b11f6de" }
+notify-debouncer-full = { git = "https://github.com/notify-rs/notify", rev = "69fda3101295e09ef2e3cc2daac5531c7b11f6de" }
+tempfile = "3"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[workspace]

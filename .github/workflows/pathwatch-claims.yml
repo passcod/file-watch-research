@@ -1,0 +1,90 @@
+name: pathwatch-claims
+
+on:
+  push:
+    branches: [main]
+    paths: [pathwatch-claims/**, '!pathwatch-claims/**.md', .github/workflows/pathwatch-claims.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pathwatch-claims
+  cancel-in-progress: true
+
+jobs:
+  act:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-latest }
+          - { name: linux-pr1152, os: ubuntu-latest, rev: 9b81c385b1411cfee21eec0c97c413a3f8afd78a }
+          - { name: macos, os: macos-latest }
+          - { name: macos-kqueue, os: macos-latest, features: --features kqueue }
+          - { name: windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: pathwatch-claims
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: pathwatch-claims
+      - name: Use another version of Notify
+        if: matrix.rev
+        env:
+          REV: ${{ matrix.rev }}
+        run: perl -pi -e 's/rev = "[^"]*"/rev = "$ENV{REV}"/' Cargo.toml
+      # Failures are saved rather than failed on, as only the output can be read without signing in.
+      - name: Act
+        run: |
+          mkdir -p ../out
+          out=$PWD/../out/${{ matrix.name }}.txt
+          bin=target/release/pathwatch-claims
+          cargo build --release ${{ matrix.features }} >"$out" 2>&1 || exit 0
+          "$bin" >"$out" 2>&1 || echo "exit $?" >>"$out"
+          if [ "$RUNNER_OS" = Linux ]; then
+            { echo; echo 'As root:'; sudo "$bin" I8; } >>"$out" 2>&1 || true
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
+
+  save:
+    needs: act
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Save the output to the results branch
+        env:
+          MESSAGE: Results of pathwatch-claims for ${{ github.sha }}, run ${{ github.run_id }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv out "$RUNNER_TEMP/out"
+          if git fetch --depth 1 origin results; then
+            git switch -c results FETCH_HEAD
+          else
+            git switch --orphan results
+          fi
+          rm -rf pathwatch-claims
+          mv "$RUNNER_TEMP/out" pathwatch-claims
+          git add pathwatch-claims
+          git commit --allow-empty -m "$MESSAGE"
+          git push origin results
