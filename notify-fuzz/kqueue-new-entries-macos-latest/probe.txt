@@ -1,0 +1,153 @@
+notify = { features = ["macos_kqueue"], git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+notify = { path = "/Users/runner/work/_temp/notify/notify" }
+
+create a file, 0 ms apart
+    Create(File) a
+
+create a directory and a file in it, 0 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
+
+create a directory and a file in it, 300 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
+
+write to a file, 0 ms apart
+    Modify(Data(Any)) a
+    Modify(Data(Size)) a
+    Modify(Metadata(Any)) a
+
+delete a file and create it again, 0 ms apart
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+
+delete a file and create it again, 300 ms apart
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+
+create, delete, and create, 0 ms apart
+    Create(File) a
+    Modify(Any) a
+    Remove(Any) a
+    Create(File) a
+    Modify(Data(Any)) 
+
+create, delete, and create, 300 ms apart
+    Create(File) a
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+
+create and delete, 0 ms apart
+    Create(File) a
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+
+create and delete, 300 ms apart
+    Create(File) a
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+
+replace a file by a directory, 0 ms apart
+    Modify(Any) a
+    Remove(Any) a
+    Create(Folder) a
+    Modify(Any) 
+    Modify(Data(Any)) 
+
+replace a file by a directory, 300 ms apart
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Modify(Any) 
+    Create(Folder) a
+
+rename a file, 0 ms apart
+    Modify(Name(Any)) a
+    Create(File) b
+
+rename over a file, 0 ms apart
+    Remove(Any) b
+    Modify(Name(Any)) a
+    Create(File) b
+
+rename over a file, then rename it, 0 ms apart
+    Remove(Any) b
+    Modify(Name(Any)) a
+    Create(File) c
+
+rename over a file, then rename it, 300 ms apart
+    Remove(Any) b
+    Modify(Name(Any)) a
+    Create(File) b
+    Modify(Name(Any)) b
+    Create(File) c
+
+rename a file there and back, 0 ms apart
+    Modify(Name(Any)) a
+    Create(File) a
+    Modify(Data(Any)) 
+
+rename a file there and back, 300 ms apart
+    Modify(Name(Any)) a
+    Create(File) b
+    Modify(Name(Any)) b
+    Create(File) a
+
+rename a directory, 0 ms apart
+    Modify(Name(Any)) d
+    Create(Folder) e
+    Create(File) e/f
+
+delete a directory, 0 ms apart
+    Modify(Any) d/f
+    Remove(Any) d/f
+    Modify(Data(Any)) d
+    Modify(Any) d
+    Remove(Any) d
+    Modify(Any) 
+    Modify(Data(Any)) 
+
+create a directory and rename it, 0 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Name(Any)) d
+    Create(Folder) e
+    Create(File) e/f
+
+create a directory and rename it, 300 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Name(Any)) d
+    Create(Folder) e
+    Create(File) e/f
+
+after a directory is renamed:
+0 us later: new path 100, old path 0, neither 0
+1000 us later: new path 100, old path 0, neither 0
+20000 us later: new path 100, old path 0, neither 0
+
+unlink a file and link it again, 0 ms apart
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+  right
+
+unlink a file and link it again, 300 ms apart
+    Modify(Any) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+  right
