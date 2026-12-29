@@ -16,7 +16,6 @@ create a directory and a file in it, 300 ms apart
     Modify(Data(Content)) d/f
 
 write to a file, 0 ms apart
-    Create(File) a
     Modify(Metadata(Any)) a
     Modify(Data(Content)) a
 

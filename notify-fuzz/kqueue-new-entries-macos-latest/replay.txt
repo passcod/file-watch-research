@@ -18,6 +18,7 @@ replay mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
   right
 
 replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
+    Modify(Any) 
     Create(Folder) b
     Modify(Name(Any)) a
     Modify(Data(Any)) 
@@ -45,8 +46,6 @@ replay write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
   right
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mkdir:a gap rm:a gap
-    Modify(Any) a
-    Create(Folder) a/a
     Create(Folder) b
     Create(Folder) b/a
     Remove(Any) a
@@ -61,6 +60,7 @@ replay mkdir:a watch write:a/a gap mv:a:b gap mkdir:a gap write:a/a gap
     Create(File) b/a
     Modify(Any) 
     Create(Folder) a
+    Create(File) a/a
   right
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
