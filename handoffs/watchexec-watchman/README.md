@@ -34,7 +34,7 @@ Against:
 - It watches ignored folders too, unless Watchman is configured not to, in `.watchmanconfig`.
   Watchexec on its own is about as fast when it can ignore most of a tree.
 - `watch-project` may watch a parent folder, like the whole repository.
-- The client crate brings 13 more dependencies, with an old `tokio-util`, and prints to stderr when
+- The client crate brings 8 more dependencies, with an old `tokio-util`, and prints to stderr when
   the server goes away.
 
 ## Left to do, if so

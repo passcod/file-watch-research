@@ -1,0 +1,19 @@
+[package]
+name = "watchman-on-notify"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "watchman"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+sha1 = "0.10"
+
+[profile.release]
+debug = 1
