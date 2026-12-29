@@ -1,0 +1,399 @@
+
+create a file, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+
+create a directory and a file in it, 0 ms apart
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+
+create a directory and a file in it, 300 ms apart
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+
+write to a file, 0 ms apart
+    Create(File) a
+    Modify(Metadata(Any)) a
+    Modify(Data(Content)) a
+
+delete a file and create it again, 0 ms apart
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+delete a file and create it again, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+create, delete, and create, 0 ms apart
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+create, delete, and create, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+
+create and delete, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+
+create and delete, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+
+replace a file by a directory, 0 ms apart
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(Folder) a
+
+replace a file by a directory, 300 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(Folder) a
+
+rename a file, 0 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+
+rename over a file, 0 ms apart
+    Modify(Name(Any)) a
+    Modify(Name(Any)) b
+    Modify(Name(Any)) b
+
+rename over a file, then rename it, 0 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Create(File) b
+    Modify(Name(Any)) b
+    Modify(Data(Content)) b
+    Modify(Name(Any)) b
+    Modify(Name(Any)) c
+
+rename over a file, then rename it, 300 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+    Create(File) b
+    Modify(Name(Any)) b
+    Modify(Data(Content)) b
+    Modify(Name(Any)) b
+    Modify(Name(Any)) c
+
+rename a file there and back, 0 ms apart
+    Modify(Name(Any)) b
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+
+rename a file there and back, 300 ms apart
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+    Modify(Name(Any)) b
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Data(Content)) a
+
+rename a directory, 0 ms apart
+    Create(Folder) d
+    Modify(Name(Any)) d
+    Modify(Name(Any)) e
+
+move a directory into another, 0 ms apart
+    Create(Folder) d
+    Modify(Name(Any)) d
+    Modify(Name(Any)) e/d
+
+delete a directory, 0 ms apart
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+    Remove(File) d/f
+    Create(Folder) d
+    Remove(Folder) d
+
+create a directory and rename it, 0 ms apart
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+    Create(Folder) d
+    Modify(Name(Any)) d
+    Modify(Name(Any)) e
+
+create a directory and rename it, 300 ms apart
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Data(Content)) d/f
+    Create(Folder) d
+    Modify(Name(Any)) d
+    Modify(Name(Any)) e
+
+move a directory in from outside, 0 ms apart
+    Create(Folder) d
+    Modify(Name(Any)) d
+
+seed 2: [Mkdir("c"), Write("c/a"), Mkdir("b"), Write("c/a"), Write("c/b"), Write("c/a"), Write("c/b"), Write("c/c"), Remove("b"), Remove("c/b")]
+    Create(Folder) 
+    Create(Folder) c
+    Create(File) c/a
+    Modify(Data(Content)) c/a
+    Create(File) c/a
+    Modify(Metadata(Any)) c/a
+    Modify(Data(Content)) c/a
+    Create(File) c/c
+    Modify(Data(Content)) c/c
+    Create(Folder) b
+    Remove(Folder) b
+    Create(File) c/b
+    Modify(Metadata(Any)) c/b
+    Modify(Data(Content)) c/b
+    Remove(File) c/b
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 4: [Write("b"), Write("b"), Write("c"), Remove("c"), Mkdir("c"), Write("b"), Write("b")]
+    Create(Folder) 
+    Create(File) b
+    Modify(Metadata(Any)) b
+    Modify(Data(Content)) b
+    Create(File) c
+    Modify(Data(Content)) c
+    Remove(File) c
+    Create(File) c
+    Modify(Data(Content)) c
+    Create(Folder) c
+    Create(File) b
+    Modify(Metadata(Any)) b
+    Modify(Data(Content)) b
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 5: [Write("b"), Write("a"), Write("b"), Write("c"), Remove("a"), Mkdir("a")]
+    Create(Folder) 
+    Create(File) b
+    Modify(Metadata(Any)) b
+    Modify(Data(Content)) b
+    Create(File) c
+    Modify(Data(Content)) c
+    Remove(File) a
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(Folder) a
+    Create(File) last
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, no renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              345 of 1732
+
+seed 8: [Write("c"), Mkdir("a"), Remove("c"), Mkdir("b"), Mkdir("c"), Rename("c", "b/c"), Write("c")]
+    Create(Folder) 
+    Create(Folder) a
+    Remove(File) c
+    Create(File) c
+    Modify(Data(Content)) c
+    Create(Folder) b
+    Create(Folder) c
+    Modify(Name(Any)) c
+    Modify(Name(Any)) b/c
+    Create(File) c
+    Modify(Data(Content)) c
+    Create(File) last
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 11: [Write("c"), Write("a"), Write("a"), Rename("a", "b")]
+    Create(Folder) 
+    Create(File) c
+    Modify(Data(Content)) c
+    Create(File) a
+    Modify(Name(Any)) a
+    Modify(Metadata(Any)) a
+    Modify(Data(Content)) a
+    Modify(Name(Any)) b
+    Create(File) last
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 13: [Mkdir("b"), Mkdir("b/a"), Remove("b/a"), Mkdir("a"), Remove("a"), Mkdir("a"), Rename("b", "c")]
+    Create(Folder) 
+    Create(Folder) b/a
+    Remove(Folder) b/a
+    Remove(Folder) a
+    Create(Folder) a
+    Create(Folder) a
+    Create(Folder) b
+    Modify(Name(Any)) b
+    Modify(Name(Any)) c
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              91 of 1296
+
+seed 4: [Write("b"), MoveIn("a"), Remove("b"), Mkdir("b")]
+    Create(Folder) 
+    Modify(Name(Any)) a
+    Remove(File) b
+    Create(File) b
+    Modify(Data(Content)) b
+    Create(Folder) b
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 8: [Mkdir("a"), Write("c"), Mkdir("b"), MoveOut("c"), Write("a/c")]
+    Create(Folder) 
+    Create(Folder) a
+    Create(Folder) b
+    Create(File) c
+    Modify(Name(Any)) c
+    Modify(Data(Content)) c
+    Create(File) a/c
+    Modify(Data(Content)) a/c
+    Create(File) last
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 9: [Mkdir("b"), Mkdir("b/b"), Write("a"), Mkdir("b/a"), MoveIn("b/c"), Remove("b"), Write("a")]
+    Create(Folder) 
+    Create(Folder) b
+    Create(Folder) b/b
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(Folder) b/a
+    Create(Folder) b/a
+    Remove(Folder) b/a
+    Modify(Name(Any)) b/c
+    Remove(File) b/c
+    Create(Folder) b/b
+    Remove(Folder) b/b
+    Create(Folder) b
+    Remove(Folder) b
+    Create(File) a
+    Modify(Metadata(Any)) a
+    Modify(Data(Content)) a
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              116 of 1146
+
+seed 1: [Mkdir("b"), Write("a"), Mkdir("b/a"), Write("a"), Mkdir("c"), Mkdir("b/c"), Remove("a"), Rename("c", "b/c")]
+    Create(Folder) 
+    Create(Folder) b
+    Create(File) a
+    Modify(Data(Content)) a
+    Create(Folder) b/a
+    Create(File) a
+    Modify(Metadata(Any)) a
+    Modify(Data(Content)) a
+    Create(Folder) c
+    Create(Folder) b/c
+    Create(File) a
+    Modify(Metadata(Any)) a
+    Modify(Data(Content)) a
+    Remove(File) a
+    Create(Folder) c
+    Modify(Name(Any)) c
+    Modify(Name(Any)) b/c
+    Create(Folder) b/c
+    Modify(Name(Any)) b/c
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 2: [Mkdir("c"), Mkdir("b"), Rename("c", "a"), Remove("b")]
+    Create(Folder) 
+    Create(Folder) c
+    Create(Folder) b
+    Create(Folder) c
+    Modify(Name(Any)) c
+    Modify(Name(Any)) a
+    Create(Folder) b
+    Remove(Folder) b
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+seed 3: [Mkdir("a"), Write("c"), Write("b"), Remove("b")]
+    Create(Folder) 
+    Create(Folder) a
+    Create(File) c
+    Modify(Data(Content)) c
+    Create(File) b
+    Modify(Data(Content)) b
+    Create(File) b
+    Modify(Data(Content)) b
+    Remove(File) b
+    Create(File) last
+    Modify(Data(Content)) last
+  missing [], phantom []
+
+macos aarch64, 200 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              219 of 1053
+
+macos aarch64, 400 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              24 of 1417

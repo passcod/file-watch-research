@@ -1,0 +1,12 @@
+    Updating crates.io index
+     Locking 4 packages to highest Rust 1.100.1 compatible versions
+      Adding file-id v0.2.3 (/Users/runner/work/_temp/notify/file-id)
+      Adding notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+      Adding notify-debouncer-full v0.8.0 (/Users/runner/work/_temp/notify/notify-debouncer-full)
+      Adding notify-types v2.3.1 (/Users/runner/work/_temp/notify/notify-types)
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+   Compiling notify-types v2.3.1 (/Users/runner/work/_temp/notify/notify-types)
+   Compiling file-id v0.2.3 (/Users/runner/work/_temp/notify/file-id)
+   Compiling notify-debouncer-full v0.8.0 (/Users/runner/work/_temp/notify/notify-debouncer-full)
+   Compiling notify-fuzz v0.0.0 (/Users/runner/work/file-watch-research/file-watch-research/notify-fuzz)
+    Finished `release` profile [optimized + debuginfo] target(s) in 9.94s
