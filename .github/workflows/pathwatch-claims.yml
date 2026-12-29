@@ -3,7 +3,7 @@ name: pathwatch-claims
 on:
   push:
     branches: [main]
-    paths: [pathwatch-claims/**, handoffs/notify-fsevents-root-returns/*.patch, handoffs/notify-windows-file-case/*.patch, '!pathwatch-claims/**.md', .github/workflows/pathwatch-claims.yml]
+    paths: [pathwatch-claims/**, handoffs/notify-fsevents-root-returns/*.patch, handoffs/notify-windows-file-case/*.patch, handoffs/notify-debouncer-young-renames/*.patch, '!pathwatch-claims/**.md', .github/workflows/pathwatch-claims.yml]
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: pathwatch-claims
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   act:
@@ -19,12 +19,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux, os: ubuntu-latest }
-          - { name: linux-pr1152, os: ubuntu-latest, rev: 9b81c385b1411cfee21eec0c97c413a3f8afd78a }
-          - { name: macos, os: macos-latest }
-          - { name: macos-kqueue, os: macos-latest, features: --features kqueue }
-          - { name: windows, os: windows-latest }
           - { name: macos-pr1153, os: macos-latest, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff }
+          - { name: macos-pr1153-fixed, os: macos-latest, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff, patch: notify-1153-macos-renames/any-renames.patch }
+          - { name: macos-young-renames, os: macos-latest, patch: notify-debouncer-young-renames/young-renames.patch }
           - { name: macos-root-returns, os: macos-latest, patch: notify-fsevents-root-returns/root-returns.patch, tests: fsevent }
           - { name: macos-kqueue-new-entries, os: macos-latest, features: --features kqueue, patch: notify-kqueue-new-entries/new-entries.patch }
           - { name: windows-file-case, os: windows-latest, patch: notify-windows-file-case/file-case.patch, tests: windows }

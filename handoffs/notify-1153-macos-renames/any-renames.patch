@@ -1,0 +1,81 @@
+From 760f7f48dde25ea22a7355051b2805ac9dd400bc Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:14:45 +1300
+Subject: [PATCH] fix(debouncer-full): pair renames that have no direction
+
+FSEvents and kqueue report both sides of a rename as `RenameMode::Any`. The
+queues look for a `From` to tell what a rename took away, so they didn't find
+one, and kept the events of the old path behind the rename.
+
+Queue the side that is gone as `From`, which is what it was taken for already.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify-debouncer-full/src/lib.rs | 44 ++++++++++++++++++++++++++++++++
+ 1 file changed, 44 insertions(+)
+
+diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
+index b8ee700..5343804 100644
+--- a/notify-debouncer-full/src/lib.rs
++++ b/notify-debouncer-full/src/lib.rs
+@@ -743,6 +743,11 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+                         if event.paths[0].exists() {
+                             self.handle_rename_to(event);
+                         } else {
++                            // The queues tell what a rename took away by this kind.
++                            let event = Event {
++                                kind: RENAME_FROM,
++                                ..event
++                            };
+                             self.handle_rename_from(event);
+                         }
+                     }
+@@ -1650,6 +1655,45 @@ mod tests {
+     use testing::TestCase;
+     use time::MockTime;
+ 
++    #[test]
++    fn a_rename_without_a_direction_is_paired_once() {
++        let dir = tempdir().unwrap();
++        let root = dir.path().canonicalize().unwrap();
++        let (old, new) = (root.join("old"), root.join("new"));
++        fs::write(&old, "").unwrap();
++        MockTime::set_time(now());
++        let mut state = DebounceDataInner::new(FileIdMap::new(), Duration::from_millis(50));
++        state.cache.add_path(&root, RecursiveMode::Recursive);
++        state.roots = VecDeque::from([WatchRoot {
++            path: root,
++            recursive_mode: RecursiveMode::Recursive,
++        }]);
++
++        // FSEvents and kqueue don't tell the two sides of a rename apart.
++        let event =
++            |kind, path: &PathBuf| Event::new(EventKind::Modify(kind)).add_path(path.clone());
++        let modified = ModifyKind::Data(DataChange::Content);
++        let renamed = ModifyKind::Name(RenameMode::Any);
++        state.add_event(event(modified, &old));
++        fs::rename(&old, &new).unwrap();
++        state.add_event(event(renamed, &old));
++        state.add_event(event(renamed, &new));
++
++        MockTime::advance(Duration::from_millis(100));
++        let events: Vec<_> = state
++            .debounced_events()
++            .into_iter()
++            .map(|event| (event.kind, event.paths.clone()))
++            .collect();
++        assert_eq!(
++            events,
++            [
++                (RENAME, vec![old, new.clone()]),
++                (EventKind::Modify(modified), vec![new]),
++            ]
++        );
++    }
++
+     #[rstest]
+     #[case::root_and_descendants(
+         "a/b",
+-- 
+2.43.0
+
