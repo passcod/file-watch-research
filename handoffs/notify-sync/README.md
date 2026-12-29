@@ -54,7 +54,5 @@ took 0.13 ms rather than 0.22 ms.
 
 ## Found on the way, for kqueue
 
-**What's already in a new folder is never reported**, in 88 to 100 of 100 rounds. It's what #1152
-fixes for inotify: `add_walk_entry` watches those files, and tells no one. `sync` doesn't change
-that. Bursts of 300 files also lost some every time, but that may just be macOS's limit of 256 open
-files, as kqueue needs one for each.
+Files in new directories, and all but one of several new files, were never reported. That's fixed in
+[`notify-kqueue-new-entries`](../notify-kqueue-new-entries).
