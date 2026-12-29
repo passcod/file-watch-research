@@ -32,8 +32,6 @@ jobs:
           - os: macos-latest
             notify: { name: fsevents-removal, patch: handoffs/notify-fsevents-removal/removal.patch }
           - os: macos-latest
-            notify: { name: kqueue-main, kqueue: true }
-          - os: macos-latest
             notify: { name: kqueue-new-entries, kqueue: true, patch: handoffs/notify-kqueue-new-entries/new-entries.patch }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30

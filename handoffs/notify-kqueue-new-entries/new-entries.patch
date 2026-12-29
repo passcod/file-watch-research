@@ -1,4 +1,4 @@
-From d2eb5517b16b0a3292ed05185176135f47ed7577 Mon Sep 17 00:00:00 2001
+From efb9e26d864e449905e016fe59deb626188d3a4c Mon Sep 17 00:00:00 2001
 From: Research agent <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 15:23:17 +1300
 Subject: [PATCH] fix(kqueue): report every new entry, and what is in new
@@ -15,8 +15,8 @@ FIFOs, are remembered, as they would be reported again for each write.
 Assisted-by: Claude Opus 5.6
 ---
  notify/CHANGELOG.md  |   1 +
- notify/src/kqueue.rs | 458 +++++++++++++++++++++++++++++++------------
- 2 files changed, 339 insertions(+), 120 deletions(-)
+ notify/src/kqueue.rs | 481 ++++++++++++++++++++++++++++++++-----------
+ 2 files changed, 360 insertions(+), 122 deletions(-)
 
 diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
 index dbc1972..a2b180a 100644
@@ -31,7 +31,7 @@ index dbc1972..a2b180a 100644
  [#1143]: https://github.com/notify-rs/notify/issues/1143
  
 diff --git a/notify/src/kqueue.rs b/notify/src/kqueue.rs
-index 4766cf1..5dad35b 100644
+index 4766cf1..936efba 100644
 --- a/notify/src/kqueue.rs
 +++ b/notify/src/kqueue.rs
 @@ -9,7 +9,7 @@ use super::{
@@ -54,21 +54,7 @@ index 4766cf1..5dad35b 100644
      follow_symlinks: bool,
      event_kinds: EventKindMask,
  }
-@@ -67,6 +71,13 @@ enum EventLoopMsg {
-     Shutdown,
- }
- 
-+/// An event that is delivered once the watches are up to date.
-+enum PendingEvent {
-+    Event(Event),
-+    /// A directory changed. This is replaced by the creation of its new entries, if there are any.
-+    DirectoryWrite(WatchPath, Event),
-+}
-+
- /// Errors from one watch request or event batch. Failed paths are retried in later batches.
- #[derive(Default)]
- struct WatchErrors {
-@@ -120,6 +131,7 @@ impl EventLoop {
+@@ -120,6 +124,7 @@ impl EventLoop {
              event_handler,
              watches: HashMap::new(),
              watch_paths: BTreeSet::new(),
@@ -76,18 +62,21 @@ index 4766cf1..5dad35b 100644
              follow_symlinks,
              event_kinds,
          };
-@@ -215,10 +227,8 @@ impl EventLoop {
+@@ -215,10 +220,10 @@ impl EventLoop {
  
      fn handle_kqueue(&mut self) {
          let mut remove_watches = Vec::new();
 -        let mut refresh_dirs = Vec::new();
-         let mut pending_events = Vec::new();
+-        let mut pending_events = Vec::new();
++        let mut events = Vec::new();
++        // The event of each is replaced by the creation of its new entries, if there are any.
++        let mut directory_writes = Vec::new();
          let mut errors = WatchErrors::default();
 -        let mut abort_additions = false;
  
          while let Some(event) = self.kqueue.poll(None) {
              log::trace!("kqueue event: {event:?}");
-@@ -233,12 +243,12 @@ impl EventLoop {
+@@ -233,12 +238,12 @@ impl EventLoop {
                      let event_path = watch
                          .map(|watch| watch.reported_path.clone())
                          .unwrap_or_else(|| path.clone());
@@ -102,7 +91,7 @@ index 4766cf1..5dad35b 100644
                          }
  
                          // A write to a recursively watched directory may mean that a new file
-@@ -249,59 +259,33 @@ impl EventLoop {
+@@ -249,59 +254,33 @@ impl EventLoop {
                          kqueue::Vnode::Write
                              if watch.is_some_and(|watch| watch.is_recursive) && path.is_dir() =>
                          {
@@ -149,7 +138,7 @@ index 4766cf1..5dad35b 100644
 -                                })
 -                                .map_err(|err| map_kqueue_io_error(err).add_path(error_path))
 +                            let dir = WatchPath::from_parts(path, event_path, user_data);
-+                            pending_events.push(PendingEvent::DirectoryWrite(dir, event));
++                            directory_writes.push((dir, event));
 +                            continue;
                          }
  
@@ -179,7 +168,7 @@ index 4766cf1..5dad35b 100644
  
                          /*
                          this kevent has the same problem as the delete kevent. The
-@@ -310,61 +294,40 @@ impl EventLoop {
+@@ -310,61 +289,40 @@ impl EventLoop {
                          able of delete. In this case it would somewhat expensive to
                          keep track and compare ever peace of metadata for every file
                          */
@@ -249,27 +238,19 @@ index 4766cf1..5dad35b 100644
 +                    if let Some(user_data) = watch.and_then(|watch| watch.user_data) {
 +                        event = event.set_user_data(user_data);
                      }
-+                    pending_events.push(PendingEvent::Event(event));
++                    events.push(event);
                  }
                  // as we don't add any other EVFILTER to kqueue we should never get here
                  kqueue::Event { ident: _, data: _ } => unreachable!(),
-@@ -378,62 +341,176 @@ impl EventLoop {
+@@ -378,62 +336,170 @@ impl EventLoop {
          // Until the removals above run, an entry that was removed and created again under the
          // same name still has the watch of the removed entry. A scan before the removals would
          // skip the new entry.
 -        let mut add_watches = Vec::new();
-+        let mut events = Vec::new();
          let mut scanned = HashSet::new();
 -        for dir in refresh_dirs {
 +        let mut abort_additions = false;
-+        for pending in pending_events {
-+            let (dir, event) = match pending {
-+                PendingEvent::Event(event) => {
-+                    events.push(event);
-+                    continue;
-+                }
-+                PendingEvent::DirectoryWrite(dir, event) => (dir, event),
-+            };
++        for (dir, event) in directory_writes {
              if abort_additions {
 -                break;
 +                events.push(event);
@@ -286,6 +267,8 @@ index 4766cf1..5dad35b 100644
 -                    errors.errors.push(err);
 -                    abort_additions = true;
 -                }
++            // A scan finds what is there now. It is reported after the other events, which can
++            // include the removal of an earlier entry with the same name.
 +            match self.add_new_entries(dir, &mut errors, &mut abort_additions) {
 +                Ok(created) if created.is_empty() => events.push(event),
 +                Ok(created) => events.extend(created),
@@ -463,7 +446,7 @@ index 4766cf1..5dad35b 100644
          let entries = match std::fs::read_dir(&dir.absolute) {
              Ok(entries) => entries,
              Err(err) => {
-@@ -444,14 +521,19 @@ impl EventLoop {
+@@ -444,14 +510,19 @@ impl EventLoop {
                      Some(&dir.absolute),
                      false,
                  )?;
@@ -484,7 +467,7 @@ index 4766cf1..5dad35b 100644
                      if !self.watches.contains_key(&path) {
                          let user_data = recursive_user_watch_ancestor(&path, |ancestor| {
                              self.watches.get(ancestor)
-@@ -476,7 +558,8 @@ impl EventLoop {
+@@ -476,7 +547,8 @@ impl EventLoop {
                  }
              }
          }
@@ -494,7 +477,7 @@ index 4766cf1..5dad35b 100644
      }
  
      fn add_watch(
-@@ -655,6 +738,11 @@ impl EventLoop {
+@@ -655,6 +727,11 @@ impl EventLoop {
              }
          };
          let skip_directory = is_dir && result.is_err();
@@ -506,7 +489,7 @@ index 4766cf1..5dad35b 100644
          if let Err(err) = result {
              // WalkDir can yield the root and then a depth-zero error from reading it.
              errors.handle(err, absolute.as_deref(), is_user_watch && depth == 0)?;
-@@ -839,6 +927,15 @@ impl EventLoop {
+@@ -839,6 +916,15 @@ impl EventLoop {
              self.watches.remove(&p);
              self.watch_paths.remove(&p);
          }
@@ -522,7 +505,7 @@ index 4766cf1..5dad35b 100644
          for p in reset_list {
              if let Some(watch) = self.watches.get_mut(&p) {
                  watch.is_recursive = watch.user_is_recursive;
-@@ -999,7 +1096,7 @@ mod tests {
+@@ -999,7 +1085,7 @@ mod tests {
          let tmp = tempfile::tempdir().unwrap();
          let path = tmp.path().join("directory-replaced-by-file");
          std::fs::write(&path, "file").unwrap();
@@ -531,7 +514,7 @@ index 4766cf1..5dad35b 100644
          for value in [None, Some(0), Some(u64::MAX)] {
              let dir = WatchPath::from_parts(path.clone(), PathBuf::from("reported-dir"), value);
              let mut errors = WatchErrors::default();
-@@ -1007,7 +1104,7 @@ mod tests {
+@@ -1007,7 +1093,7 @@ mod tests {
                  event_loop
                      .untracked_entries(&dir, &mut errors)
                      .unwrap()
@@ -540,7 +523,7 @@ index 4766cf1..5dad35b 100644
              );
              assert_eq!(errors.errors.len(), 1);
              assert_eq!(errors.errors[0].user_data(), value);
-@@ -1678,8 +1775,6 @@ mod tests {
+@@ -1678,8 +1764,6 @@ mod tests {
          let mut event_loop = test_event_loop()?;
          event_loop.add_watch(WatchPath::new(dir.path(), None)?, true, true)?;
  
@@ -549,7 +532,7 @@ index 4766cf1..5dad35b 100644
          let first = dir.path().join("first");
          let second = dir.path().join("second");
          let file = dir.path().join("file");
-@@ -1724,6 +1819,129 @@ mod tests {
+@@ -1724,6 +1808,159 @@ mod tests {
          Ok(())
      }
  
@@ -676,9 +659,49 @@ index 4766cf1..5dad35b 100644
 +        }));
 +    }
 +
++    #[test]
++    fn a_replacement_is_created_after_the_removal() {
++        let dir = testdir();
++        let child = dir.path().join("child");
++        let other = dir.path().join("other");
++        std::fs::create_dir(&child).unwrap();
++        std::fs::create_dir(&other).unwrap();
++        let (mut event_loop, rx) = recording_event_loop();
++        event_loop
++            .add_watch(WatchPath::new(dir.path(), None).unwrap(), true, true)
++            .unwrap();
++
++        std::fs::rename(&other, &child).unwrap();
++        event_loop.handle_kqueue();
++        let kinds: Vec<_> = rx
++            .try_iter()
++            .map(Result::unwrap)
++            .filter(|event| event.paths == [child.clone()])
++            .map(|event| event.kind)
++            .filter(|kind| kind.is_create() || kind.is_remove())
++            .collect();
++        assert_eq!(
++            kinds,
++            [
++                EventKind::Remove(RemoveKind::Any),
++                EventKind::Create(CreateKind::Folder)
++            ]
++        );
++    }
++
      // rmdir and mkdir of the same name can arrive in one batch. The scan for new entries has to
      // run after the NOTE_DELETE of the old subdirectory removed its watch.
      #[test]
+@@ -2513,8 +2750,8 @@ mod tests {
+         std::fs::rename(&path, &new_path).expect("rename");
+ 
+         rx.wait_ordered([
+-            expected(&new_path).create_folder(),
+             expected(&path).rename_any(),
++            expected(&new_path).create_folder(),
+         ]);
+     }
+ 
 -- 
 2.43.0
 
