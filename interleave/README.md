@@ -40,8 +40,9 @@ $TMPDIR/interleave-main --ops 3 --start 1
 
 ## Results
 
-For Linux, see [`notify-watch-before-telling`](../handoffs/notify-watch-before-telling), and for kqueue,
-[`notify-kqueue-lost-renames`](../handoffs/notify-kqueue-lost-renames). The `results` branch has the full output.
+For Linux, see [`notify-watch-before-telling`](../handoffs/notify-watch-before-telling). For kqueue, main
+misses files in 85 of 564 sequences with two operations, and the branch `kqueue-new-entries` in none, also not with
+three. The `results` branch has the full output.
 
 Not fixed:
 
@@ -49,7 +50,12 @@ Not fixed:
   a recursive watch covers that as well, it never reports it. That's against C3. And if a new directory is
   watched by itself, not recursively, and then unwatched, the recursive watch above doesn't cover its
   contents any more. 98 of 5,478 sequences miss files, and on inotify none do.
-- **kqueue, a ghost:** see "what's left over" in the handoff.
+- **kqueue, a ghost:** a path is reported as renamed away, something new is there when the program looks, and it's
+  gone before Notify looks. Then only the directory above is said to have changed. It takes three changes within
+  about 100 µs, and Notify can't know what the program saw.
+- **kqueue, with version 1.2.0 of the crate:** it returns one of several merged changes, so a rename right after
+  another change is lost, and a new directory at that path is never watched. 1.2.1 returns all. Notify asks for
+  1.2.0 or later, and could ask for 1.2.1.
 - **inotify, at the limit of watches:** the error names the first directory only, and others that weren't watched
   for the same reason aren't mentioned.
 - **inotify:** if a file with a watch of its own is replaced by a rename, its removal is reported after that. A
@@ -61,5 +67,5 @@ Not fixed:
   Notify only translates what it gets. [`debouncer-check`](../debouncer-check) has models of both.
 - **Polling** compares whole trees, so a later scan makes up for any earlier one. It wasn't tried.
 - More than 3 operations, 2 names in each directory, 2 levels, links, or several threads that change things.
-- The fake kqueue is my reading of the BSD manuals: flags are merged for each file until they're read, and only the
-  first is returned, as the crate does.
+- The fake kqueue is my reading of the BSD manuals: flags are merged for each file until they're read, and
+  then returned one by one, as version 1.2.1 of the crate does.

@@ -74,13 +74,13 @@ From [`interleave`](../interleave), [`notify-fuzz`](../notify-fuzz), [`sync-chec
 
 | | inotify | FSEvents | Windows | kqueue |
 | --- | --- | --- | --- | --- |
-| C1 | No: renames, [patch](../handoffs/notify-rename-paths), and changes to new directories, [patch](../handoffs/notify-watch-before-telling) | Nearly: [hard links](../handoffs/notify-fsevents-removal) | Nearly: [files watched in another case](../handoffs/notify-windows-file-case) | No, [patch](../handoffs/notify-kqueue-new-entries), and [another](../handoffs/notify-kqueue-lost-renames) |
+| C1 | No: renames, [patch](../handoffs/notify-rename-paths), and changes to new directories, [patch](../handoffs/notify-watch-before-telling) | Nearly: [hard links](../handoffs/notify-fsevents-removal) | Nearly: [files watched in another case](../handoffs/notify-windows-file-case) | No, [patch](../handoffs/notify-kqueue-new-entries) |
 | C2 | Yes | Yes | Yes | Yes |
 | C3 | Yes | Yes | Yes | No, if [watches overlap](../interleave#results) |
 | C4 | No: #1152, and [watched too late](../handoffs/notify-watch-before-telling) | Yes | Yes | No, [patch](../handoffs/notify-kqueue-new-entries) |
 | C5 | No: directories from then are never watched, [patch](../handoffs/notify-watch-before-telling) | Yes | Yes | Not needed: it looks for itself |
 | C6 | Yes, but see below | Doesn't apply | Not tested | Yes, but see below |
-| C7 | No: renames, [patch](../handoffs/notify-rename-paths) | Yes | Yes | No: some renames |
+| C7 | No: renames, [patch](../handoffs/notify-rename-paths) | Yes | Yes | Yes, with version 1.2.1 of the crate |
 | C8 | Yes | Yes, and it goes on with the path | Yes, and for files it goes on with the path | Yes |
 | C9 | Nearly: if a directory is made twice within a batch | No, [patch](../handoffs/notify-fsevents-repeated-creations) | Yes | Yes |
 

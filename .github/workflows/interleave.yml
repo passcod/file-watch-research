@@ -3,7 +3,7 @@ name: interleave
 on:
   push:
     branches: [main]
-    paths: [interleave/**, '!interleave/**.md', handoffs/notify-watch-before-telling/*.patch, handoffs/notify-kqueue-lost-renames/*.patch, .github/workflows/interleave.yml]
+    paths: [interleave/**, '!interleave/**.md', handoffs/notify-watch-before-telling/*.patch, .github/workflows/interleave.yml]
   workflow_dispatch:
 
 permissions:
@@ -15,8 +15,6 @@ concurrency:
 
 jobs:
   explore:
-    # Not needed when only a patch's test changed.
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'test of the patch')
     strategy:
       fail-fast: false
       matrix:
@@ -25,7 +23,6 @@ jobs:
           - {name: inotify-branch, ref: c6398662a0d3393ccff0fec251098579eddbda18}
           - {name: inotify-patch, ref: c6398662a0d3393ccff0fec251098579eddbda18, patch: notify-watch-before-telling/watch-before-telling.patch}
           - {name: kqueue-branch, ref: 10009b74ee73289065821ebbc87b2fa69b89bd53, system: kqueue}
-          - {name: kqueue-patch, ref: 10009b74ee73289065821ebbc87b2fa69b89bd53, system: kqueue, patch: notify-kqueue-lost-renames/lost-renames.patch}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -54,6 +51,7 @@ jobs:
               for fault in overflow limit refused; do echo; echo "# $fault"; run --ops 2 --fault $fault; done
             fi
           } > "out/${{ matrix.name }}-2.txt" 2>&1
+          "$TMPDIR/interleave-new" --ops 2 --watches > "out/${{ matrix.name }}-watches.txt" 2>&1
           seq 0 5 | xargs -P 4 -I{} sh -c 'timeout 75m $TMPDIR/interleave-new --ops 3 --start {} > "out/${{ matrix.name }}-3-{}.txt" 2>&1 || true'
       - uses: actions/upload-artifact@v7
         if: always()
@@ -61,39 +59,26 @@ jobs:
           name: ${{ matrix.name }}
           path: out
 
-  # The test for the lost rename needs a real kqueue.
-  kqueue-tests:
+  # What the fake kqueue showed, on a real one.
+  overlap:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/checkout@v7
-        with:
-          repository: notify-rs/notify
-          ref: 10009b74ee73289065821ebbc87b2fa69b89bd53
-          fetch-depth: 0
-          path: notify
-          persist-credentials: false
       - run: |
           mkdir out
-          cd notify
-          git apply ../handoffs/notify-kqueue-lost-renames/lost-renames.patch
-          for index in 1 2 3; do
-            cargo test -p notify --lib --no-default-features --features macos_kqueue kqueue >>../out/kqueue-tests-patch.txt 2>&1 || true
-          done
-          sed -i '' 's/&& is_renamed(fd, &path) =>/\&\& false \&\& is_renamed(fd, \&path) =>/' notify/src/kqueue.rs
-          git diff --stat | cat
-          cargo test -p notify --lib --no-default-features --features macos_kqueue a_rename_right >../out/kqueue-tests-without.txt 2>&1 || true
+          cd interleave/overlap
+          cargo run --release >../../out/overlap-macos.txt 2>&1 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: kqueue-tests
+          name: overlap
           path: out
 
   save:
-    needs: [explore, kqueue-tests]
+    needs: [explore, overlap]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -112,7 +97,7 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin results
             git switch -C results FETCH_HEAD
-            mkdir -p interleave; cp -r "$RUNNER_TEMP/out/." interleave
+            rm -rf interleave; cp -r "$RUNNER_TEMP/out" interleave
             git add -f interleave
             git commit -qm "Interleaving for $GITHUB_SHA, run $GITHUB_RUN_ID"
             git push origin results && break

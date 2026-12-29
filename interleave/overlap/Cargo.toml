@@ -1,0 +1,11 @@
+[package]
+name = "overlap"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+notify = { git = "https://github.com/notify-rs/notify", rev = "10009b74ee73289065821ebbc87b2fa69b89bd53", default-features = false, features = ["macos_kqueue"] }
+tempfile = "3"
+
+[workspace]

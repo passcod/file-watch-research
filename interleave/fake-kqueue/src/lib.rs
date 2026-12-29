@@ -1,11 +1,12 @@
 //! A stand-in for the kqueue crate on Linux, which acts like `EVFILT_VNODE` with `EV_CLEAR`.
 //!
 //! Whoever changes the disk has to call `before` and `after` around each change. So nothing is
-//! missed, not even what is changed back. The flags of a file are merged until they are read, and
-//! like the crate, only the first of them is returned.
+//! missed, not even what is changed back. The flags of a file are merged until they are read. Then
+//! each is an event of its own, in the order of version 1.2.1 of the crate. Older ones only return the
+//! first, so a rename can be lost.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeSet, VecDeque},
     ffi::OsString,
     fs::{self, File},
     io,
@@ -101,6 +102,8 @@ struct Queue {
     knotes: Vec<Knote>,
     ready: Option<RawFd>,
     clock: u64,
+    /// The other events from flags that were merged.
+    split: VecDeque<(RawFd, String, Vnode)>,
 }
 
 static QUEUES: Mutex<Vec<Arc<Mutex<Queue>>>> = Mutex::new(vec![]);
@@ -227,11 +230,9 @@ impl Watcher {
     pub fn remove_filename<P: AsRef<Path>>(&mut self, path: P, _: EventFilter) -> io::Result<()> {
         step();
         let path = path.as_ref().to_str().unwrap();
-        self.queue
-            .lock()
-            .unwrap()
-            .knotes
-            .retain(|knote| knote.path != path);
+        let mut queue = self.queue.lock().unwrap();
+        queue.knotes.retain(|knote| knote.path != path);
+        queue.split.retain(|(_, split, _)| split != path);
         Ok(())
     }
 
@@ -246,30 +247,35 @@ impl Watcher {
     pub fn poll(&self, _: Option<Duration>) -> Option<Event> {
         step();
         let mut queue = self.queue.lock().unwrap();
-        let Some(knote) = queue
-            .knotes
-            .iter_mut()
-            .filter(|knote| knote.flags != 0)
-            .min_by_key(|knote| knote.raised)
-        else {
-            let mut value = 0;
-            unsafe { libc::eventfd_read(self.ready.as_raw_fd(), &mut value) };
-            return None;
-        };
-        let flags = std::mem::take(&mut knote.flags);
-        let has = |flag: FilterFlag| flags & flag.0 != 0;
-        let data = if has(FilterFlag::NOTE_DELETE) {
-            Vnode::Delete
-        } else if has(FilterFlag::NOTE_WRITE) {
-            Vnode::Write
-        } else if has(FilterFlag::NOTE_LINK) {
-            Vnode::Link
-        } else {
-            Vnode::Rename
-        };
+        if queue.split.is_empty() {
+            let Some(knote) = queue
+                .knotes
+                .iter_mut()
+                .filter(|knote| knote.flags != 0)
+                .min_by_key(|knote| knote.raised)
+            else {
+                let mut value = 0;
+                unsafe { libc::eventfd_read(self.ready.as_raw_fd(), &mut value) };
+                return None;
+            };
+            let flags = std::mem::take(&mut knote.flags);
+            let (fd, path) = (knote.file.as_raw_fd(), knote.path.clone());
+            let order: [(FilterFlag, fn() -> Vnode); 4] = [
+                (FilterFlag::NOTE_WRITE, || Vnode::Write),
+                (FilterFlag::NOTE_LINK, || Vnode::Link),
+                (FilterFlag::NOTE_RENAME, || Vnode::Rename),
+                (FilterFlag::NOTE_DELETE, || Vnode::Delete),
+            ];
+            for (flag, event) in order {
+                if flags & flag.0 != 0 {
+                    queue.split.push_back((fd, path.clone(), event()));
+                }
+            }
+        }
+        let (fd, path, event) = queue.split.pop_front()?;
         Some(Event {
-            ident: Ident::Filename(knote.file.as_raw_fd(), knote.path.clone()),
-            data: EventData::Vnode(data),
+            ident: Ident::Filename(fd, path),
+            data: EventData::Vnode(event),
         })
     }
 }
