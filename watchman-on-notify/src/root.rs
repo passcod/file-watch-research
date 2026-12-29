@@ -2,7 +2,7 @@
 
 use crate::value::Value;
 use notify::{
-    Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher,
+    Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher,
     event::{CreateKind, ModifyKind, RenameMode},
 };
 use sha1::{Digest, Sha1};
@@ -661,7 +661,10 @@ impl Root {
             move |event| {
                 let _ = sender.send(Message::Event(event));
             },
-            notify::Config::default().with_follow_symlinks(false),
+            // Without what only reads. A crawl opens every directory, which would all be reported.
+            notify::Config::default()
+                .with_follow_symlinks(false)
+                .with_event_kinds(EventKindMask::CORE),
         )
         .map_err(|error| error.to_string())?;
         watcher
@@ -783,9 +786,6 @@ impl Root {
                 self.cookies.lock().unwrap().extend(cookies);
                 self.cookie_seen.notify_all();
             }
-            for sender in done {
-                let _ = sender.send(());
-            }
             if removed || !self.path.is_dir() {
                 self.canceled
                     .lock()
@@ -796,6 +796,10 @@ impl Root {
                 return;
             }
             self.follow_replacement(&mut identity);
+            // Last, so that whoever waits knows about a removed root too.
+            for sender in done {
+                let _ = sender.send(());
+            }
             *self.last_change.lock().unwrap() = Instant::now();
             unsettled = true;
         }

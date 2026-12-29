@@ -67,17 +67,23 @@ each, taking turns:
 
 | | Watchman | This, with marker files | This, with `Watcher::sync` |
 | --- | --- | --- | --- |
-| Ready after `watch` | 564 ms | 753 ms | 752 ms |
-| Memory | 71 MB | 87 MB | 87 MB |
-| `clock`, synced | 0.15 ms | 0.16 ms | 0.12 ms |
+| Ready after `watch` | 584 ms | 530 ms | 529 ms |
+| Memory | 71 MB | 68 MB | 68 MB |
+| `clock`, synced | 0.16 ms | 0.16 ms | 0.12 ms |
 | Write, then `since` | 0.21 ms | 0.22 ms | 0.13 ms |
-| `since`, not synced | 0.08 ms | 0.08 ms | 0.08 ms |
-| Write, to its notice in a subscription | 20.5 ms | 20.4 ms | 20.5 ms |
-| 20,000 files by suffix | 59 ms | 30 ms | 29 ms |
-| Everything, 5 fields | 567 ms | 902 ms | 909 ms |
-| One glob | 0.27 ms | 0.43 ms | 0.43 ms |
-| 20,000 new files, then a query | 193 ms | 141 ms | 144 ms |
-| Removing them, then a query | 168 ms | 243 ms | 251 ms |
+| `since`, not synced | 0.08 ms | 0.08 ms | 0.07 ms |
+| Write, to its notice in a subscription | 20.7 ms | 20.6 ms | 20.6 ms |
+| 20,000 files by suffix | 62 ms | 31 ms | 33 ms |
+| Everything, 5 fields | 593 ms | 903 ms | 905 ms |
+| One glob | 0.29 ms | 0.43 ms | 0.46 ms |
+| 20,000 new files, then a query | 200 ms | 232 ms | 235 ms |
+| Removing them, then a query | 196 ms | 250 ms | 253 ms |
+
+Of the memory, Notify has about 14 MB, for 20,000 watches, and the list of 120,000 files about 40 MB,
+of which 152 bytes for each file's details. Listing everything adds about 11 MB, which stays.
+
+It leaves out Notify's access events (`EventKindMask::CORE`). A crawl opens every directory, and the
+events for that took another 19 MB, 200 ms at the start, and up to 6 ms at the first queries.
 
 The last column needs [`notify-sync.patch`](notify-sync.patch) here, Notify with
 [`handoffs/notify-sync`](../handoffs/notify-sync), and `WATCHMAN_NOTIFY_SYNC=1`. It only changes what
