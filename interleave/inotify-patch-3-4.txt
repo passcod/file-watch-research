@@ -1,0 +1,30 @@
+789 sequences of 3, 50079 runs, 75s
+
+C7 never existed: 4 sequences, 62 runs. First:
+  start ["a/", "b/"], 26 steps, C7 never existed: a/a
+    Disk(Rename("a", "b/a"))   (at Idle)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b/a
+        -> Modify(Name(Both)) a -> b/a
+    Disk(Rename("b/a", "a"))   (at Idle)
+        -> Modify(Name(From)) b/a
+    Disk(Rename("b", "a"))   (at AddWatch)
+        -> Modify(Name(From)) b
+        -> Modify(Name(To)) a
+        -> Modify(Name(To)) a
+        -> Modify(Name(Both)) b -> a
+        -> Modify(Metadata(Any)) a/a
+
+
+order: before its directory: 2 sequences, 23 runs. First:
+  start ["a/", "b/"], 34 steps, order: before its directory: 
+    Disk(Rename("a", "b/a"))   (at Idle)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b/a
+        -> Modify(Name(Both)) a -> b/a
+    Disk(MoveOut("b"))   (at Stat)
+        -> Modify(Name(From)) b
+    Disk(MoveIn("b"))   (at Stat)
+        -> Modify(Name(To)) b/a
+        -> Modify(Name(To)) b
+

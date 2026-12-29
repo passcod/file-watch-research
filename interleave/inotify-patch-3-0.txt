@@ -1,0 +1,14 @@
+98 sequences of 3, 4696 runs, 6s
+
+C7 never existed: 1 sequences, 1 runs. First:
+  start [], 19 steps, C7 never existed: a/a
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at ReadDirectory)
+    Disk(Write("b/a"))   (at ReadDirectory)
+        -> Create(File) a/a
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+        -> Modify(Data(Any)) b/a
+

@@ -1,0 +1,26 @@
+1515 sequences of 3, 48694 runs, 68s
+
+C7 never existed: 9 sequences, 68 runs. First:
+  start ["a/", "a/a"], 20 steps, C7 never existed: b/a
+    Disk(Mkdir("b"))   (at Idle)
+    Disk(Remove("a/a"))   (at AddWatch)
+    Disk(Rename("a", "b"))   (at AddWatch)
+        -> Create(Folder) b
+        -> Remove(File) b/a
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+
+
+order: before its directory: 4 sequences, 31 runs. First:
+  start ["a/", "a/a"], 21 steps, order: before its directory: 
+    Disk(Mkdir("b"))   (at Idle)
+    Disk(Remove("b"))   (at Stat)
+    Disk(Rename("a", "b"))   (at OpenDirectory)
+        -> Create(File) b/a
+        -> Create(Folder) b
+        -> Remove(Folder) b
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+

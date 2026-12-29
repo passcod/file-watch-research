@@ -1,0 +1,67 @@
+98 sequences of 3, 4571 runs, 6s
+
+C1 left over: 8 sequences, 25 runs. First:
+  start [], 7 steps, C1 left over: a/a
+    Disk(Mkdir("a"))   (at Idle)
+    Disk(Mkdir("a/a"))   (at ReadEvents)
+        -> Create(Folder) a
+    Disk(Remove("a/a"))   (at AddWatch)
+
+
+C1 missing: 15 sequences, 309 runs. First:
+  start [], 22 steps, C1 missing: b/a
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at AddWatch)
+
+
+C7 never existed: 2 sequences, 18 runs. First:
+  start [], 24 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+C9 created again: 16 sequences, 488 runs. First:
+  start [], 24 steps, C9 created again: a/a
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Mkdir("b"))   (at ReadDirectory)
+    Disk(Mkdir("a/a"))   (at ReadDirectory)
+        -> Create(Folder) a/a
+        -> Create(Folder) b
+        -> Create(Folder) a/a
+
+
+kinds mislead: 3 sequences, 28 runs. First:
+  start [], 23 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+        -> Create(Folder) a/a
+
+
+order: before its directory: 2 sequences, 18 runs. First:
+  start [], 24 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+

@@ -1,0 +1,48 @@
+98 sequences of 3, 4638 runs, 5s
+
+C1 left over: 8 sequences, 24 runs. First:
+  start [], 7 steps, C1 left over: a/a
+    Disk(Mkdir("a"))   (at Idle)
+    Disk(Mkdir("a/a"))   (at ReadEvents)
+        -> Create(Folder) a
+    Disk(Remove("a/a"))   (at AddWatch)
+
+
+C7 never existed: 2 sequences, 8 runs. First:
+  start [], 26 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at ReadDirectory)
+    Disk(Mkdir("b/a"))   (at ReadDirectory)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+        -> Create(Folder) a/a
+        -> Create(Folder) b/a
+
+
+kinds mislead: 2 sequences, 7 runs. First:
+  start [], 26 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at ReadDirectory)
+    Disk(Mkdir("b/a"))   (at ReadDirectory)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+        -> Create(Folder) a/a
+        -> Create(Folder) b/a
+
+
+order: before its directory: 2 sequences, 7 runs. First:
+  start [], 26 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at ReadDirectory)
+    Disk(Mkdir("b/a"))   (at ReadDirectory)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+        -> Create(Folder) a/a
+        -> Create(Folder) b/a
+

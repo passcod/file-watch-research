@@ -1,0 +1,1 @@
+98 sequences of 3, 29256 runs, 13s

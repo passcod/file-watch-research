@@ -1,0 +1,29 @@
+2081 sequences of 3, 30686 runs, 31s
+
+C1 left over: 4 sequences, 71 runs. First:
+  start ["a/", "a/a", "b"], 12 steps, C1 left over: a/a
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("a"))   (at Idle)
+        -> Modify(Name(To)) a
+    Disk(Remove("a/a"))   (at AddWatch)
+
+
+C1 missing: 4 sequences, 72 runs. First:
+  start ["a/", "a/a", "b"], 14 steps, C1 missing: a/b
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("a"))   (at Idle)
+        -> Modify(Name(To)) a
+    Disk(Rename("b", "a/b"))   (at AddWatch)
+        -> Modify(Name(From)) b
+
+
+C1 write not reported: 1 sequences, 18 runs. First:
+  start ["a/", "a/a", "b"], 12 steps, C1 write not reported: a/a
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("a"))   (at Idle)
+        -> Modify(Name(To)) a
+    Disk(Write("a/a"))   (at AddWatch)
+

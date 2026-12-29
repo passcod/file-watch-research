@@ -1,0 +1,250 @@
+564 sequences of 2, 3033 runs, 2s
+
+C7 never existed: 1 sequences, 4 runs. First:
+  start ["a/", "a/a/"], 15 steps, C7 never existed: b/a
+    Disk(Rename("a/a", "b"))   (at Idle)
+        -> Modify(Name(From)) a/a
+    Disk(Rename("a", "b"))   (at AddWatch)
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a/a -> b
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+        -> Modify(Metadata(Any)) b/a
+
+
+# overflow
+564 sequences of 2, 7813 runs, 43s
+
+C1 left over: 8 sequences, 16 runs. First:
+  start ["a/", "a/a"], 4 steps, C1 left over: b/a; later changes aren't reported, or elsewhere: b/probe
+    Disk(Rename("a", "b"))   (at Idle)
+    Overflow!
+        -> Other rescan 
+    Disk(Remove("b/a"))   (at Idle)
+        -> Remove(File) a/a
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+        -> Create(File) a/probe
+        -> Modify(Data(Any)) a/probe
+
+
+C1 missing: 20 sequences, 40 runs. First:
+  start [], 2 steps, C1 missing: a/a; not watched any more: a; not watched any more: a/a; later changes aren't reported, or elsewhere: a/probe; later changes aren't reported, or elsewhere: a/a/probe
+    Disk(Mkdir("a"))   (at Idle)
+    Overflow!
+        -> Other rescan 
+    Disk(Mkdir("a/a"))   (at Idle)
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+
+
+C1 write not reported: 1 sequences, 2 runs. First:
+  start ["a/", "a/a"], 4 steps, C1 write not reported: b/a; later changes aren't reported, or elsewhere: b/probe
+    Disk(Rename("a", "b"))   (at Idle)
+    Overflow!
+        -> Other rescan 
+    Disk(Write("b/a"))   (at Idle)
+        -> Modify(Data(Any)) a/a
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+        -> Create(File) a/probe
+        -> Modify(Data(Any)) a/probe
+
+
+C7 never existed: 10 sequences, 24 runs. First:
+  start ["a/"], 5 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: ; not watched any more: b/a; later changes aren't reported, or elsewhere: b/probe; later changes aren't reported, or elsewhere: b/a/probe
+    Disk(Rename("a", "b"))   (at Idle)
+    Overflow!
+        -> Other rescan 
+    Disk(Mkdir("b/a"))   (at Idle)
+        -> Create(Folder) a/a
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+        -> Create(File) a/probe
+        -> Modify(Data(Any)) a/probe
+
+
+later changes aren't reported, or elsewhere: 233 sequences, 1226 runs. First:
+  start [], 9 steps, later changes aren't reported, or elsewhere: b/probe
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+    Overflow!
+        -> Other rescan 
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+        -> Create(File) a/probe
+        -> Modify(Data(Any)) a/probe
+
+
+not watched any more: 188 sequences, 862 runs. First:
+  start [], 10 steps, not watched any more: b; later changes aren't reported, or elsewhere: b/probe
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Stat)
+    Overflow!
+        -> Other rescan 
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+
+
+order: before its directory: 9 sequences, 18 runs. First:
+  start ["a/"], 5 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: ; not watched any more: b/a; later changes aren't reported, or elsewhere: b/probe; later changes aren't reported, or elsewhere: b/a/probe
+    Disk(Rename("a", "b"))   (at Idle)
+    Overflow!
+        -> Other rescan 
+    Disk(Mkdir("b/a"))   (at Idle)
+        -> Create(Folder) a/a
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+        -> Create(File) a/probe
+        -> Modify(Data(Any)) a/probe
+
+
+still watches what left: 93 sequences, 414 runs. First:
+  start [], 9 steps, still watches what left: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(MoveOut("a"))   (at Idle)
+    Overflow!
+        -> Other rescan 
+
+
+# limit
+564 sequences of 2, 6470 runs, 7s
+
+C1 missing: 6 sequences, 24 runs. First:
+  start [], 9 steps, C1 missing: a/a
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Mkdir("a/a"))   (at AddWatch)
+    Limit!
+        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-13632/a/a"], user_data: None }
+
+
+C7 never existed: 10 sequences, 59 runs. First:
+  start ["a/"], 20 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: ; still watches what left: 
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+    Limit!
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+kinds mislead: 9 sequences, 46 runs. First:
+  start ["a/"], 20 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: ; still watches what left: 
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+    Limit!
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+later changes aren't reported, or elsewhere: 20 sequences, 77 runs. First:
+  start [], 5 steps, not watched any more: b; later changes aren't reported, or elsewhere: b/probe
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Mkdir("b"))   (at ReadEvents)
+        -> Create(Folder) b
+    Limit!
+        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-13632/a"], user_data: None }
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+
+
+not watched any more: 20 sequences, 77 runs. First:
+  start [], 5 steps, not watched any more: b; later changes aren't reported, or elsewhere: b/probe
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Mkdir("b"))   (at ReadEvents)
+        -> Create(Folder) b
+    Limit!
+        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-13632/a"], user_data: None }
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+
+
+order: before its directory: 9 sequences, 46 runs. First:
+  start ["a/"], 20 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: ; still watches what left: 
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+    Limit!
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+still watches what left: 104 sequences, 1722 runs. First:
+  start [], 14 steps, still watches what left: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Limit!
+        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-13632/b"], user_data: None }
+
+
+# refused
+564 sequences of 2, 6901 runs, 5s
+
+C1 missing: 6 sequences, 24 runs. First:
+  start [], 11 steps, C1 missing: a/a
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Mkdir("a/a"))   (at AddWatch)
+    Refused!
+        -> error: Error { kind: Io(Os { code: 13, kind: PermissionDenied, message: "Permission denied" }), paths: ["/dev/shm/interleave-20106/a/a"], user_data: None }
+
+
+C7 never existed: 10 sequences, 59 runs. First:
+  start ["a/"], 20 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: ; still watches what left: 
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+    Refused!
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+kinds mislead: 9 sequences, 46 runs. First:
+  start ["a/"], 20 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: ; still watches what left: 
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+    Refused!
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+order: before its directory: 9 sequences, 46 runs. First:
+  start ["a/"], 20 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: ; still watches what left: 
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+    Refused!
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+still watches what left: 106 sequences, 1936 runs. First:
+  start [], 16 steps, still watches what left: 
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+        -> Modify(Name(From)) a
+        -> Modify(Name(To)) b
+        -> Modify(Name(Both)) a -> b
+    Refused!
+        -> error: Error { kind: Io(Os { code: 13, kind: PermissionDenied, message: "Permission denied" }), paths: ["/dev/shm/interleave-20106/b"], user_data: None }
+

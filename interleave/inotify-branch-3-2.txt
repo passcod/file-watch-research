@@ -1,0 +1,64 @@
+1515 sequences of 3, 48094 runs, 53s
+
+C1 left over: 30 sequences, 317 runs. First:
+  start ["a/", "a/a"], 12 steps, C1 left over: a/a
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("a"))   (at Idle)
+        -> Modify(Name(To)) a
+    Disk(Remove("a/a"))   (at AddWatch)
+
+
+C1 missing: 8 sequences, 142 runs. First:
+  start ["a/", "a/a"], 12 steps, C1 missing: a/b; C1 left over: a/a
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("a"))   (at Idle)
+        -> Modify(Name(To)) a
+    Disk(Rename("a/a", "a/b"))   (at AddWatch)
+
+
+C1 write not reported: 4 sequences, 69 runs. First:
+  start ["a/", "a/a"], 12 steps, C1 write not reported: a/a
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("a"))   (at Idle)
+        -> Modify(Name(To)) a
+    Disk(Write("a/a"))   (at AddWatch)
+
+
+C7 never existed: 16 sequences, 110 runs. First:
+  start ["a/", "a/a"], 12 steps, C1 missing: b/b; C1 left over: b/a; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("b"))   (at ReadEvents)
+        -> Modify(Name(To)) b
+    Disk(Rename("b/a", "b/b"))   (at ReadEvents)
+        -> Modify(Name(From)) a/a
+        -> Modify(Name(To)) a/b
+        -> Modify(Name(Both)) a/a -> a/b
+
+
+kinds mislead: 8 sequences, 28 runs. First:
+  start ["a/", "a/a"], 11 steps, kinds mislead: a/b; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("b"))   (at ReadEvents)
+    Disk(Rename("b/a", "b/b"))   (at ReadEvents)
+        -> Modify(Name(To)) b
+        -> Modify(Name(From)) a/a
+        -> Modify(Name(To)) a/b
+        -> Modify(Name(Both)) a/a -> a/b
+
+
+order: before its directory: 13 sequences, 58 runs. First:
+  start ["a/", "a/a"], 12 steps, C1 missing: b/b; C1 left over: b/a; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("b"))   (at ReadEvents)
+        -> Modify(Name(To)) b
+    Disk(Rename("b/a", "b/b"))   (at ReadEvents)
+        -> Modify(Name(From)) a/a
+        -> Modify(Name(To)) a/b
+        -> Modify(Name(Both)) a/a -> a/b
+

@@ -1,0 +1,72 @@
+789 sequences of 3, 48428 runs, 58s
+
+C1 missing: 11 sequences, 195 runs. First:
+  start ["a/", "b/"], 21 steps, C1 missing: a/a
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("a"))   (at Idle)
+        -> Modify(Name(To)) a
+    Disk(Rename("b", "a/a"))   (at AddWatch)
+        -> Modify(Name(From)) b
+
+
+C7 never existed: 17 sequences, 131 runs. First:
+  start ["a/", "b/"], 18 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("b"))   (at ReadEvents)
+        -> Modify(Name(To)) b
+        -> Modify(Metadata(Any)) b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+
+
+kinds mislead: 12 sequences, 47 runs. First:
+  start ["a/", "b/"], 17 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: 
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("b"))   (at ReadEvents)
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Modify(Name(To)) b
+        -> Modify(Metadata(Any)) b
+        -> Create(Folder) a/a
+
+
+later changes aren't reported, or elsewhere: 1 sequences, 4 runs. First:
+  start ["a/", "b/"], 9 steps, not watched any more: a; later changes aren't reported, or elsewhere: a/probe
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(Rename("b", "a"))   (at Idle)
+    Disk(MoveIn("a"))   (at ReadEvents)
+        -> Modify(Name(From)) b
+        -> Modify(Name(To)) a
+        -> Modify(Name(Both)) b -> a
+        -> Modify(Metadata(Any)) a
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+
+
+not watched any more: 1 sequences, 4 runs. First:
+  start ["a/", "b/"], 9 steps, not watched any more: a; later changes aren't reported, or elsewhere: a/probe
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(Rename("b", "a"))   (at Idle)
+    Disk(MoveIn("a"))   (at ReadEvents)
+        -> Modify(Name(From)) b
+        -> Modify(Name(To)) a
+        -> Modify(Name(Both)) b -> a
+        -> Modify(Metadata(Any)) a
+        -> Create(File) probe
+        -> Modify(Data(Any)) probe
+
+
+order: before its directory: 16 sequences, 91 runs. First:
+  start ["a/", "b/"], 18 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
+    Disk(MoveOut("a"))   (at Idle)
+        -> Modify(Name(From)) a
+    Disk(MoveIn("b"))   (at ReadEvents)
+        -> Modify(Name(To)) b
+        -> Modify(Metadata(Any)) b
+    Disk(Mkdir("b/a"))   (at ReadEvents)
+        -> Create(Folder) a/a
+

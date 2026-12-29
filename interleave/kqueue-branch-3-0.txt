@@ -1,0 +1,12 @@
+98 sequences of 3, 28888 runs, 14s
+
+kinds mislead: 9 sequences, 346 runs. First:
+  start [], 45 steps, kinds mislead: a
+    Disk(Mkdir("a"))   (at Idle)
+        -> Create(Folder) a
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(Mkdir("b/a"))   (at Kqueue)
+        -> Modify(Data(Any)) a
+        -> Create(Folder) b
+        -> Create(Folder) b/a
+

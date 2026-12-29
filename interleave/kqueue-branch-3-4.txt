@@ -1,0 +1,62 @@
+789 sequences of 3, 251874 runs, 179s
+
+C1 left over: 25 sequences, 4877 runs. First:
+  start ["a/", "b/"], 41 steps, C1 left over: a
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(Mkdir("a"))   (at ReadDirectory)
+        -> Remove(Any) b
+        -> Modify(Name(Any)) a
+        -> Create(Folder) b
+    Disk(Remove("a"))   (at Stat)
+        -> Modify(Data(Any)) 
+        -> Modify(Data(Any)) 
+
+
+C1 missing: 18 sequences, 38 runs. First:
+  start ["a/", "b/"], 35 steps, C1 missing: a
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(Mkdir("b/a"))   (at Kqueue)
+        -> Remove(Any) b
+        -> Modify(Data(Any)) a
+        -> Create(Folder) b
+        -> Create(Folder) b/a
+    Disk(Mkdir("a"))   (at Idle)
+        -> Modify(Data(Any)) 
+
+
+kinds mislead: 148 sequences, 11477 runs. First:
+  start ["a/", "b/"], 35 steps, kinds mislead: b
+    Disk(Remove("a"))   (at Idle)
+        -> Remove(Any) a
+        -> Modify(Data(Any)) 
+    Disk(Rename("b", "a"))   (at Idle)
+    Disk(Mkdir("a/a"))   (at Kqueue)
+        -> Modify(Data(Any)) b
+        -> Create(Folder) a
+        -> Create(Folder) a/a
+
+
+later changes aren't reported, or elsewhere: 7 sequences, 81 runs. First:
+  start ["a/", "b/"], 16 steps, C1 missing: b; later changes aren't reported, or elsewhere: b/probe
+    Disk(Rename("a", "b/a"))   (at Idle)
+    Disk(MoveOut("b"))   (at Kqueue)
+        -> Modify(Data(Any)) b
+        -> Modify(Name(Any)) a
+        -> Modify(Data(Any)) 
+    Disk(Mkdir("b"))   (at Idle)
+        -> Modify(Data(Any)) 
+        -> Create(File) probe
+
+
+order: before its directory: 2 sequences, 35 runs. First:
+  start ["a/", "b/"], 51 steps, order: before its directory: 
+    Disk(Mkdir("a/a"))   (at Idle)
+        -> Create(Folder) a/a
+    Disk(Rename("a/a", "b/a"))   (at Idle)
+    Disk(Rename("b", "a"))   (at Kqueue)
+        -> Remove(Any) a
+        -> Modify(Name(Any)) a/a
+        -> Modify(Name(Any)) b
+        -> Create(Folder) a
+        -> Create(Folder) a/a
+

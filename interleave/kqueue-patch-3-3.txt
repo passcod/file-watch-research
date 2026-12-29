@@ -1,0 +1,48 @@
+1364 sequences of 3, 560796 runs, 335s
+
+C1 left over: 43 sequences, 6916 runs. First:
+  start ["a/", "a/a/"], 51 steps, C1 left over: a
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(Mkdir("a"))   (at ReadDirectory)
+        -> Modify(Name(Any)) a
+        -> Create(Folder) b
+        -> Create(Folder) b/a
+    Disk(Remove("a"))   (at Stat)
+        -> Modify(Data(Any)) 
+        -> Modify(Data(Any)) 
+
+
+C9 created again: 2 sequences, 12 runs. First:
+  start ["a/", "a/a/"], 54 steps, C9 created again: b/a; order: before its directory: 
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(MoveOut("b"))   (at Stat)
+    Disk(MoveIn("b"))   (at Stat)
+        -> Modify(Name(Any)) a
+        -> Create(Folder) b/a
+        -> Create(Folder) b
+        -> Create(Folder) b/a
+
+
+kinds mislead: 4 sequences, 1896 runs. First:
+  start ["a/", "a/a/"], 66 steps, kinds mislead: a/a
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(Rename("b", "a"))   (at ReadDirectory)
+        -> Modify(Name(Any)) a
+        -> Create(Folder) b
+        -> Create(Folder) b/a
+    Disk(Remove("a/a"))   (at Stat)
+        -> Modify(Name(Any)) b
+        -> Create(Folder) a
+        -> Modify(Data(Any)) a
+
+
+order: before its directory: 9 sequences, 906 runs. First:
+  start ["a/", "a/a/"], 54 steps, C9 created again: b/a; order: before its directory: 
+    Disk(Rename("a", "b"))   (at Idle)
+    Disk(MoveOut("b"))   (at Stat)
+    Disk(MoveIn("b"))   (at Stat)
+        -> Modify(Name(Any)) a
+        -> Create(Folder) b/a
+        -> Create(Folder) b
+        -> Create(Folder) b/a
+
