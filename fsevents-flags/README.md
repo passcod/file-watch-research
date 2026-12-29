@@ -8,6 +8,7 @@ the `results` branch. It only looks at what the public API gives.
 cc -O1 flags.c -o flags -framework CoreServices
 python3 flags.py ./flags  # 5 minutes, or 15 with --long
 python3 clearing.py ./flags
+python3 renames.py ./flags
 ```
 
 ## Why existing files are "created"
@@ -29,8 +30,11 @@ edit, and also with its removal.
 ## Other things it showed
 
 - **Both halves of a rename have the same file ID**, on macOS 15 and 26. If a file is replaced, the old one has a
-  notice at that path too, with its own ID. So IDs could pair renames, and tell a rename from a flag that's only
-  repeated. The repeated ones cause most of what [the debouncer](../debouncer-check) gets wrong on macOS.
+  notice at that path too, with its own ID. So IDs can pair renames, and tell a rename from a flag that's only
+  repeated: that's [a patch](../handoffs/notify-fsevents-file-ids) now.
+- **The old path of a rename comes first**, in 200 of 200 renames at once (`renames.py`).
+- **IDs only match the disk on APFS and HFS+.** On exFAT they can be negative, and still pair a rename.
+- **A path that isn't UTF-8 is missing** when IDs are asked for. HFS+ allows such names, APFS doesn't.
 - **`WatchRoot` is only needed for what happens above.** If the watched folder itself is removed, renamed, or
   replaced, there's an ordinary notice for it as well. If one above it is renamed or removed, then "root
   changed" is all there is, and without that option there's nothing.

@@ -32,7 +32,8 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-kqueue-new-entries](notify-kqueue-new-entries) | Taken | Notify | main | `kqueue-new-entries`, on `main` | Reviewed, tested on the BSDs, and pushed with four fixes, no pull request yet |
 | [notify-1153-macos-renames](notify-1153-macos-renames) | Taken | Notify | notify-rs/notify#1153 | `debouncer-rename-new-directory`, on `main` | Pushed to the pull request, as two commits |
 | [notify-debouncer-young-renames](notify-debouncer-young-renames) | Taken | Notify | main | `debouncer-rename-new-directory`, on `main` | Pushed to notify-rs/notify#1153, which can't do without it |
-| [notify-fsevents-repeated-creations](notify-fsevents-repeated-creations) | **Yes** | Notify | main | None | Ready to review |
+| [notify-fsevents-file-ids](notify-fsevents-file-ids) | Not yet: one question for Félix, about paths that are not UTF-8 | Notify | `fsevents-removal-order`, and notify-rs/notify#1153 | None | Tested on macOS 15 and 26. Two patches that go together |
+| [notify-fsevents-repeated-creations](notify-fsevents-repeated-creations) | Not yet: `notify-fsevents-file-ids` would replace it | Notify | main | None | Finished, in case the other one is not wanted |
 | [notify-fsevents-root-returns](notify-fsevents-root-returns) | No: decided against | Notify | main | None | Following a path is for the layer above, see [contract](../contract) |
 | [notify-windows-file-case](notify-windows-file-case) | **Yes** | Notify | main | None | Ready to review |
 | [notify-doc-gaps](notify-doc-gaps) | **Yes** | Notify | main | None | Ready to review |

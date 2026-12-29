@@ -1,3 +1,18 @@
+From 819976ec831a17c815aa23587d7bbe58df6845f0 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:26:07 +1300
+Subject: [PATCH] feat(fsevent): tell the two sides of a rename apart, and link
+ them
+
+FSEvents can give the ID of the file with each event. Compared with what is at the path now, and with what was reported there before, that tells whether a rename is from or to that path, which two events belong together, and which flags are only repeated from earlier changes.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/CHANGELOG.md   |   4 +
+ notify/Cargo.toml     |   2 +
+ notify/src/fsevent.rs | 982 +++++++++++++++++++++++++++++++++++++++---
+ 3 files changed, 930 insertions(+), 58 deletions(-)
+
 diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
 index bceb8d7..aa0387c 100644
 --- a/notify/CHANGELOG.md
@@ -1227,3 +1242,6 @@ index 27bb346..27a9471 100644
          });
          // The source owns its context and is released along with the runloop.
          let mut context = cf::CFRunLoopSourceContext {
+-- 
+2.43.0
+

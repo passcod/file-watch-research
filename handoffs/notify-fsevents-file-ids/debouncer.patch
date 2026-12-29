@@ -1,3 +1,29 @@
+From ac0756dd055d4b0f75aa981cbb45529b7cf16c04 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:26:07 +1300
+Subject: [PATCH] fix(debouncer-full): move what is in a new directory with it,
+ also if it was reported first
+
+FSEvents orders events by the last change of each path, so a file in a new directory can come before the directory. If the directory was then renamed, the creation of the file was still delivered at the old path.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify-debouncer-full/CHANGELOG.md |  1 +
+ notify-debouncer-full/src/lib.rs   | 68 +++++++++++++++++++++++++++---
+ 2 files changed, 63 insertions(+), 6 deletions(-)
+
+diff --git a/notify-debouncer-full/CHANGELOG.md b/notify-debouncer-full/CHANGELOG.md
+index 4fa2966..2315a53 100644
+--- a/notify-debouncer-full/CHANGELOG.md
++++ b/notify-debouncer-full/CHANGELOG.md
+@@ -11,6 +11,7 @@
+ - FIX: [macOS, BSD] report a file that is renamed to an unwatched path as `RenameMode::From` instead of `RenameMode::Any`
+ - FIX: [macOS, BSD] recognise a broken symlink at the new path of a rename
+ - FIX: [macOS] report the rename of a file that was created shortly before, instead of a second creation
++- FIX: [macOS] move the events for what is in a new directory with it, also if they came before the one for the directory
+ 
+ ## debouncer-full 0.8.0 (2026-11-21)
+ 
 diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
 index 87938f4..bd3cd49 100644
 --- a/notify-debouncer-full/src/lib.rs
@@ -100,3 +126,6 @@ index 87938f4..bd3cd49 100644
      #[test]
      fn a_new_tracker_finishes_a_pending_rename_between_roots() {
          let mut state = DebounceDataInner::new(NoCache, Duration::from_millis(50));
+-- 
+2.43.0
+

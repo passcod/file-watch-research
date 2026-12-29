@@ -82,7 +82,7 @@ From [`interleave`](../interleave), [`notify-fuzz`](../notify-fuzz), [`sync-chec
 | C6 | Yes, but see below | Doesn't apply | Not tested | Yes, but see below |
 | C7 | No: renames, [patch](../handoffs/notify-rename-paths) | Yes | Yes | Yes, with version 1.2.1 of the crate |
 | C8 | Yes | Yes, and it goes on with the path | Yes, and for files it goes on with the path | Yes |
-| C9 | Nearly: if a directory is made twice within a batch | No, [patch](../handoffs/notify-fsevents-repeated-creations) | Yes | Yes |
+| C9 | Nearly: if a directory is made twice within a batch | No, [patch](../handoffs/notify-fsevents-file-ids) | Yes | Yes |
 
 - **C6:** At the limit of watches, `watch` can fail and still watch a part.
 - **C8:** `PollWatcher` follows the path too. After a rename, inotify and Windows go on with the old path,

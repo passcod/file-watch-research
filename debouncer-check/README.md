@@ -79,9 +79,12 @@ why the first row has 0.
 
 The debouncer then adds wrong results of its own in the first row: 5,612 on main, 325 with
 notify-rs/notify#1153 at `e84179f3`, and 253 with [the prototype](../handoffs/notify-debouncer-seal).
-With #1153 at `96275a19` it's 957, see [why](../handoffs/notify-1153-macos-renames). Most of them come from
-flags that are repeated: without those, it's 690 on main. That's the rename flag, as leaving out the
-[repeated creations](../handoffs/notify-fsevents-repeated-creations) alone doesn't change it.
+With #1153 at `96275a19` it's 957, see [why](../handoffs/notify-1153-macos-renames).
+
+Those numbers are for files that were all made just before the watch, which FSEvents then reports as created.
+With `--old`, what is there before the watch had been there for a while, as most files are. Then it's 705 on main, 393
+with #1153, and 219 with [file IDs](../handoffs/notify-fsevents-file-ids) as well. Without repeated flags main has 690, so
+for older files these hardly matter. An earlier version of this page said that most wrong results come from them.
 
 "Created again" counts the cases where something is created that was already known.
 
