@@ -1,7 +1,7 @@
 Create subvolume '/tmp/probes/btrfs/mine'
 user 1001 | kernel 7.0.0-1024-azure
 
-/tmp/tmp.ijSJ03RX33 (ext2/ext3): init: ok, a directory: ok, the filesystem: Operation not permitted
+/tmp/tmp.HKYXhcysE5 (ext2/ext3): init: ok, a directory: ok, the filesystem: Operation not permitted
  a file made and written
   fanotify: create+modify: in a f, item unknown
   inotify: create: watch 2 f; modify: watch 2 f
@@ -18,10 +18,10 @@ user 1001 | kernel 7.0.0-1024-azure
   fanotify: create+delete+modify: in a t, item unknown; create+delete+modify: in a t, item unknown; create+delete+modify: in a t, item unknown
   inotify: create: watch 2 t; modify: watch 2 t; delete: watch 2 t; create: watch 2 t; modify: watch 2 t; delete: watch 2 t; create: watch 2 t; modify: watch 2 t; delete: watch 2 t
  turning a handle into a path: Operation not permitted
- 20000 directories with fanotify: 95 bytes each, 4.1 us each 
- 20000 directories with inotify: 121 bytes each, 2.8 us each 
- 20000 directories with fanotify: 111 bytes each, 4.1 us each 
- 20000 directories with inotify: 219 bytes each, 2.8 us each 
+ 20000 directories with fanotify: 129 bytes each, 3.0 us each 
+ 20000 directories with inotify: 120 bytes each, 2.0 us each 
+ 20000 directories with fanotify: 110 bytes each, 3.0 us each 
+ 20000 directories with inotify: 111 bytes each, 1.9 us each 
 
 /tmp/unprivileged/t (tmpfs): init: ok, a directory: ok, the filesystem: Operation not permitted
 

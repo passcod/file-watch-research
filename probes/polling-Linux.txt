@@ -1,13 +1,13 @@
 5000 directories with 20 files each:
-Notify's PollWatcher                             291.7 ms     291.7 ms CPU  
-read each directory, 1 threads                   223.1 ms     223.1 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
-read each directory, 4 threads                    70.5 ms     279.4 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
-read each directory, 16 threads                   73.4 ms     288.8 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
-skip unchanged directories, 1 threads            159.6 ms     159.6 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-skip unchanged directories, 4 threads             50.1 ms     197.7 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-skip unchanged directories, 16 threads            51.4 ms     198.8 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-skip unchanged directories, 64 threads            52.1 ms     204.4 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-the 102 directories that changed last              6.5 ms       6.5 ms CPU  Counts { reads: 0, stats: 5222, changes: 0 }
+Notify's PollWatcher                             267.8 ms     267.8 ms CPU  
+read each directory, 1 threads                   191.2 ms     191.2 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+read each directory, 4 threads                    63.0 ms     250.1 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+read each directory, 16 threads                   66.5 ms     255.9 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+skip unchanged directories, 1 threads            139.0 ms     139.0 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 4 threads             46.6 ms     184.3 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 16 threads            47.6 ms     185.0 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 64 threads            51.0 ms     190.9 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+the 102 directories that changed last              4.6 ms       4.6 ms CPU  Counts { reads: 0, stats: 5222, changes: 0 }
 written with the same size, and its time put back:
     NOTHING
 another file of the same size and time renamed over `a`:
@@ -22,61 +22,64 @@ a directory removed and made again, empty both times:
 a directory that can't be read for a moment, its files are still there:
     error Io(Custom { kind: PermissionDenied, error: "IO error for operation on /tmp/pl/wrong/unreadable/a: Permission denied (os error 13)" })
     Remove(File) a/0
-    Remove(File) a/1
     Remove(File) a/2
+    Remove(File) a/1
 a write of the same size right after a scan: 0 of 2000 never reported, 0 have the same time as before
-one file moving about while 500 scans run: seen in no place or in two after 218 of them
-skipping unchanged directories, unless changed in the 20 ms before: 0 of 3000 scans wrong, 1915 of 9925 directories read
+one file moving about while 500 scans run: seen in no place or in two after 291 of them
+skipping unchanged directories, unless changed in the 20 ms before: 0 of 3000 scans wrong, 1917 of 9925 directories read
 skipping unchanged directories, unless changed in the 0 ms before: 0 of 3000 scans wrong, 852 of 9925 directories read
-nfs, one file, kept open: 100 of 100 lines came, median 1763 ms, worst 2975 ms, in order: True
-nfs, one file, opened for each look: 100 of 100 lines came, median 11 ms, worst 20 ms, in order: True
+nfs, one file, kept open: 100 of 100 lines came, median 1761 ms, worst 2970 ms, in order: True
+nfs, one file, opened for each look: 100 of 100 lines came, median 10 ms, worst 20 ms, in order: True
 smb, one file, kept open: 0 of 100 lines came, in order: True
 smb, one file, opened for each look: 1 of 100 lines came, median 0 ms, worst 0 ms, in order: True
 smb, asking the server:
   write deep/er/file: nothing
   rename it: nothing
   remove it: nothing
-  files heard of: 100 of 100 made 50 ms apart, 37 of 100 made at once. Errors: []
+  files heard of: 100 of 100 made 50 ms apart, 46 of 100 made at once. Errors: []
 
 === nfs-cached ===
 500 directories with 20 files each:
-Notify's PollWatcher                              37.9 ms      37.9 ms CPU  
+Notify's PollWatcher                              39.3 ms      39.3 ms CPU  
 read each directory, 1 threads                    22.5 ms      22.5 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-read each directory, 4 threads                     6.7 ms      24.8 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-read each directory, 16 threads                    7.3 ms      26.8 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-skip unchanged directories, 1 threads             17.0 ms      17.0 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
-skip unchanged directories, 4 threads              5.2 ms      19.4 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
-skip unchanged directories, 16 threads             5.6 ms      20.9 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
-skip unchanged directories, 64 threads             6.9 ms      24.1 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+read each directory, 4 threads                     6.6 ms      25.2 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+read each directory, 16 threads                    6.7 ms      24.6 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+skip unchanged directories, 1 threads             16.9 ms      16.9 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 4 threads              5.1 ms      19.0 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 16 threads             5.0 ms      19.3 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 64 threads             6.3 ms      22.7 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
 the 10 directories that changed last               0.6 ms       0.6 ms CPU  Counts { reads: 0, stats: 470, changes: 0 }
 a write of the same size right after a scan: 0 of 2000 never reported, 0 have the same time as before
 first wrong in round 4
-skipping unchanged directories, unless changed in the 20 ms before: 429 of 3000 scans wrong, 323 of 9772 directories read
+skipping unchanged directories, unless changed in the 20 ms before: 429 of 3000 scans wrong, 336 of 9773 directories read
 first wrong in round 4
 skipping unchanged directories, unless changed in the 0 ms before: 438 of 3000 scans wrong, 37 of 9768 directories read
 
 === nfs-attributes-expired ===
 500 directories with 20 files each:
-Notify's PollWatcher                           20797.4 ms     256.8 ms CPU  
-read each directory, 1 threads                 20755.6 ms     227.4 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-read each directory, 4 threads                  5344.2 ms     252.4 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-read each directory, 16 threads                 1336.1 ms     246.2 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-skip unchanged directories, 1 threads          20730.3 ms     212.5 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
-skip unchanged directories, 4 threads           5346.8 ms     242.4 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
-skip unchanged directories, 16 threads          1335.6 ms     240.7 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
-skip unchanged directories, 64 threads          1337.3 ms     251.9 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+Notify's PollWatcher                           20616.3 ms     176.1 ms CPU  
+read each directory, 1 threads                 20610.0 ms     161.9 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+read each directory, 4 threads                  5291.0 ms     178.3 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+read each directory, 16 threads                 1328.1 ms     195.3 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+skip unchanged directories, 1 threads          20576.2 ms     151.8 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 4 threads           5286.8 ms     171.5 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 16 threads          1326.1 ms     186.6 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 64 threads          1330.1 ms     194.6 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
 the 10 directories that changed last               0.6 ms       0.6 ms CPU  Counts { reads: 0, stats: 470, changes: 0 }
 a write of the same size right after a scan: 0 of 2000 never reported, 0 have the same time as before
 first wrong in round 4
-skipping unchanged directories, unless changed in the 20 ms before: 434 of 3000 scans wrong, 280 of 9767 directories read
+skipping unchanged directories, unless changed in the 20 ms before: 433 of 3000 scans wrong, 293 of 9768 directories read
 first wrong in round 4
 skipping unchanged directories, unless changed in the 0 ms before: 439 of 3000 scans wrong, 32 of 9764 directories read
 
 === smb-attributes-expired ===
 500 directories with 20 files each:
-Notify's PollWatcher                           91243.5 ms    1030.5 ms CPU  
-read each directory, 1 threads                 50921.8 ms     591.7 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-read each directory, 4 threads                 25551.9 ms     574.4 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-read each directory, 16 threads                 7132.8 ms     431.4 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
-skip unchanged directories, 1 threads          47132.6 ms     524.3 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
-skip unchanged directories, 4 threads          24243.6 ms     492.2 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+Notify's PollWatcher                           89130.5 ms     844.0 ms CPU  
+read each directory, 1 threads                 48989.0 ms     491.7 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+read each directory, 4 threads                 25233.6 ms     514.4 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+read each directory, 16 threads                 6912.4 ms     503.0 ms CPU  Counts { reads: 511, stats: 11021, changes: 0 }
+skip unchanged directories, 1 threads          45418.7 ms     457.7 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 4 threads          23219.8 ms     511.8 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 16 threads          6406.3 ms     494.2 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+skip unchanged directories, 64 threads          6405.5 ms     495.2 ms CPU  Counts { reads: 0, stats: 11021, changes: 0 }
+the 10 directories that changed last            1495.5 ms      14.1 ms CPU  Counts { reads: 0, stats: 470, changes: 0 }
