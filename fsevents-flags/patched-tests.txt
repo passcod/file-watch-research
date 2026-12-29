@@ -1,0 +1,478 @@
+info: syncing channel updates for 1.91-aarch64-apple-darwin
+info: latest update on 2025-11-10 for version 1.91.1 (ed61e7d7e 2025-11-07)
+info: downloading 5 components
+warn: the missing active toolchain `1.91-aarch64-apple-darwin` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded console v0.16.8
+  Downloaded tokio-macros v2.7.2
+  Downloaded log v0.4.35
+  Downloaded same-file v1.0.6
+  Downloaded itoa v1.0.19
+  Downloaded cfg_aliases v0.2.2
+  Downloaded cfg-if v1.0.5
+  Downloaded zmij v1.0.23
+  Downloaded unicode-ident v1.0.27
+  Downloaded yansi v1.0.1
+  Downloaded pretty_assertions v1.4.1
+  Downloaded proc-macro2 v1.0.107
+  Downloaded objc2-core-services v0.3.2
+  Downloaded insta v1.49.0
+  Downloaded pin-project-lite v0.2.19
+  Downloaded serde_json v1.0.157
+  Downloaded objc2-core-foundation v0.3.2
+  Downloaded getrandom v0.4.4
+  Downloaded diff v0.1.13
+  Downloaded bitflags v2.13.2
+  Downloaded similar v2.7.0
+  Downloaded serde_core v1.0.230
+  Downloaded quote v1.0.47
+  Downloaded syn v3.0.10
+  Downloaded once_cell v1.21.4
+  Downloaded nix v0.32.0
+  Downloaded memchr v2.8.4
+  Downloaded fastrand v2.5.0
+  Downloaded errno v0.3.15
+  Downloaded libc v0.2.192
+  Downloaded xxhash-rust v0.8.21
+  Downloaded rustix v1.1.7
+  Downloaded walkdir v2.5.1
+  Downloaded tempfile v3.27.0
+  Downloaded tokio v1.54.2
+   Compiling libc v0.2.192
+    Checking bitflags v2.13.2
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+    Checking cfg-if v1.0.5
+   Compiling rustix v1.1.7
+   Compiling getrandom v0.4.4
+   Compiling cfg_aliases v0.2.2
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+    Checking errno v0.3.15
+   Compiling nix v0.32.0
+   Compiling syn v3.0.10
+    Checking objc2-core-foundation v0.3.2
+    Checking same-file v1.0.6
+    Checking once_cell v1.21.4
+    Checking fastrand v2.5.0
+   Compiling serde_json v1.0.157
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+    Checking tempfile v3.27.0
+    Checking walkdir v2.5.1
+    Checking objc2-core-services v0.3.2
+    Checking console v0.16.8
+    Checking notify-types v2.3.1 (/Users/runner/work/_temp/notify/notify-types)
+    Checking pin-project-lite v0.2.19
+    Checking memchr v2.8.4
+    Checking itoa v1.0.19
+    Checking diff v0.1.13
+    Checking log v0.4.35
+    Checking similar v2.7.0
+    Checking yansi v1.0.1
+    Checking xxhash-rust v0.8.21
+    Checking pretty_assertions v1.4.1
+    Checking insta v1.49.0
+   Compiling tokio-macros v2.7.2
+    Checking tokio v1.54.2
+error[E0063]: missing field `creations` in initializer of `fsevent::StreamContextInfo`
+    --> notify/src/fsevent.rs:2619:32
+     |
+2619 |         let context = Box::new(StreamContextInfo {
+     |                                ^^^^^^^^^^^^^^^^^ missing `creations`
+
+error[E0063]: missing field `creations` in initializer of `fsevent::StreamContextInfo`
+    --> notify/src/fsevent.rs:4278:29
+     |
+4278 |         let info = Box::new(StreamContextInfo {
+     |                             ^^^^^^^^^^^^^^^^^ missing `creations`
+
+error[E0508]: cannot move out of type `[fsevent::StreamFlags; 2]`, a non-copy array
+    --> notify/src/fsevent.rs:3011:53
+     |
+3011 |             assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                     ^^^^^^^^
+     |                                                     |
+     |                                                     cannot move out of here
+     |                                                     move occurs because `flags[_]` has type `fsevent::StreamFlags`, which does not implement the `Copy` trait
+     |
+note: if `fsevent::StreamFlags` implemented `Clone`, you could clone the value
+    --> notify/src/fsevent.rs:60:1
+     |
+  60 | / bitflags::bitflags! {
+  61 | |     #[repr(C)]
+  62 | |     #[derive(Debug)]
+  63 | |     struct StreamFlags: u32 {
+...    |
+  89 | | }
+     | |_^ consider implementing `Clone` for this type
+...
+3011 |               assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                       -------- you could clone this value
+     = note: this error originates in the macro `$crate::__declare_public_bitflags` which comes from the expansion of the macro `bitflags::bitflags` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0508]: cannot move out of type `[fsevent::StreamFlags; 2]`, a non-copy array
+    --> notify/src/fsevent.rs:3011:63
+     |
+3011 |             assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                               ^^^^^^^^
+     |                                                               |
+     |                                                               cannot move out of here
+     |                                                               move occurs because `flags[_]` has type `fsevent::StreamFlags`, which does not implement the `Copy` trait
+     |
+note: if `fsevent::StreamFlags` implemented `Clone`, you could clone the value
+    --> notify/src/fsevent.rs:60:1
+     |
+  60 | / bitflags::bitflags! {
+  61 | |     #[repr(C)]
+  62 | |     #[derive(Debug)]
+  63 | |     struct StreamFlags: u32 {
+...    |
+  89 | | }
+     | |_^ consider implementing `Clone` for this type
+...
+3011 |               assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                                 -------- you could clone this value
+     = note: this error originates in the macro `$crate::__declare_public_bitflags` which comes from the expansion of the macro `bitflags::bitflags` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+Some errors have detailed explanations: E0063, E0508.
+For more information about an error, try `rustc --explain E0063`.
+error: could not compile `notify` (lib test) due to 4 previous errors
+   Compiling bitflags v2.13.2
+   Compiling libc v0.2.192
+   Compiling cfg-if v1.0.5
+   Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
+   Compiling objc2-core-foundation v0.3.2
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling errno v0.3.15
+   Compiling getrandom v0.4.4
+   Compiling rustix v1.1.7
+   Compiling console v0.16.8
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling tempfile v3.27.0
+   Compiling pin-project-lite v0.2.19
+   Compiling yansi v1.0.1
+   Compiling diff v0.1.13
+   Compiling similar v2.7.0
+   Compiling same-file v1.0.6
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+   Compiling walkdir v2.5.1
+   Compiling pretty_assertions v1.4.1
+   Compiling insta v1.49.0
+   Compiling tokio v1.54.2
+   Compiling serde_json v1.0.157
+   Compiling nix v0.32.0
+   Compiling objc2-core-services v0.3.2
+   Compiling notify-types v2.3.1 (/Users/runner/work/_temp/notify/notify-types)
+   Compiling xxhash-rust v0.8.21
+   Compiling log v0.4.35
+error[E0063]: missing field `creations` in initializer of `fsevent::StreamContextInfo`
+    --> notify/src/fsevent.rs:2619:32
+     |
+2619 |         let context = Box::new(StreamContextInfo {
+     |                                ^^^^^^^^^^^^^^^^^ missing `creations`
+
+error[E0063]: missing field `creations` in initializer of `fsevent::StreamContextInfo`
+    --> notify/src/fsevent.rs:4278:29
+     |
+4278 |         let info = Box::new(StreamContextInfo {
+     |                             ^^^^^^^^^^^^^^^^^ missing `creations`
+
+error[E0508]: cannot move out of type `[fsevent::StreamFlags; 2]`, a non-copy array
+    --> notify/src/fsevent.rs:3011:53
+     |
+3011 |             assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                     ^^^^^^^^
+     |                                                     |
+     |                                                     cannot move out of here
+     |                                                     move occurs because `flags[_]` has type `fsevent::StreamFlags`, which does not implement the `Copy` trait
+     |
+note: if `fsevent::StreamFlags` implemented `Clone`, you could clone the value
+    --> notify/src/fsevent.rs:60:1
+     |
+  60 | / bitflags::bitflags! {
+  61 | |     #[repr(C)]
+  62 | |     #[derive(Debug)]
+  63 | |     struct StreamFlags: u32 {
+...    |
+  89 | | }
+     | |_^ consider implementing `Clone` for this type
+...
+3011 |               assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                       -------- you could clone this value
+     = note: this error originates in the macro `$crate::__declare_public_bitflags` which comes from the expansion of the macro `bitflags::bitflags` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0508]: cannot move out of type `[fsevent::StreamFlags; 2]`, a non-copy array
+    --> notify/src/fsevent.rs:3011:63
+     |
+3011 |             assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                               ^^^^^^^^
+     |                                                               |
+     |                                                               cannot move out of here
+     |                                                               move occurs because `flags[_]` has type `fsevent::StreamFlags`, which does not implement the `Copy` trait
+     |
+note: if `fsevent::StreamFlags` implemented `Clone`, you could clone the value
+    --> notify/src/fsevent.rs:60:1
+     |
+  60 | / bitflags::bitflags! {
+  61 | |     #[repr(C)]
+  62 | |     #[derive(Debug)]
+  63 | |     struct StreamFlags: u32 {
+...    |
+  89 | | }
+     | |_^ consider implementing `Clone` for this type
+...
+3011 |               assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
+     |                                                                 -------- you could clone this value
+     = note: this error originates in the macro `$crate::__declare_public_bitflags` which comes from the expansion of the macro `bitflags::bitflags` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+Some errors have detailed explanations: E0063, E0508.
+For more information about an error, try `rustc --explain E0063`.
+error: could not compile `notify` (lib test) due to 4 previous errors
+ Downloading crates ...
+  Downloaded equivalent v1.0.3
+  Downloaded semver v1.0.28
+  Downloaded rustc_version v0.4.1
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded rstest v0.28.0
+  Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded indexmap v2.15.0
+  Downloaded syn v2.0.119
+  Downloaded serde_derive v1.0.230
+  Downloaded regex v1.13.2
+  Downloaded hashbrown v0.17.2
+  Downloaded winnow v1.0.5
+  Downloaded futures-util v0.3.34
+  Downloaded aho-corasick v1.1.5
+  Downloaded serde v1.0.230
+  Downloaded rstest_macros v0.28.0
+  Downloaded futures-timer v3.0.4
+  Downloaded deser-hjson v2.2.6
+  Downloaded relative-path v1.9.3
+  Downloaded glob v0.3.4
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded regex-syntax v0.8.12
+  Downloaded futures-task v0.3.34
+  Downloaded futures-core v0.3.34
+  Downloaded rustc-hash v2.1.5
+  Downloaded regex-automata v0.4.19
+   Compiling libc v0.2.192
+   Compiling winnow v1.0.5
+   Compiling hashbrown v0.17.2
+   Compiling semver v1.0.28
+   Compiling equivalent v1.0.3
+   Compiling memchr v2.8.4
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling aho-corasick v1.1.5
+   Compiling indexmap v2.15.0
+   Compiling rustc_version v0.4.1
+   Compiling serde_core v1.0.230
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling regex-syntax v0.8.12
+   Compiling toml_edit v0.25.22+spec-1.1.0
+   Compiling rstest_macros v0.28.0
+   Compiling serde v1.0.230
+   Compiling objc2-core-services v0.3.2
+   Compiling proc-macro-crate v3.5.0
+   Compiling errno v0.3.15
+   Compiling regex-automata v0.4.19
+   Compiling serde_derive v1.0.230
+   Compiling syn v2.0.119
+   Compiling regex v1.13.2
+   Compiling glob v0.3.4
+   Compiling relative-path v1.9.3
+   Compiling futures-task v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+   Compiling futures-util v0.3.34
+   Compiling rustix v1.1.7
+   Compiling getrandom v0.4.4
+   Compiling futures-timer v3.0.4
+   Compiling file-id v0.2.3 (/Users/runner/work/_temp/notify/file-id)
+   Compiling rustc-hash v2.1.5
+   Compiling once_cell v1.21.4
+   Compiling deser-hjson v2.2.6
+   Compiling tempfile v3.27.0
+   Compiling notify-debouncer-full v0.8.0 (/Users/runner/work/_temp/notify/notify-debouncer-full)
+   Compiling rstest v0.28.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.46s
+     Running unittests src/lib.rs (target/debug/deps/notify_debouncer_full-55868d0e0aa74a30)
+
+running 156 tests
+test file_id_map::tests::equivalent_spellings_update_one_entry_and_can_be_removed ... ok
+test file_id_map::tests::equivalent_path_spellings_use_the_same_cache_entry ... ok
+test file_id_map::tests::add_path_walks_as_deep_as_the_recursive_mode ... ok
+test file_id_map::tests::removals_match_component_prefixes ... ok
+test file_id_map::tests::removing_children_preserves_a_later_cached_parent ... ok
+test file_id_map::tests::mixed_insertions_and_removals_match_a_flat_cache ... ok
+test file_id_map::tests::updating_a_file_id_and_removing_it_leave_a_clone_unchanged ... ok
+test tests::a_file_created_at_the_first_source_of_two_renames_follows_them ... ok
+test tests::a_create_waits_for_the_rename_that_vacated_its_path ... ok
+test file_id_map::tests::remove_subtree_without_cached_root_keeps_siblings ... ok
+test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_1____a_____b___::step_1_0 ... ok
+test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_1____a_____b___::step_2_1 ... ok
+test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_2____b_____a___::step_1_0 ... ok
+test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_2____b_____a___::step_2_1 ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_1_0::backup_exists_1_false ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_1_0::backup_exists_2_true ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_2_1::backup_exists_1_false ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_2_1::backup_exists_2_true ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_1_0::backup_exists_1_false ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_1_0::backup_exists_2_true ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_2_1::backup_exists_1_false ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_2_1::backup_exists_2_true ... ok
+test tests::a_file_saved_twice_through_a_backup_replaces_the_file_and_the_backup ... ok
+test tests::a_new_tracker_finishes_a_pending_rename_between_roots ... ok
+test tests::a_file_that_is_renamed_back_is_delivered ... ok
+test tests::a_pending_rename_preserves_earlier_events::case_1_created_source ... ok
+test tests::a_pending_rename_preserves_earlier_events::case_2_modified_source ... ok
+test tests::a_pending_rename_preserves_earlier_events::case_3_created_destination ... ok
+test tests::a_pending_rename_preserves_earlier_events::case_4_modified_destination ... ok
+test tests::a_pending_rename_preserves_earlier_events::case_5_removed_destination ... ok
+test tests::a_pending_rename_preserves_the_original_path_and_time ... ok
+test tests::a_removal_at_the_source_of_a_rename_follows_the_rename ... ok
+test tests::a_rename_between_two_roots_is_paired ... ok
+test tests::a_rename_reported_for_two_roots_pairs_the_paths_of_each_root ... ok
+test tests::a_vacated_path_is_small ... ok
+test tests::an_alias_destination_does_not_take_a_later_same_root_source ... ok
+test tests::creating_a_renamed_file_again_reports_the_removal_of_its_source ... ok
+test tests::child_of_a_non_recursive_root_is_cached_without_its_entries ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_01_backup_save ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_02_first_backup_save ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_04_atomic_save ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_05_rename_and_remove ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_06_rename_and_remove_reversed ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_07_renames_and_remove ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_03_two_backup_saves ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_08_recreated_source ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_10_recreated_source_and_remove ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_09_recreated_source_reversed ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_11_recreated_and_removed_source ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_12_recreated_and_removed_source_and_remove ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_13_recreated_and_renamed_source ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_14_replaced_destination ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_15_reused_source_and_remove ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_17_renamed_back ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_18_removed_directory ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_16_rotation ... ok
+test tests::events_that_returned_to_their_queue_are_delivered_with_their_rename ... ok
+test tests::events_that_returned_to_their_queue_stay_there ... ok
+test tests::events_that_wait_for_an_unexpired_rename_stay_in_their_queue ... ok
+test tests::events_wait_for_a_rename_that_waits_itself ... ok
+test tests::events_wait_until_their_rename_expires ... ok
+test tests::a_pending_destination_is_delivered_without_a_normal_queue ... ok
+test tests::errors_keep_user_data_when_delivered ... ok
+test tests::nested_root_keeps_the_ids_its_recursive_parent_covers::case_1_unwatched ... ok
+test tests::nested_root_keeps_the_ids_its_recursive_parent_covers::case_2_made_non_recursive ... ok
+test tests::push_remove_after_flushed_create ... ok
+test tests::integration ... ok
+test tests::recursive_mode_uses_recursive_root_for_overlapping_watches ... ok
+test tests::random_operations_leave_no_events_or_vacated_paths_behind ... ok
+test tests::remove_subtree_keeps_unrelated_paths::case_1_root_and_descendants ... ok
+test tests::remove_subtree_keeps_unrelated_paths::case_2_descendants_without_root ... ok
+test tests::remove_subtree_keeps_unrelated_paths::case_3_missing_subtree ... ok
+test tests::remove_subtree_keeps_unrelated_paths::case_4_missing_before_other_keys ... ok
+test tests::remove_subtree_keeps_unrelated_paths::case_5_subtree_at_end ... ok
+test tests::remove_subtree_keeps_unrelated_paths::case_6_empty_map ... ok
+test tests::removing_a_directory_reports_the_removal_of_the_sources_of_files_moved_into_it ... ok
+test tests::removing_a_file_reports_only_the_paths_of_its_undelivered_renames ... ok
+test tests::removing_a_file_that_was_renamed_twice_reports_the_removal_of_its_first_source ... ok
+test tests::removing_a_large_subtree_keeps_the_following_subtree ... ok
+test tests::removing_a_parent_without_a_queue_discards_child_events ... ok
+test tests::removing_a_renamed_file_does_not_repeat_the_removal_of_its_source ... ok
+test tests::removing_a_renamed_file_keeps_the_events_that_follow_for_its_source ... ok
+test tests::removing_a_renamed_file_reports_the_removal_of_its_source::names_1____a_____b___ ... ok
+test tests::removing_a_renamed_file_reports_the_removal_of_its_source::names_2____b_____a___ ... ok
+test tests::renames_that_come_to_wait_for_each_other_are_delivered ... ok
+test tests::renames_that_wait_for_each_other_are_delivered ... ok
+test tests::replacing_a_renamed_file_reports_the_removal_of_its_source ... ok
+test tests::rotated_files_are_renamed_from_the_last_to_the_first::step_1_0 ... ok
+test tests::rotated_files_are_renamed_from_the_last_to_the_first::step_2_1 ... ok
+test tests::sort_events_ties_by_path ... ok
+test tests::state::file_name_01___add_create_and_remove_event__ ... ok
+test tests::state::file_name_02___add_create_event__ ... ok
+test tests::state::file_name_03___add_create_event_after_remove_event__ ... ok
+test tests::state::file_name_04___add_create_dir_event_twice__ ... ok
+test tests::state::file_name_05___add_event_with_no_paths_is_ok__ ... ok
+test tests::state::file_name_06___add_modify_any_event_after_create_event__ ... ok
+test tests::state::file_name_07___add_modify_content_event_after_create_event__ ... ok
+test tests::state::file_name_08___add_rename_from_event__ ... ok
+test tests::state::file_name_09___add_rename_from_event_after_create_event__ ... ok
+test tests::state::file_name_10___add_rename_from_event_after_modify_event__ ... ok
+test tests::state::file_name_11___add_rename_from_event_after_create_and_modify_event__ ... ok
+test tests::state::file_name_12___add_rename_from_event_after_rename_from_event__ ... ok
+test tests::state::file_name_13___add_rename_to_event__ ... ok
+test tests::state::file_name_14___add_rename_to_dir_event__ ... ok
+test tests::state::file_name_15___add_rename_from_and_to_event__ ... ok
+test tests::state::file_name_16___add_rename_from_and_to_event_after_create__ ... ok
+test tests::state::file_name_17___add_rename_from_and_to_event_after_rename__ ... ok
+test tests::state::file_name_18___add_rename_from_and_to_event_after_modify_content__ ... ok
+test tests::state::file_name_19___add_rename_from_and_to_event_override_created__ ... ok
+test tests::state::file_name_20___add_rename_from_and_to_event_override_modified__ ... ok
+test tests::state::file_name_21___add_rename_from_and_to_event_override_removed__ ... ok
+test tests::state::file_name_22___add_rename_from_and_to_event_with_file_ids__ ... ok
+test tests::state::file_name_23___add_rename_from_and_to_event_with_different_file_ids__ ... ok
+test tests::state::file_name_24___add_rename_from_and_to_event_with_different_tracker__ ... ok
+test tests::state::file_name_25___add_rename_from_and_to_event_with_file_ids_and_different_track ... ok
+test tests::state::file_name_26___add_rename_both_event__ ... ok
+test tests::state::file_name_27___add_remove_event__ ... ok
+test tests::state::file_name_28___add_remove_event_after_create_event__ ... ok
+test tests::state::file_name_29___add_remove_event_after_modify_event__ ... ok
+test tests::state::file_name_30___add_remove_event_after_create_and_modify_event__ ... ok
+test tests::state::file_name_31___add_remove_parent_event_after_remove_child_event__ ... ok
+test tests::state::file_name_32___add_remove_event_after_rename_event__ ... ok
+test tests::state::file_name_33___add_remove_event_after_rename_and_create_event__ ... ok
+test tests::state::file_name_34___add_remove_parent_event_after_rename_event__ ... ok
+test tests::state::file_name_35___add_errors__ ... ok
+test tests::state::file_name_36___debounce_modify_events__ ... ok
+test tests::state::file_name_37___emit_continuous_modify_content_events__ ... ok
+test tests::state::file_name_38___emit_events_in_chronological_order__ ... ok
+test tests::state::file_name_39___emit_events_with_a_prepended_rename_event__ ... ok
+test tests::state::file_name_40___emit_create_event_after_rename_from_same_path__ ... ok
+test tests::state::file_name_41___emit_create_event_after_rename_in_waiting_queue__ ... ok
+test tests::state::file_name_42___emit_close_events_only_once__ ... ok
+test tests::state::file_name_43___emit_modify_event_after_close_event__ ... ok
+test tests::state::file_name_44___emit_needs_rescan_event__ ... ok
+test tests::state::file_name_45___read_file_id_without_create_event__ ... ok
+test tests::state::file_name_46___sort_events_chronologically__ ... ok
+test tests::state::file_name_47___sort_events_with_reordering__ ... ok
+test tests::the_removal_of_a_rename_source_has_the_user_data_of_its_watch::case_1_moved_to_another_watch ... ok
+test tests::the_removal_of_a_rename_source_has_the_user_data_of_its_watch::case_2_moved_twice ... ok
+test tests::the_removal_of_a_rename_source_has_the_user_data_of_its_watch::case_3_moved_within_a_watch ... ok
+test tests::the_removal_of_a_replaced_file_has_the_user_data_of_its_watch ... ok
+test tests::the_user_data_of_a_rename_source_outlasts_a_wait ... ok
+test tests::tick_rate_above_timeout_is_rejected ... ok
+test tests::unexpired_events_stay_when_the_rename_that_they_follow_is_delivered ... ok
+test tests::unwatch_not_found_preserves_nested_roots ... ok
+test tests::unwatch_parent_preserves_nested_root ... ok
+test tests::unwatch_that_stops_the_watcher_removes_its_root ... ok
+test tests::update_paths ... ok
+test tests::update_paths_error_does_not_add_failed_root ... ok
+test tests::waiting_events_return_to_the_front_of_their_queue ... ok
+test tests::watched_paths_with_watch_update_paths_and_unwatch ... ok
+test tests::watcher_construction_error_releases_event_handler ... ok
+test tests::watching_a_root_again_replaces_its_mode::case_1_to_recursive ... ok
+test tests::watching_a_root_again_replaces_its_mode::case_2_to_non_recursive ... ok
+test tests::idle_worker_delivers_events_errors_and_rescans ... ok
+test tests::remove_event_not_swallowed_after_create ... ok
+
+test result: ok. 156 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+   Doc-tests notify_debouncer_full
+
+running 5 tests
+test notify-debouncer-full/src/lib.rs - (line 32) - compile ... ok
+test notify-debouncer-full/src/lib.rs - DebounceEventHandler (line 115) - compile ... ok
+test notify-debouncer-full/src/cache.rs - cache::WatchRoot::new (line 21) ... ok
+test notify-debouncer-full/src/lib.rs - Config (line 187) ... ok
+test notify-debouncer-full/src/lib.rs - Debouncer<T,C>::update_paths (line 1182) ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
