@@ -79,7 +79,11 @@ why the first row has 0.
 
 The debouncer then adds wrong results of its own in the first row: 5,612 on main, 325 with
 notify-rs/notify#1153 at `e84179f3`, and 253 with [the prototype](../handoffs/notify-debouncer-seal).
-With #1153 at `96275a19` it's 957, see [why](../handoffs/notify-1153-macos-renames).
+With #1153 at `96275a19` it's 957, see [why](../handoffs/notify-1153-macos-renames). Most of them come from
+flags that are repeated: without those, it's 690 on main. That's the rename flag, as leaving out the
+[repeated creations](../handoffs/notify-fsevents-repeated-creations) alone doesn't change it.
+
+"Created again" counts the cases where something is created that was already known.
 
 ## What it doesn't cover
 

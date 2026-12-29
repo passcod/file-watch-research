@@ -17,11 +17,6 @@ debouncer. With `a` and `other` as hard links to one file, `rm a; ln other a` re
 then a removal. The model in `debouncer-check` predicted it, and `relink` shows it. A patch is in
 [handoffs/notify-fsevents-removal](../handoffs/notify-fsevents-removal).
 
-**Windows: moving a directory into another one says nothing about its contents.** Seen. It arrives
-as a removal and a creation, not as a rename, so a consumer can't tell that the "new" directory
-may already have something in it. Either the contract asks consumers to list new directories, or
-Notify does it for them.
-
 **Debouncer: a rename over a file, then of that file, loses the removal.** Seen on Linux.
 Rename `c` over `a`, then `a` to `b`: it reports `c` to `b`, and `a` seems to be still there. On
 Linux and macOS the events don't say that something was replaced, so this needs a decision. The same
@@ -37,7 +32,17 @@ in [`cases.txt`](cases.txt). A design that fixes them is in
 **Debouncer: removing a directory drops the events of what was moved out of it.** Seen on all three.
 Write `a/a/f`, `mv a/a b`, and `rm -r a`: `b/f` is never reported.
 
+**macOS: creations are reported again.** Seen, in 129 of 877 with `real`. FSEvents repeats the created
+flag with each change for up to half a minute, see [`fsevents-flags`](../fsevents-flags). A patch is in
+[handoffs/notify-fsevents-repeated-creations](../handoffs/notify-fsevents-repeated-creations). On Linux,
+0.1% are reported again, if a directory is removed and made again within one batch.
+
 ## Looked at, and not a problem so far
+
+**Windows: moving a directory into another one says nothing about its contents.** Seen. It arrives
+as a removal and a creation, not as a rename. [The draft](../contract) now leaves this to programs: they
+read each directory that appears. The followers here do so since 29 December, and still count what's
+missing from a directory that was really created. The runs on Windows in the tables below are older.
 
 **macOS: one notification for a deletion and a new file.** This would make Notify report the
 creation first and the removal last. Current macOS doesn't do it: flags are only merged for the

@@ -9,17 +9,17 @@ October 2026), and partly about how Rolldown uses it. This acts them out with No
     cargo run --release -- I1 W7        # some
 
 CI runs it on Linux, macOS with FSEvents and kqueue, and Windows, and saves the output to the
-`results` branch. The numbers are those of the list. C1 to C8 are [the draft of what Notify could
+`results` branch. The numbers are those of the list. C1 to C9 are [the draft of what Notify could
 promise](../contract), and so are what makes something a bug here.
 
 ## In short
 
 | | Complaints |
 | --- | --- |
-| **Bugs in Notify**, all with a patch now | 6: I1, F2, F5, D3, W7, K |
-| **True, and not documented**, with a patch for the documentation | 6: I4, I5, I8, F4, W1, W5 |
+| **Bugs in Notify**, all with a patch now | 6: I1, F4, F5, D3, W7, K |
+| **True, and not documented**, with a patch for the documentation | 5: I4, I5, I8, W1, W5 |
 | **True, and a choice** that's documented | 8: I2, I3, I9, F7, W4, W8, D2, P3 |
-| **True, and a choice** to think about | 2: P2, W12 |
+| **True, and a choice** to think about | 3: F2, P2, W12 |
 | **Not true for Notify** | 12: I6, I7, F1, F3, F6, W2, W3, W6, W9, W10, D1, P1 |
 | **Can't tell** | 1: W11 |
 
@@ -30,7 +30,7 @@ promise](../contract), and so are what makes something a bug here.
 | I1 | Files in new folders aren't reported. Of 90, the worst of 5 tries had 0 to 86, against 90 with the patch | C4 | Linux | notify-rs/notify#1152 |
 | K | Only the first of several new files is reported: 122 to 161 of 3,000, against all with the patch | C1, C4 | kqueue | [notify-kqueue-new-entries](../handoffs/notify-kqueue-new-entries) |
 | F5, D3 | Renaming a file soon after it's created never says that the old name is gone. Not on Windows, unlike in the fork | C1 | macOS, debounced | [notify-debouncer-young-renames](../handoffs/notify-debouncer-young-renames) |
-| F2 | If a watched path goes away and comes back with a directory above it, the last event says that it's removed | C1 | macOS | [notify-fsevents-root-returns](../handoffs/notify-fsevents-root-returns) |
+| F4 | FSEvents reports each change to a young file as a creation as well | C9 | macOS | [notify-fsevents-repeated-creations](../handoffs/notify-fsevents-repeated-creations) |
 | W7 | A watched *file* whose path has other capitals than on the disk is accepted, and never reported | C1 | Windows | [notify-windows-file-case](../handoffs/notify-windows-file-case) |
 
 Looking into F5 also showed that **notify-rs/notify#1153 breaks renames on macOS**: the old name is
@@ -42,9 +42,8 @@ All are in [notify-doc-gaps](../handoffs/notify-doc-gaps).
 
 | | What | Why it isn't a bug |
 | --- | --- | --- |
-| I4, I5, W5 | When a directory above a watched path is renamed, there's no event, and later ones have the old path. On inotify, kqueue, and Windows | These systems follow the file, and say nothing about what's above. Noticing it means watching every directory above. It's an exception to C7 and C8, so they have to say so |
+| I4, I5, W5 | When a directory above a watched path is renamed, there's no event, and later ones have the old path. On inotify, kqueue, and Windows | These systems follow the file, and say nothing about what's above. Noticing it means watching every directory above. That's left to programs, and the draft says so |
 | W1 | On Windows, a directory above a watched one can't be renamed by anyone | Windows refuses it while there's an open handle below |
-| F4 | FSEvents reports a change to a young file as a creation | macOS repeats that flag. C1 allows it: `Create` doesn't mean that a file is new to you |
 | I8 | If the limit of watches is reached partway, `watch` fails, and yet a part is watched and `watched_paths` has it | Could be either way, but has to be said. In the fork, nothing is watched then |
 
 ## True, and a choice
@@ -61,8 +60,13 @@ says, and mostly follows what that system does. Neither is wrong, but these won'
 | D2 | Removing a directory is one event with the debouncer | It's a feature. Programs have to forget what was below |
 | P3 | Polling can miss a write of the same size within a tick of the clock | `with_compare_contents` finds it |
 
-And two that could reasonably be changed:
+And three that could reasonably be changed:
 
+- **F2:** On macOS, if a watched path goes away with a directory above it, and comes back, the last event
+  says that it's removed. The draft now says that Notify needn't notice either, and that a watch ends
+  with what it watches. What that means for FSEvents is
+  [still to decide](../contract#to-decide), so
+  [the patch](../handoffs/notify-fsevents-root-returns) that reported the return is on hold.
 - **P2:** Polling reports a directory that it can't read at every scan, so 11 to 16 times in 1.5
   seconds. Once, until something about it changes, would be friendlier. kqueue's backend does
   something like that already.

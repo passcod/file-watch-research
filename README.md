@@ -12,6 +12,7 @@ findings are leads until someone has checked them.
 - [`watchman-on-notify`](watchman-on-notify): a Watchman server on top of Notify, to run Watchman's own tests on Notify.
 - [`sync-check`](sync-check): checks a proposed call which waits until Notify has reported every
   earlier change.
+- [`fsevents-flags`](fsevents-flags): what macOS's FSEvents says, without Notify in between.
 - [`contract`](contract): a draft of what Notify could promise, and where that holds today.
 - [`pathwatch-claims`](pathwatch-claims): acts out another watcher's complaints about Notify, and sorts them.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.

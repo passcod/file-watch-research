@@ -19,7 +19,8 @@ be.
 paths that stay.
 
 **C4. New directories come with their contents.** Whatever is in a directory that was created below a
-recursive watch is reported, also if it was there before Notify saw the directory.
+recursive watch is reported, also if it was there before Notify saw the directory. A directory that is
+*moved* somewhere below a watch is only sure to be reported itself. Its contents can be, but needn't.
 
 **C5. Lost events are announced.** When the system drops events, or may have, there is an event with
 `Flag::Rescan`. The program has to look at everything it watches again.
@@ -30,15 +31,23 @@ an error with its path, and the rest is watched.
 **C7. Paths are how they were asked for.** An event names a path below the one that was given to `watch`,
 in the same spelling. It's the path at the time of the change, or a later one, never an earlier one.
 
-**C8. The end of a watch is reported.** If the watched path itself is removed or renamed, there is an
-event for it, and it's documented whether the watch carries on.
+**C8. A watch is for what was there when it began.** If that file or directory is removed or renamed,
+there is an event for it. After a removal, the watch is over, and what appears at the same path later
+isn't watched. To follow a path instead, watch the directory above it as well.
+
+**C9. Nothing that is known is created again.** After a `Create` for a path, there's no other one until
+it's removed, renamed, or replaced. Notify doesn't know what was there before it began to watch, so this
+is only about what it has reported.
 
 ## Not promised
 
 - **Every change.** Several writes can be one event. What was created and removed before Notify could
   look may never be named.
-- **What exactly happened.** `Create`, `Modify`, and `Remove` are the best guess. A file that's known can
-  be "created" again, for instance when an editor replaces it. Programs should look at the file.
+- **What exactly happened.** `Create`, `Modify`, and `Remove` are the best guess. A file that a program
+  has read by itself can still be "created" later. Programs should look at the file.
+- **Anything about the directories above a watched path.** If one is renamed or removed, there may be no
+  event, and later ones can have the old path, or not come at all. A program that cares has to watch
+  those directories too, as Watchexec does.
 - **Renames as pairs.** A rename is either one event with both paths, or the old path gone and the new
   one there.
 - **An order between different paths**, except that a directory comes before what's in it.
@@ -50,7 +59,8 @@ event for it, and it's documented whether the watch carries on.
 
 1. Start to watch, and then read the tree. The other way around leaves a gap.
 2. For each path in an event, look at what's there now, whatever the kind says.
-3. If a directory appears, read it too, unless C4 also comes to cover directories that are moved in.
+3. If a directory appears, read it too. It can have been moved there, and on Windows that looks just like
+   a new one, even if it came from another directory below the same watch.
 4. For `Flag::Rescan`, read everything again.
 5. Handle errors: one may mean that a part isn't watched.
 
@@ -67,25 +77,34 @@ From [`notify-fuzz`](../notify-fuzz), [`sync-check`](../sync-check), and
 | C4 | No: #1152 | Yes | Yes | No, [patch](../handoffs/notify-kqueue-new-entries) |
 | C5 | Yes | Yes | Yes | Not needed: it looks for itself |
 | C6 | Yes, but see below | Doesn't apply | Not tested | Yes, but see below |
-| C7 | No: renames, [patch](../handoffs/notify-rename-paths), and directories above | Yes | Except directories above | No: some renames, and directories above |
-| C8 | Except directories above | Yes | Except directories above | Except directories above |
+| C7 | No: renames, [patch](../handoffs/notify-rename-paths) | Yes | Yes | No: some renames |
+| C8 | Yes | No: the watch follows the path | Directories: yes. Files: no, the watch follows the path | Yes |
+| C9 | Nearly: if a directory is made twice within a batch | No, [patch](../handoffs/notify-fsevents-repeated-creations) | Yes | Yes |
 
 - **C6:** At the limit of watches, `watch` can fail and still watch a part.
-- **C7 and C8:** When a directory *above* a watched path is renamed, nothing is reported, and later
-  events have the old path. That can't be fixed without watching the directories above, so either the
-  promise ends at the watched path, or Notify does that.
+- **C8:** `PollWatcher` follows the path too. After a rename, inotify and Windows go on with the old path,
+  and kqueue ends the watch. C8 leaves that open.
 
 With the debouncer, C1 doesn't hold on any system when a renamed path is used again. #1153 fixes some
 of that, and [`notify-debouncer-seal`](../handoffs/notify-debouncer-seal) more. On macOS it also
 doesn't hold for renaming a file soon after it's created, which
 [`notify-debouncer-young-renames`](../handoffs/notify-debouncer-young-renames) fixes.
 
+## Decided
+
+By Félix, on 29 December 2026, for working with. The maintainers haven't seen it.
+
+1. **A directory that is moved in** is reported by itself, as Linux and Windows do it (C4, and rule 3).
+2. **`Create` isn't sent again** for a path that is known (C9). Only FSEvents does so regularly, and
+   [it doesn't mean anything](../fsevents-flags).
+3. **A watch ends with what it watches** (C8), as with inotify, kqueue, and directories on Windows.
+4. **What happens above a watched path isn't noticed.** That's for the program to do.
+
 ## To decide
 
-1. **A directory that is moved in.** On Linux and Windows, only the directory is reported. kqueue can't
-   tell it from a new one, so its patch reports everything. Either C4 covers these too, which can mean
-   very many events, or rule 3 above stays, and Notify's documentation has to say it.
-2. **Whether `Create` can be sent again** for a path that is known. FSEvents does it, so C1 allows it.
-3. **Whether to promise the end of a watch the same way everywhere** (C8). Today, half of the backends
-   follow the path and half follow the file.
-4. **Whether to notice renames above a watched path** (C7 and C8), or say that they aren't.
+1. **What FSEvents should do about 3 and 4.** It can't follow a file that's moved. If it says nothing when a
+   directory above is renamed, the watch just goes quiet, where the others go on under the old path. Now
+   it reports that the path is gone.
+2. **Whether to end watches of single files on macOS and Windows** when the file is replaced. C8 says so, but
+   many editors save by replacing the file. Programs that watch one file work there now, and would stop
+   after the first save, as they do on Linux.
