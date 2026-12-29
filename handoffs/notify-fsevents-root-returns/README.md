@@ -1,5 +1,8 @@
 # Notify: a watched path that comes back is reported as removed on macOS
 
+**Decided against** on 30 December 2026: following a path is for the layer above Notify, see
+[the contract](../../contract#decided). It's kept for reference.
+
 - **Patch:** [`root-returns.patch`](root-returns.patch), for `git am`
 - **Base:** notify main at `69fda31`
 - **Files:** `notify/src/fsevent.rs`, and the changelog

@@ -32,8 +32,9 @@ an error with its path, and the rest is watched.
 in the same spelling. It's the path at the time of the change, or a later one, never an earlier one.
 
 **C8. A watch is for what was there when it began.** If that file or directory is removed or renamed,
-there is an event for it. After a removal, the watch is over, and what appears at the same path later
-isn't watched. To follow a path instead, watch the directory above it as well.
+there is an event for it. After a removal, don't count on hearing about what appears at the same path
+later. Some systems go on with the path, and Notify doesn't stop them. To follow a path everywhere, watch the
+directory above it as well.
 
 **C9. Nothing that is known is created again.** After a `Create` for a path, there's no other one until
 it's removed, renamed, or replaced. Notify doesn't know what was there before it began to watch, so this
@@ -78,7 +79,7 @@ From [`notify-fuzz`](../notify-fuzz), [`sync-check`](../sync-check), and
 | C5 | Yes | Yes | Yes | Not needed: it looks for itself |
 | C6 | Yes, but see below | Doesn't apply | Not tested | Yes, but see below |
 | C7 | No: renames, [patch](../handoffs/notify-rename-paths) | Yes | Yes | No: some renames |
-| C8 | Yes | No: the watch follows the path | Directories: yes. Files: no, the watch follows the path | Yes |
+| C8 | Yes | Yes, and it goes on with the path | Yes, and for files it goes on with the path | Yes |
 | C9 | Nearly: if a directory is made twice within a batch | No, [patch](../handoffs/notify-fsevents-repeated-creations) | Yes | Yes |
 
 - **C6:** At the limit of watches, `watch` can fail and still watch a part.
@@ -97,14 +98,11 @@ By Félix, on 29 December 2026, for working with. The maintainers haven't seen i
 1. **A directory that is moved in** is reported by itself, as Linux and Windows do it (C4, and rule 3).
 2. **`Create` isn't sent again** for a path that is known (C9). Only FSEvents does so regularly, and
    [it doesn't mean anything](../fsevents-flags).
-3. **A watch ends with what it watches** (C8), as with inotify, kqueue, and directories on Windows.
+3. **A watch is for a file or directory, not for a path** (C8), as with inotify, kqueue, and directories on
+   Windows.
 4. **What happens above a watched path isn't noticed.** That's for the program to do.
 
-## To decide
-
-1. **What FSEvents should do about 3 and 4.** It can't follow a file that's moved. If it says nothing when a
-   directory above is renamed, the watch just goes quiet, where the others go on under the old path. Now
-   it reports that the path is gone.
-2. **Whether to end watches of single files on macOS and Windows** when the file is replaced. C8 says so, but
-   many editors save by replacing the file. Programs that watch one file work there now, and would stop
-   after the first save, as they do on Linux.
+5. **Notify passes on what the system does, and following a path is for the layer above.** Watchexec does it
+   by also watching the directory above. So FSEvents, and files on Windows, needn't be made to stop when
+   something is replaced, or to keep quiet when a directory above is renamed. It's what they do, but
+   nobody should rely on it.

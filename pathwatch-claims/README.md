@@ -63,10 +63,8 @@ says, and mostly follows what that system does. Neither is wrong, but these won'
 And three that could reasonably be changed:
 
 - **F2:** On macOS, if a watched path goes away with a directory above it, and comes back, the last event
-  says that it's removed. The draft now says that Notify needn't notice either, and that a watch ends
-  with what it watches. What that means for FSEvents is
-  [still to decide](../contract#to-decide), so
-  [the patch](../handoffs/notify-fsevents-root-returns) that reported the return is on hold.
+  says that it's removed. [Decided against](../contract#decided): following a path is for the layer above, so
+  [the patch](../handoffs/notify-fsevents-root-returns) that reported the return isn't needed.
 - **P2:** Polling reports a directory that it can't read at every scan, so 11 to 16 times in 1.5
   seconds. Once, until something about it changes, would be friendlier. kqueue's backend does
   something like that already.
