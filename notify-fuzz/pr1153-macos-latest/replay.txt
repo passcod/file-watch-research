@@ -2,15 +2,19 @@ notify = { git = "https://github.com/notify-rs/notify", rev = "e84179f3cb864bdc4
 
 replay write:a write:b watch mv:a:b gap mv:b:a gap
     Modify(Name(Both)) a -> b
-    Remove(Any) a
+    Create(File) b
+    Modify(Data(Content)) b
     Modify(Name(Both)) b -> a
     Modify(Name(Any)) b
+    Modify(Data(Content)) a
   right
 
 replay mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
     Modify(Name(Any)) a/b
+    Create(File) a/a
     Modify(Name(Any)) a/a
     Modify(Name(Both)) a -> b
+    Create(Folder) a
     Modify(Name(Any)) a
   WRONG: missing ["b/a"], phantom []
 
@@ -24,6 +28,7 @@ replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
   right
 
 replay write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
+    Create(Folder) b
     Create(File) b/a
     Modify(Name(Both)) a -> b/b
     Modify(Name(Both)) b -> a
@@ -50,6 +55,7 @@ replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
     Modify(Name(Both)) b/a -> b/b
     Modify(Name(Any)) b/a
     Modify(Name(Both)) a -> b
+    Remove(Any) a
     Modify(Name(Both)) b -> a
     Modify(Name(Any)) b
   WRONG: missing ["a/b"], phantom ["a/a"]
@@ -76,6 +82,7 @@ replay mkdir:a watch mv:a:b gap write:b/a gap mv:b:a gap
 replay mkdir:a write:a/a watch mv:a:b gap rm:b/a gap mv:b:a gap
     Remove(File) b/a
     Modify(Name(Both)) a -> b
+    Remove(Any) a
     Modify(Name(Both)) b -> a
     Modify(Name(Any)) b
   WRONG: missing [], phantom ["a/a"]
