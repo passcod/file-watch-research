@@ -28,6 +28,7 @@ class Watch:
 
     def end(self, directory):
         """What came until the file `end` was made in `directory`."""
+        (directory / "end").unlink(missing_ok=True)
         (directory / "end").write_text("")
         try:
             out, _ = self.process.communicate(timeout=10)
@@ -61,11 +62,11 @@ def fan_on(name, directory, kind="filesystem"):
 def fanotify():
     section("whole-filesystem fanotify")
     print(os.uname().release, "|", sh("nproc"), "cores")
-    for kind, make in [("ext4", "mkfs.ext4 -q"), ("btrfs", "mkfs.btrfs -q"), ("xfs", "mkfs.xfs -q")]:
+    for kind, make in [("ext4", "mkfs.ext4 -q -N 200000"), ("btrfs", "mkfs.btrfs -q"), ("xfs", "mkfs.xfs -q")]:
         image, mount = f"/tmp/{kind}.img", WORK / kind
         try:
             mount.mkdir()
-            sh(f"truncate -s 600M {image} && {make} {image} && mount -o loop {image} {mount}")
+            sh(f"truncate -s 1200M {image} && {make} {image} && mount -o loop {image} {mount}")
             fan_on(kind, mount)
             if kind == "btrfs":
                 sh(f"btrfs subvolume create {mount}/sub")

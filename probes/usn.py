@@ -107,6 +107,22 @@ def main():
         print("reading:", found)
         return
     took = 1000 * (time.perf_counter() - before)
+    print("records without a name:", sum(not name for *_, name in found))
+    ids = {file for _, file, _, _ in found}
+    here = {(os.stat(os.path.join(top, name)).st_ino, os.path.join(top, name))
+            for top, dirs, files in os.walk(directory) for name in dirs + files}
+    print(f"by ID: {sum(file in ids for file, _ in here)} of {len(here)} that are there now have a record")
+    before = time.perf_counter()
+    paths = {file: path_of(volume, file) for file in ids}
+    took = 1000 * (time.perf_counter() - before)
+    inside = sum(path.lower().endswith(tuple(name.lower()[2:] for _, name in here)) for path in paths.values())
+    gone = sum(path.startswith("?") for path in paths.values())
+    print(f"looking up {len(ids)} IDs: {took:.0f} ms, {inside} are in the directory, {gone} can't be opened",
+          sorted({path for path in paths.values() if path.startswith("?")}))
+    flags = 0
+    for reason, *_ in found:
+        flags |= reason
+    print(f"all reasons together: {flags:#x} (0x100 created, 0x200 removed, 0x1000 and 0x2000 renamed)")
     created = {name for reason, _, _, name in found if reason & 0x100}
     new = {name for reason, _, _, name in found if reason & 0x2000}
     removed = {name for reason, _, _, name in found if reason & 0x200}
