@@ -1,0 +1,39 @@
+Create subvolume '/tmp/probes/btrfs/mine'
+user 1001 | kernel 7.0.0-1024-azure
+
+/tmp/tmp.ijSJ03RX33 (ext2/ext3): init: ok, a directory: ok, the filesystem: Operation not permitted
+ a file made and written
+  fanotify: create+modify: in a f, item unknown
+  inotify: create: watch 2 f; modify: watch 2 f
+ a file moved between directories
+  fanotify: rename: from a f, to b g, item unknown
+  inotify: from: watch 2 f; to: watch 3 g
+ a watched directory moved
+  fanotify: rename+dir: from a sub, to b sub, item a/sub
+  inotify: from: watch 2 sub; to: watch 3 sub
+ two files moved to the same name at once
+  fanotify: rename: from a x, to b n, item unknown; rename: from a y, to b n, item unknown
+  inotify: from: watch 2 x; to: watch 3 n; from: watch 2 y; to: watch 3 n
+ made and removed at once, three times
+  fanotify: create+delete+modify: in a t, item unknown; create+delete+modify: in a t, item unknown; create+delete+modify: in a t, item unknown
+  inotify: create: watch 2 t; modify: watch 2 t; delete: watch 2 t; create: watch 2 t; modify: watch 2 t; delete: watch 2 t; create: watch 2 t; modify: watch 2 t; delete: watch 2 t
+ turning a handle into a path: Operation not permitted
+ 20000 directories with fanotify: 95 bytes each, 4.1 us each 
+ 20000 directories with inotify: 121 bytes each, 2.8 us each 
+ 20000 directories with fanotify: 111 bytes each, 4.1 us each 
+ 20000 directories with inotify: 219 bytes each, 2.8 us each 
+
+/tmp/unprivileged/t (tmpfs): init: ok, a directory: ok, the filesystem: Operation not permitted
+
+/tmp/unprivileged/o (overlayfs): init: ok, a directory: ok, the filesystem: Operation not permitted
+
+/tmp/probes/btrfs/mine (btrfs): init: ok, a directory: ok, the filesystem: Operation not permitted
+kernel.apparmor_restrict_unprivileged_userns = 0
+
+in a user namespace of its own:
+0
+ready
+create+dir	?EPERM	x
+create+dir	?EPERM	y
+create	?EPERM	file
+create	?EPERM	end
