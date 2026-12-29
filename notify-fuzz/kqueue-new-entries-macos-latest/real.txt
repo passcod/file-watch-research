@@ -1,271 +1,59 @@
 notify = { features = ["macos_kqueue"], git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
 notify = { path = "/Users/runner/work/_temp/notify/notify" }
 
-seed 33: [Write("b"), Write("c"), Write("c"), Write("c"), Write("a"), Remove("b"), Write("b")]
-    Create(File) c
-    Create(File) b
-    Create(File) a
-    Modify(Data(Any)) c
-    Modify(Data(Size)) c
-    Modify(Metadata(Any)) c
-    Create(File) b
-    Modify(Any) b
-    Remove(Any) b
-    Modify(Data(Any)) 
-    Create(File) last
-  missing ["b"], phantom []
-
-seed 39: [Mkdir("c"), Write("b"), Remove("c"), Mkdir("c"), Write("b"), Write("a"), Write("b"), Remove("a"), Write("c/b")]
-    Create(Folder) c
+seed 7: [Write("b"), Mkdir("a"), Write("a/a"), Remove("a"), Write("a"), Write("a"), Mkdir("c")]
     Create(File) b
     Modify(Any) 
+    Create(Other) a/a
+    Modify(Any) 
+    Create(File) last
     Create(File) a
     Create(Folder) c
-    Modify(Any) c
-    Remove(Any) c
     Modify(Any) 
     Modify(Data(Any)) 
-    Modify(Any) 
-    Modify(Data(Any)) b
-    Modify(Data(Size)) b
-    Modify(Metadata(Any)) b
-    Modify(Data(Any)) b
-    Modify(Data(Size)) b
-    Modify(Metadata(Any)) b
-    Modify(Any) a
-    Remove(Any) a
-    Modify(Data(Any)) 
-    Create(File) c/b
-    Create(File) last
-  missing ["c"], phantom []
-
-seed 94: [Write("b"), Write("c"), Remove("b"), Mkdir("b"), Write("a"), Write("a"), Write("b/c"), Write("b/c")]
-    Create(File) b
-    Create(File) a
-    Create(File) c
-    Create(Folder) b
-    Modify(Any) b
-    Remove(Any) b
-    Modify(Any) 
-    Modify(Data(Any)) a
-    Modify(Data(Size)) a
-    Modify(Metadata(Any)) a
-    Create(File) b/c
-    Modify(Metadata(Any)) b/c
-    Modify(Data(Any)) b/c
-    Modify(Data(Size)) b/c
-    Create(File) last
-  missing ["b"], phantom []
+  missing [], phantom ["a/a"]
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, raw events
-  runs where something was missing:      4
-  runs where something was left over:    0
+  runs where something was missing:      0
+  runs where something was left over:    1
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
-  runs with an error:                    0
-  creations reported again:              5 of 712
-
-seed 5: [Write("b"), Write("a"), Rename("b", "c"), Write("b"), Remove("b")]
-    Create(File) b
-    Create(File) a
-    Create(File) c
-    Modify(Name(Any)) b
-    Modify(Data(Any)) 
-    Create(File) last
-  missing [], phantom ["b"]
-
-seed 71: [Mkdir("a"), Mkdir("c"), Write("a/b"), Remove("a"), Remove("c"), Write("c")]
-    Create(Other) a
-    Create(Folder) c
-    Modify(Any) 
-    Create(File) c
-    Modify(Any) 
-    Modify(Any) a
-    Remove(Any) a
-    Modify(Any) c
-    Remove(Any) c
-    Modify(Any) 
-    Create(File) last
-  missing ["c"], phantom []
-
-seed 94: [Write("b"), Write("c"), Write("a"), Rename("a", "c"), Mkdir("a")]
-    Create(File) b
-    Create(File) c
-    Create(File) a
-    Create(Folder) a
-    Create(File) c
-    Remove(Any) c
-    Modify(Name(Any)) a
-    Create(File) last
-    Modify(Any) 
-  missing ["c"], phantom []
+  runs with an error:                    1
+  creations reported again:              1 of 714
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
-  runs where something was missing:      4
-  runs where something was left over:    1
+  runs where something was missing:      0
+  runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
-  runs with an error:                    0
-  creations reported again:              8 of 573
-
-seed 1: [Mkdir("b"), Write("a"), Mkdir("b/a"), Write("a"), Mkdir("c"), Mkdir("b/c"), Remove("a"), Rename("c", "b/c")]
-    Create(Folder) b
-    Modify(Any) 
-    Create(File) a
-    Create(Folder) b/a
-    Modify(Any) b
-    Modify(Metadata(Any)) a
-    Modify(Data(Any)) a
-    Modify(Data(Size)) a
-    Create(Folder) c
-    Modify(Any) 
-    Create(Folder) b/c
-    Modify(Any) b
-    Modify(Any) a
-    Remove(Any) a
-    Modify(Data(Any)) 
-    Modify(Data(Any)) 
-    Create(Folder) b/c
-    Remove(Any) b/c
-    Modify(Name(Any)) c
-    Create(File) last
-  missing ["b/c"], phantom []
-
-seed 7: [Mkdir("b"), Mkdir("a"), Rename("a", "b"), Mkdir("c")]
-    Create(Folder) b
-    Modify(Any) 
-    Create(Folder) a
-    Modify(Any) 
-    Create(Folder) b
-    Modify(Any) 
-    Remove(Any) b
-    Modify(Name(Any)) a
-    Create(Folder) c
-    Modify(Any) 
-    Create(File) last
-  missing ["b"], phantom []
-
-seed 54: [Mkdir("b"), Mkdir("c"), Rename("c", "b"), Write("a"), Write("a"), Write("c"), Write("b/c")]
-    Create(Folder) b
-    Modify(Any) 
-    Create(Folder) c
-    Modify(Any) 
-    Create(Folder) b
-    Modify(Any) 
-    Remove(Any) b
-    Modify(Name(Any)) c
-    Create(File) a
-    Modify(Metadata(Any)) a
-    Modify(Data(Any)) a
-    Modify(Data(Size)) a
-    Create(File) c
-    Create(File) b/c
-    Create(File) last
-  missing ["b"], phantom []
+  runs with an error:                    1
+  creations reported again:              0 of 583
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
-  runs where something was missing:      7
+  runs where something was missing:      0
   runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              8 of 443
-
-seed 40: [Mkdir("b"), Mkdir("a"), Write("c"), Rename("c", "b/b"), Mkdir("b/a"), Remove("a"), Mkdir("a"), Write("b/a/a"), Write("c"), Write("a/a")]
-    Create(Folder) b
-    Create(Folder) b/a
-    Create(File) b/a/a
-    Create(File) b/b
-    Remove(Any) a
-    Create(File) last
-    Create(File) c
-    Modify(Any) 
-    Create(File) a/a
-  missing ["a"], phantom []
-
-seed 70: [Write("c"), Mkdir("a"), Mkdir("b"), Remove("c"), Rename("b", "a"), Mkdir("b"), Write("b/a")]
-    Create(Folder) b
-    Create(File) b/a
-    Modify(Any) 
-    Remove(Any) c
-    Remove(Any) a
-    Create(File) last
-  missing ["a"], phantom []
-
-seed 71: [Mkdir("a"), Mkdir("c"), Write("a/b"), Remove("a"), Remove("c"), Write("c")]
-    Create(File) last
-    Modify(Any) 
-    Remove(Any) a
-    Remove(Any) c
-    Modify(Data(Any)) 
-  missing ["c"], phantom []
-
-seed 78: [Write("a"), Write("c"), Mkdir("b"), Rename("c", "a"), Mkdir("c"), Rename("c", "b")]
-    Create(File) last
-    Remove(Any) a
-    Modify(Any) 
-    Remove(Any) b
-    Modify(Data(Any)) 
-  missing ["a", "b"], phantom []
-
-seed 93: [Mkdir("a"), Mkdir("c"), Write("a/c"), Rename("a", "c"), Write("b"), Write("c/c")]
-    Create(Folder) a
-    Create(File) a/c
-    Create(File) last
-    Create(File) b
-    Modify(Any) 
-    Remove(Any) c
-    Modify(Name(Any)) a
-    Modify(Data(Any)) c/c
-    Modify(Data(Size)) c/c
-    Modify(Metadata(Any)) c/c
-  missing ["c", "c/c"], phantom []
-
-seed 94: [Write("b"), Write("c"), Write("a"), Rename("a", "c"), Mkdir("a")]
-    Create(File) b
-    Create(Folder) a
-    Create(File) last
-    Modify(Any) 
-    Remove(Any) c
-  missing ["c"], phantom []
+  creations reported again:              0 of 444
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
-  runs where something was missing:      15
-  runs where something was left over:    1
+  runs where something was missing:      0
+  runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
-  runs with an error:                    0
-  creations reported again:              0 of 1041
-
-seed 3: [MoveIn("a"), Write("b"), Write("b"), MoveIn("b")]
-    Create(File) a
-    Create(File) last
-    Remove(Any) b
-  missing ["b"], phantom []
-
-seed 15: [Write("a"), MoveIn("a"), Write("a")]
-    Remove(Any) a
-    Create(File) last
-  missing ["a"], phantom []
-
-seed 24: [Mkdir("b"), Mkdir("a"), Write("b/c"), Remove("a"), Write("a"), Mkdir("b/b"), Remove("a"), Write("a")]
-    Create(Folder) b
-    Create(File) b/c
-    Modify(Any) 
-    Remove(Any) a
-    Create(Folder) b/b
-    Create(File) last
-  missing ["a"], phantom []
+  runs with an error:                    1
+  creations reported again:              0 of 1058
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
-  runs where something was missing:      13
+  runs where something was missing:      0
   runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 490
+  creations reported again:              0 of 511
