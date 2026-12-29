@@ -3,7 +3,7 @@ name: notify-fuzz
 on:
   push:
     branches: [main]
-    paths: [notify-fuzz/**, 'handoffs/**.patch', '!notify-fuzz/**.md', .github/workflows/notify-fuzz.yml]
+    paths: [notify-fuzz/**, handoffs/notify-fsevents-removal/*.patch, handoffs/notify-kqueue-new-entries/*.patch, '!notify-fuzz/**.md']
   workflow_dispatch:
     inputs:
       rev:
