@@ -7,7 +7,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              134 of 882
+  creations reported again:              146 of 894
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -16,7 +16,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              31 of 645
+  creations reported again:              26 of 640
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -25,7 +25,7 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              105 of 522
+  creations reported again:              108 of 524
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
@@ -34,7 +34,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1035
+  creations reported again:              0 of 1034
 
 seed 146: [Mkdir("b"), MoveIn("b/b"), Mkdir("a"), Mkdir("c"), MoveOut("c"), Rename("b", "c")]
     Create(Folder) 

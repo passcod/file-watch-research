@@ -62,8 +62,6 @@ create and delete, 300 ms apart
     Remove(File) a
 
 replace a file by a directory, 0 ms apart
-    Create(File) a
-    Modify(Data(Content)) a
     Remove(File) a
     Create(Folder) a
 
