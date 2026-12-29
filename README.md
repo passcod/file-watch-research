@@ -7,6 +7,7 @@ findings are leads until someone has checked them.
 - [`notify-fuzz`](notify-fuzz): fuzzes Notify's watchers and full debouncer.
 - [`debouncer-check`](debouncer-check): checks the full debouncer on every short sequence of
   operations, and has a model of macOS's FSEvents.
+- [`interleave`](interleave): runs a real backend, and tries every place for changes between its system calls.
 - [`watchexec-fuzz`](watchexec-fuzz): fuzzes how Watchexec gathers events, and which runs they lead to.
 - [`watchman-check`](watchman-check): tries a real Watchman server, and compares it with Watchexec's own watching.
 - [`watchman-on-notify`](watchman-on-notify): a Watchman server on top of Notify, to run Watchman's own tests on Notify.

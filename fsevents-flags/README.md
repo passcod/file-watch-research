@@ -28,6 +28,9 @@ edit, and also with its removal.
 
 ## Other things it showed
 
+- **Both halves of a rename have the same file ID**, on macOS 15 and 26. If a file is replaced, the old one has a
+  notice at that path too, with its own ID. So IDs could pair renames, and tell a rename from a flag that's only
+  repeated. The repeated ones cause most of what [the debouncer](../debouncer-check) gets wrong on macOS.
 - **`WatchRoot` is only needed for what happens above.** If the watched folder itself is removed, renamed, or
   replaced, there's an ordinary notice for it as well. If one above it is renamed or removed, then "root
   changed" is all there is, and without that option there's nothing.

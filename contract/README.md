@@ -21,9 +21,11 @@ paths that stay.
 **C4. New directories come with their contents.** Whatever is in a directory that was created below a
 recursive watch is reported, also if it was there before Notify saw the directory. A directory that is
 *moved* somewhere below a watch is only sure to be reported itself. Its contents can be, but needn't.
+**When a directory is reported, it's already watched**, so a program that reads it then misses nothing.
 
 **C5. Lost events are announced.** When the system drops events, or may have, there is an event with
-`Flag::Rescan`. The program has to look at everything it watches again.
+`Flag::Rescan`. The program has to look at everything it watches again. By then, Notify watches all of it
+again too, including directories that it never heard of.
 
 **C6. What can't be watched is an error, and only that.** If a part of a tree can't be watched, there is
 an error with its path, and the rest is watched.
@@ -67,16 +69,16 @@ is only about what it has reported.
 
 ## Where it holds now
 
-From [`notify-fuzz`](../notify-fuzz), [`sync-check`](../sync-check), and
+From [`interleave`](../interleave), [`notify-fuzz`](../notify-fuzz), [`sync-check`](../sync-check), and
 [`pathwatch-claims`](../pathwatch-claims), for main after 9.0.1. "Yes" means that no test broke it.
 
 | | inotify | FSEvents | Windows | kqueue |
 | --- | --- | --- | --- | --- |
-| C1 | No: renames, [patch](../handoffs/notify-rename-paths) | Nearly: [hard links](../handoffs/notify-fsevents-removal), and [a watched path that comes back](../handoffs/notify-fsevents-root-returns) | Nearly: [files watched in another case](../handoffs/notify-windows-file-case) | No, [patch](../handoffs/notify-kqueue-new-entries) |
+| C1 | No: renames, [patch](../handoffs/notify-rename-paths), and changes to new directories, [patch](../handoffs/notify-watch-before-telling) | Nearly: [hard links](../handoffs/notify-fsevents-removal), and [a watched path that comes back](../handoffs/notify-fsevents-root-returns) | Nearly: [files watched in another case](../handoffs/notify-windows-file-case) | No, [patch](../handoffs/notify-kqueue-new-entries), and [another](../handoffs/notify-kqueue-lost-renames) |
 | C2 | Yes | Yes | Yes | Yes |
-| C3 | Yes | Yes | Yes | Yes, with the patch |
-| C4 | No: #1152 | Yes | Yes | No, [patch](../handoffs/notify-kqueue-new-entries) |
-| C5 | Yes | Yes | Yes | Not needed: it looks for itself |
+| C3 | Yes | Yes | Yes | No, if [watches overlap](../interleave#results) |
+| C4 | No: #1152, and [watched too late](../handoffs/notify-watch-before-telling) | Yes | Yes | No, [patch](../handoffs/notify-kqueue-new-entries) |
+| C5 | No: directories from then are never watched, [patch](../handoffs/notify-watch-before-telling) | Yes | Yes | Not needed: it looks for itself |
 | C6 | Yes, but see below | Doesn't apply | Not tested | Yes, but see below |
 | C7 | No: renames, [patch](../handoffs/notify-rename-paths) | Yes | Yes | No: some renames |
 | C8 | Yes | Yes, and it goes on with the path | Yes, and for files it goes on with the path | Yes |
