@@ -348,6 +348,10 @@ fn unreadable_directory() {}
 fn overflow() {
     let cases: &[(usize, u64)] = &[(3000, 0), (3000, 5), (30_000, 1)];
     for &(count, wait) in cases {
+        if count > 3000 && RecommendedWatcher::kind() == notify::WatcherKind::Kqueue {
+            // Each watched file is an open one, and there can't be that many.
+            continue;
+        }
         let scene: Scene = Scene::new();
         let (sender, events) = channel();
         let mut watcher = RecommendedWatcher::new(
@@ -396,11 +400,19 @@ fn watch_limit() {
         );
     }
     let watched = result(scene.watch("."));
+    let left = scene.watcher.watched_paths().unwrap().len();
     say(
         "I8",
-        "watch 200 folders with a limit of 100 watches",
+        &format!("watch 200 folders with a limit of 100 watches (then {left} watched paths)"),
         watched,
     );
+    let root = scene.root.clone();
+    say(
+        "I8",
+        "then unwatch it",
+        result(scene.watcher.unwatch(&root)),
+    );
+    let _ = scene.watch(".");
     let files: BTreeSet<_> = (0..200).map(|n| scene.at(&format!("d{n}/f"))).collect();
     for file in &files {
         fs::write(file, "x").unwrap();
