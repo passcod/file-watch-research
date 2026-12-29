@@ -19,7 +19,6 @@ replay mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
   WRONG: missing ["b/a"], phantom []
 
 replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
-    Create(Folder) b
     Modify(Name(Both)) a -> b/a
     Create(File) a
     Modify(Name(Any)) a
@@ -46,6 +45,7 @@ replay mkdir:a watch write:a/a gap mv:a:b gap mkdir:a gap write:a/a gap
     Modify(Name(Both)) a -> b
     Create(Folder) a
     Modify(Name(Any)) a
+    Create(File) a/a
   right
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
@@ -53,6 +53,7 @@ replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
     Modify(Name(Both)) b/a -> b/b
     Modify(Name(Any)) b/a
     Modify(Name(Both)) a -> b
+    Remove(Any) a
     Modify(Name(Both)) b -> a
     Modify(Name(Any)) b
   WRONG: missing ["a/b"], phantom ["a/a"]
@@ -72,6 +73,7 @@ replay mkdir:a write:a/a watch rm:a gap mkdir:a gap mv:a:b gap
 replay mkdir:a watch mv:a:b gap write:b/a gap mv:b:a gap
     Create(File) b/a
     Modify(Name(Both)) a -> b
+    Remove(Any) a
     Modify(Name(Both)) b -> a
     Modify(Name(Any)) b
   WRONG: missing ["a/a"], phantom []
@@ -79,12 +81,14 @@ replay mkdir:a watch mv:a:b gap write:b/a gap mv:b:a gap
 replay mkdir:a write:a/a watch mv:a:b gap rm:b/a gap mv:b:a gap
     Remove(File) b/a
     Modify(Name(Both)) a -> b
+    Remove(Any) a
     Modify(Name(Both)) b -> a
     Modify(Name(Any)) b
   WRONG: missing [], phantom ["a/a"]
 
 replay mkdir:a write:a/a watch mkdir:b gap mv:a:b/a gap mv:b:a gap
     Modify(Name(Both)) a -> b/a
+    Remove(Any) a
     Modify(Name(Both)) b -> a
     Create(Folder) b
     Modify(Name(Any)) b

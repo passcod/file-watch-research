@@ -43,6 +43,8 @@ create, delete, and create, 0 ms apart
 create, delete, and create, 300 ms apart
     Create(File) a
     Modify(Data(Content)) a
+    Create(File) a
+    Modify(Data(Content)) a
     Remove(File) a
     Create(File) a
     Modify(Data(Content)) a

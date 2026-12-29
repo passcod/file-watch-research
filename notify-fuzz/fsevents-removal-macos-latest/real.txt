@@ -8,7 +8,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              163 of 872
+  creations reported again:              188 of 902
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -17,7 +17,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              39 of 641
+  creations reported again:              36 of 638
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -26,30 +26,16 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              111 of 528
-
-seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b/c"), Rename("b", "c/c"), Mkdir("c/c/a"), Mkdir("c/a")]
-    Create(Folder) 
-    Create(Folder) c
-    Create(Folder) a
-    Modify(Name(Any)) a
-    Create(File) b/c
-    Modify(Name(Both)) b -> c/c
-    Create(Folder) c/c
-    Modify(Name(Any)) c/c
-    Create(Folder) c/c/a
-    Create(Folder) c/a
-    Create(File) last
-  missing [], phantom ["b/c"]
+  creations reported again:              108 of 525
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
-  runs where something was left over:    1
+  runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              17 of 1054
+  creations reported again:              17 of 1055
 
 seed 146: [Mkdir("b"), MoveIn("b/b"), Mkdir("a"), Mkdir("c"), MoveOut("c"), Rename("b", "c")]
     Create(Folder) 
