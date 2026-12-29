@@ -150,8 +150,35 @@ fn translation(text: &str) -> String {
         ("ItemCloned", 0x40_0000),
     ]
     .map(|(name, value)| format!("    pub const kFSEventStreamEventFlag{name}: u32 = {value};\n"));
+    // Leaves out creations that were already reported. Not every version does.
+    let creations = if text.contains("struct ReportedCreations") {
+        let imports = "use std::{collections::BTreeSet, ops::Bound, path::{Path, PathBuf}, \
+                       time::{Duration, Instant}};\n\
+                       const REMEMBER_CREATIONS: Duration = Duration::from_secs(60);\n";
+        [
+            imports,
+            "#[derive(Default)]\n",
+            &["recent", "older", "since", "with_renames"]
+                .iter()
+                .fold(item("struct ReportedCreations"), |text, field| {
+                    text.replace(&format!("    {field}:"), &format!("    pub {field}:"))
+                }),
+            &item("impl ReportedCreations").replacen("fn", "pub fn", 1),
+        ]
+        .concat()
+        .replacen("struct", "pub struct", 1)
+    } else {
+        "use std::{path::Path, time::Instant};
+        #[derive(Default)]
+        pub struct ReportedCreations { pub with_renames: bool }
+        impl ReportedCreations {
+            pub fn filter(&self, _: &Path, _: &mut StreamFlags, _: Instant, _: impl FnOnce() -> bool) {}
+        }
+        "
+        .to_owned()
+    };
     format!(
-        "#[allow(non_upper_case_globals)]\nmod fs {{\n{}}}\n{}\n{}",
+        "#[allow(non_upper_case_globals)]\nmod fs {{\n{}}}\n{}\n{}\n{creations}",
         constants.concat(),
         item("bitflags::bitflags! {")
             .replace(

@@ -3,13 +3,14 @@
 
 use crate::{
     disk,
-    fsevent::{StreamFlags, translate_flags_with},
+    fsevent::{ReportedCreations, StreamFlags, translate_flags_with},
 };
 use notify::Event;
 use notify_fuzz::ops::{Change, Op};
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
+    time::Instant,
 };
 
 /// Which notifications belong together.
@@ -74,6 +75,8 @@ pub struct Daemon {
     translation: Translation,
     pending: Vec<Note>,
     history: HashMap<(PathBuf, u64), StreamFlags>,
+    /// Part of Notify, not of the service.
+    creations: ReportedCreations,
 }
 
 impl Same {
@@ -93,6 +96,10 @@ impl Daemon {
             translation,
             pending: vec![],
             history: HashMap::new(),
+            creations: ReportedCreations {
+                with_renames: true,
+                ..Default::default()
+            },
         }
     }
 
@@ -154,6 +161,15 @@ impl Daemon {
         true
     }
 
+    /// Notify begins to watch now, and doesn't know what the service said before.
+    pub fn watch(&mut self) {
+        self.deliver();
+        self.creations = ReportedCreations {
+            with_renames: true,
+            ..Default::default()
+        };
+    }
+
     /// Forgets which flags were already sent. The service does this from time to time.
     pub fn forget(&mut self) {
         self.history.clear();
@@ -203,7 +219,10 @@ impl Daemon {
         events
     }
 
-    fn translate(&self, path: &Path, flags: StreamFlags, events: &mut Vec<Event>) {
+    fn translate(&mut self, path: &Path, mut flags: StreamFlags, events: &mut Vec<Event>) {
+        #[allow(clippy::unnecessary_mut_passed)]
+        self.creations
+            .filter(path, &mut flags, Instant::now(), || disk::exists(path));
         let mut add = |flags| {
             translate_flags_with(flags, true, |event| {
                 events.push(event.add_path(path.into()))

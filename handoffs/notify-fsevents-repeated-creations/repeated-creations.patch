@@ -1,0 +1,347 @@
+From 6890e3e4d24ae6e629659c3ada95548c78f24b73 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 21:15:57 +1300
+Subject: [PATCH] fix(fsevents): report the creation of a file once
+
+FSEvents repeats the created flag in every event for a file, for some seconds
+after its creation. Each of those was reported as another creation.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/CHANGELOG.md   |   1 +
+ notify/src/fsevent.rs | 256 +++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 252 insertions(+), 5 deletions(-)
+
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index dbc1972..9546157 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -7,6 +7,7 @@
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+ - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
+ - FIX: [macOS] return `MaxFilesWatch` before FSEvents runs out of file descriptors and closes fd 0
++- FIX: [macOS] report the creation of a file once, instead of again with each change in its first seconds
+ 
+ [#1143]: https://github.com/notify-rs/notify/issues/1143
+ 
+diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
+index 3343a4a..373e73c 100644
+--- a/notify/src/fsevent.rs
++++ b/notify/src/fsevent.rs
+@@ -23,6 +23,9 @@
+ //! Without either hint, it is reported as [`RemoveKind::Any`]. Mount and unmount notifications
+ //! become [`CreateKind::Other`] and [`RemoveKind::Other`], both with `info = "mount"`.
+ //!
++//! FSEvents repeats the created flag in later events for the same file. A creation is only reported
++//! once, until the path is removed or renamed.
++//!
+ //! `MustScanSubDirs` produces an [`EventKind::Other`] event with [`Flag::Rescan`]. When supplied,
+ //! the reason is preserved as `info = "rescan: user dropped"` or `"rescan: kernel dropped"`.
+ //! Historical-completion notifications (`HistoryDone`) are ignored.
+@@ -52,6 +55,7 @@ use std::ptr::{self, NonNull};
+ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+ use std::sync::{Arc, Mutex};
+ use std::thread;
++use std::time::{Duration, Instant};
+ 
+ bitflags::bitflags! {
+     #[repr(C)]
+@@ -429,10 +433,97 @@ fn translate_flags_with(flags: StreamFlags, precise: bool, mut emit: impl FnMut(
+     }
+ }
+ 
++/// How long to remember at least that a file was reported as created. FSEvents was seen to repeat
++/// the flag for up to 30 seconds.
++const REMEMBER_CREATIONS: Duration = Duration::from_secs(60);
++
++/// The creations that were reported lately.
++///
++/// The flags of an FSEvents event are not only about the latest change. For some time after a file
++/// is created, each event for it says so again. This tells those from new files.
++#[derive(Debug, Default)]
++struct ReportedCreations {
++    recent: BTreeSet<PathBuf>,
++    /// Those from before `since`, which are forgotten next.
++    older: BTreeSet<PathBuf>,
++    since: Option<Instant>,
++    /// Whether renames are reported. If not, a file that replaces a renamed one is created.
++    with_renames: bool,
++}
++
++impl ReportedCreations {
++    /// Takes out the created flag if the creation was already reported. `exists` tells whether there
++    /// is something at `path` now.
++    fn filter(
++        &mut self,
++        path: &Path,
++        flags: &mut StreamFlags,
++        now: Instant,
++        exists: impl FnOnce() -> bool,
++    ) {
++        if flags.intersects(StreamFlags::MUST_SCAN_SUBDIRS | StreamFlags::ROOT_CHANGED) {
++            // Something else can be at any of the paths, without an event that says so.
++            self.recent.clear();
++            self.older.clear();
++        }
++        let created = flags.contains(StreamFlags::ITEM_CREATED);
++        if !created && self.recent.is_empty() && self.older.is_empty() {
++            return;
++        }
++        if self
++            .since
++            .is_none_or(|since| now.saturating_duration_since(since) >= REMEMBER_CREATIONS)
++        {
++            self.older = std::mem::take(&mut self.recent);
++            self.since = Some(now);
++        }
++
++        let known = self.recent.contains(path) || self.older.contains(path);
++        let moved = flags.intersects(StreamFlags::ITEM_REMOVED | StreamFlags::ITEM_RENAMED);
++        if moved && !flags.contains(StreamFlags::IS_FILE) {
++            // Another directory can have taken its place, with other entries.
++            self.forget(path);
++        }
++        let removed = flags.contains(StreamFlags::ITEM_REMOVED);
++        let exists = !moved || ((created || known) && exists());
++        if removed || !exists {
++            // What comes next at this path is new, also if it's already there.
++            self.recent.remove(path);
++            self.older.remove(path);
++        } else if created {
++            self.recent.insert(path.to_path_buf());
++        }
++        if moved && exists && (removed || !self.with_renames) {
++            // It was gone in between. This may be about what is there now.
++            return;
++        }
++        if known {
++            flags.remove(StreamFlags::ITEM_CREATED);
++        }
++    }
++
++    /// Forgets `path`, and what is in it.
++    fn forget(&mut self, path: &Path) {
++        for paths in [&mut self.recent, &mut self.older] {
++            let below: Vec<_> = paths
++                .range::<Path, _>((Bound::Included(path), Bound::Unbounded))
++                .take_while(|known| known.starts_with(path))
++                .cloned()
++                .collect();
++            for known in below {
++                paths.remove(&known);
++            }
++        }
++    }
++}
++
+ struct StreamContextInfo {
+     event_handler: Arc<Mutex<dyn EventHandler>>,
+     recursive_info: Arc<Mutex<HashMap<PathBuf, WatchInfo>>>,
+     event_kinds: EventKindMask,
++    /// Only locked by the callback. A replacement stream begins with none, because paths can be
++    /// watched again after they changed.
++    creations: Mutex<ReportedCreations>,
+     stop_flag: Arc<AtomicBool>,
+ }
+ 
+@@ -953,6 +1044,10 @@ impl FsEventWatcher {
+             event_handler: self.event_handler.clone(),
+             recursive_info: recursive_info.clone(),
+             event_kinds: self.event_kinds,
++            creations: Mutex::new(ReportedCreations {
++                with_renames: self.event_kinds.intersects(EventKindMask::MODIFY_NAME),
++                ..Default::default()
++            }),
+             stop_flag: stop_flag.clone(),
+         }));
+ 
+@@ -1298,7 +1393,7 @@ unsafe fn callback_impl(
+ 
+         // SAFETY: FSEvents provides `num_events` flags, and `p` is within that range.
+         let raw_flag = unsafe { *event_flags.as_ptr().add(p) };
+-        let flag = StreamFlags::from_bits_truncate(raw_flag);
++        let mut flag = StreamFlags::from_bits_truncate(raw_flag);
+         let unknown_bits = raw_flag & !StreamFlags::all().bits();
+         if unknown_bits != 0 {
+             // `FSEventStreamEventFlags` is an extensible bitfield; tolerate future flags.
+@@ -1348,15 +1443,24 @@ unsafe fn callback_impl(
+             }
+             continue;
+         };
+-        let translated_count = translated_event_count(&flag, true);
+-        if translated_count == 0 {
+-            continue;
+-        }
+         // Most FSEvents flags produce one Event; move the reported path in that case.
+         let mut event_path = Some(reported_path(watch_path, &watch_info.reported_path, path));
+         let user_data = watch_info.user_data;
+         // Do not hold the watch information lock while invoking user code.
+         drop(recursive_info);
++
++        if event_kinds.intersects(EventKindMask::CREATE) {
++            info.creations
++                .lock()
++                .unwrap_or_else(|poisoned| poisoned.into_inner())
++                .filter(path, &mut flag, Instant::now(), || {
++                    path.symlink_metadata().is_ok()
++                });
++        }
++        let translated_count = translated_event_count(&flag, true);
++        if translated_count == 0 {
++            continue;
++        }
+         let single_translated_event = translated_count == 1;
+ 
+         log::trace!("FSEvent: path = `{}`, flag = {:?}", path.display(), flag);
+@@ -2823,6 +2927,148 @@ mod tests {
+         );
+     }
+ 
++    const FILE: StreamFlags = StreamFlags::IS_FILE;
++    const DIR: StreamFlags = StreamFlags::IS_DIR;
++    const CREATED: StreamFlags = StreamFlags::ITEM_CREATED;
++    const MODIFIED: StreamFlags = StreamFlags::ITEM_MODIFIED;
++    const REMOVED: StreamFlags = StreamFlags::ITEM_REMOVED;
++    const RENAMED: StreamFlags = StreamFlags::ITEM_RENAMED;
++
++    struct Creations(ReportedCreations, Instant);
++
++    impl Creations {
++        fn new() -> Self {
++            let reported = ReportedCreations {
++                with_renames: true,
++                ..Default::default()
++            };
++            Self(reported, Instant::now())
++        }
++
++        /// Whether an event with these flags still says that `path` was created.
++        fn creates(&mut self, path: &str, flags: &[StreamFlags], exists: bool) -> bool {
++            let mut flags = StreamFlags::from_bits_truncate(
++                flags.iter().fold(0, |all, flag| all | flag.bits()),
++            );
++            let other = flags.bits() & !CREATED.bits();
++            self.0
++                .filter(Path::new(path), &mut flags, self.1, || exists);
++            assert_eq!(flags.bits() & !CREATED.bits(), other);
++            flags.contains(CREATED)
++        }
++    }
++
++    #[test]
++    fn a_creation_is_reported_once() {
++        let mut creations = Creations::new();
++        assert!(creations.creates("/a", &[FILE, CREATED], true));
++        assert!(!creations.creates("/a", &[FILE, CREATED, MODIFIED], true));
++        assert!(creations.creates("/b", &[FILE, CREATED, MODIFIED], true));
++        // The removal repeats it as well.
++        assert!(!creations.creates("/a", &[FILE, CREATED, MODIFIED, REMOVED], false));
++        assert!(creations.creates("/a", &[FILE, CREATED], true));
++    }
++
++    #[test]
++    fn a_short_life_is_reported_whole() {
++        let mut creations = Creations::new();
++        assert!(creations.creates("/a", &[FILE, CREATED, REMOVED], false));
++        assert!(creations.creates("/a", &[FILE, CREATED], true));
++        // The same file can be linked again.
++        assert!(creations.creates("/a", &[FILE, CREATED, REMOVED], true));
++    }
++
++    #[test]
++    fn what_replaces_a_removed_file_is_created() {
++        // The new file is already there when the removal of the old one is handled.
++        let mut creations = Creations::new();
++        assert!(creations.creates("/a", &[FILE, CREATED], true));
++        creations.creates("/a", &[FILE, CREATED, REMOVED], true);
++        assert!(creations.creates("/a", &[DIR, CREATED], true));
++        assert!(!creations.creates("/a", &[DIR, CREATED], true));
++    }
++
++    #[test]
++    fn a_renamed_file_can_be_created_again() {
++        let mut creations = Creations::new();
++        assert!(creations.creates("/a", &[FILE, CREATED], true));
++        assert!(!creations.creates("/a", &[FILE, CREATED, RENAMED], false));
++        assert!(creations.creates("/a", &[FILE, CREATED], true));
++        assert!(!creations.creates("/a", &[FILE, CREATED, RENAMED], true));
++
++        // The rename doesn't tell somebody who doesn't get it that another file is there.
++        creations.0.with_renames = false;
++        assert!(creations.creates("/a", &[FILE, CREATED, RENAMED], true));
++    }
++
++    #[test]
++    fn entries_of_a_directory_that_went_can_be_created_again() {
++        for (flags, exists) in [([CREATED, RENAMED], true), ([CREATED, REMOVED], false)] {
++            let mut creations = Creations::new();
++            assert!(creations.creates("/d", &[DIR, CREATED], true));
++            assert!(creations.creates("/d/a", &[FILE, CREATED], true));
++            assert!(creations.creates("/da", &[FILE, CREATED], true));
++            assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
++            assert!(creations.creates("/d/a", &[FILE, CREATED], true));
++            assert!(!creations.creates("/da", &[FILE, CREATED], true));
++        }
++    }
++
++    #[test]
++    fn creations_are_forgotten() {
++        let mut creations = Creations::new();
++        assert!(creations.creates("/a", &[FILE, CREATED], true));
++        creations.1 += REMEMBER_CREATIONS;
++        assert!(!creations.creates("/a", &[FILE, CREATED], true));
++        creations.1 += REMEMBER_CREATIONS;
++        assert!(creations.creates("/b", &[FILE, CREATED], true));
++        creations.1 += REMEMBER_CREATIONS;
++        assert!(!creations.creates("/x", &[FILE, MODIFIED], true));
++        assert_eq!(creations.0.recent.len() + creations.0.older.len(), 1);
++
++        assert!(!creations.creates("/", &[StreamFlags::MUST_SCAN_SUBDIRS], true));
++        assert!(creations.creates("/b", &[FILE, CREATED], true));
++    }
++
++    #[test]
++    fn edits_of_a_new_file_do_not_create_it_again() {
++        let tmpdir = testdir();
++        let path = tmpdir.path().join("entry");
++        let (sender, receiver) = std::sync::mpsc::channel();
++        let mut watcher = FsEventWatcher::new(sender, Default::default()).expect("watcher");
++        watcher
++            .watch(tmpdir.path(), RecursiveMode::Recursive)
++            .expect("watch");
++
++        let pause = || std::thread::sleep(Duration::from_millis(500));
++        let write = || std::fs::write(&path, b"123").expect("write");
++        for _ in 0..3 {
++            write();
++            pause();
++        }
++        std::fs::remove_file(&path).expect("remove");
++        pause();
++        write();
++        pause();
++        drop(watcher);
++
++        let kinds: Vec<_> = receiver
++            .iter()
++            .map(|event| event.expect("event"))
++            .filter(|event| event.paths == [path.clone()])
++            .map(|event| event.kind)
++            .filter(|kind| kind.is_create() || kind.is_remove())
++            .collect();
++        assert_eq!(
++            kinds,
++            [
++                EventKind::Create(CreateKind::File),
++                EventKind::Remove(RemoveKind::File),
++                EventKind::Create(CreateKind::File),
++            ]
++        );
++    }
++
+     #[test]
+     fn translate_flags_does_not_override_existing_info() {
+         let evs = translate_flags(
+-- 
+2.43.0
+

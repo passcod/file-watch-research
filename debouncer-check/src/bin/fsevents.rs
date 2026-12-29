@@ -34,6 +34,8 @@ enum Then {
 struct Outcome {
     raw: bool,
     debounced: bool,
+    /// Something that was known was created again.
+    again: bool,
     log: Vec<String>,
 }
 
@@ -57,7 +59,7 @@ fn run(
         assert!(daemon.apply(&op));
     }
     // The service saw these too, before Notify was watching.
-    daemon.deliver();
+    daemon.watch();
 
     let mut raw = Follower::new();
     let mut debounced = Follower::new();
@@ -102,6 +104,7 @@ fn run(
         }
     }
     let tree = disk::list(root);
+    let again = raw.again > 0;
     let (raw, debounced) = (raw.told(&moved), debounced.told(&moved));
     if logging {
         log.push(format!("raw: {}", difference(root, &raw, &tree)));
@@ -109,6 +112,7 @@ fn run(
     Some(Outcome {
         raw: raw == tree,
         debounced: debounced == tree,
+        again,
         log,
     })
 }
@@ -120,6 +124,7 @@ struct Totals {
     cases: u64,
     raw: u64,
     debounced: u64,
+    again: u64,
     first: Option<Failure>,
     /// Those that only the debouncer got wrong.
     late: Vec<Failure>,
@@ -138,6 +143,7 @@ fn search(
         steps.push((op.clone(), Then::Deliver));
         if let Some(outcome) = run(policy, translation, start, steps, false) {
             totals.cases += 1;
+            totals.again += u64::from(outcome.again);
             if outcome.raw && !outcome.debounced {
                 totals.debounced += 1;
                 totals.late.push((start.to_vec(), steps.clone()));
@@ -300,8 +306,8 @@ fn main() {
     }
     println!("Up to {length} operations. Wrong before the debouncer, and only after it:\n");
     println!(
-        "{:<30} {:>9}  {:>17}  {:>17}",
-        "service", "cases", "Notify", "existence checked"
+        "{:<30} {:>9}  {:>17}  {:>17}  {:>13}",
+        "service", "cases", "Notify", "existence checked", "created again"
     );
     let mut examples = vec![];
     for (name, policy) in policies {
@@ -332,6 +338,7 @@ fn main() {
                     totals.cases += part.cases;
                     totals.raw += part.raw;
                     totals.debounced += part.debounced;
+                    totals.again += part.again;
                     totals.late.extend(part.late);
                     let size = |failure: &Failure| (failure.1.len(), failure.0.len());
                     if part.first.as_ref().is_some_and(|new| {
@@ -351,8 +358,13 @@ fn main() {
             totals
         });
         println!(
-            "{name:<30} {:>9}  {:>8} {:>8}  {:>8} {:>8}",
-            notify.cases, notify.raw, notify.debounced, checked.raw, checked.debounced
+            "{name:<30} {:>9}  {:>8} {:>8}  {:>8} {:>8}  {:>13}",
+            notify.cases,
+            notify.raw,
+            notify.debounced,
+            checked.raw,
+            checked.debounced,
+            notify.again
         );
     }
     if show {

@@ -3,7 +3,7 @@ name: fsevents-flags
 on:
   push:
     branches: [main]
-    paths: [fsevents-flags/**, '!fsevents-flags/**.md', .github/workflows/fsevents-flags.yml]
+    paths: [fsevents-flags/**, '!fsevents-flags/**.md', handoffs/notify-fsevents-repeated-creations/*.patch, .github/workflows/fsevents-flags.yml]
   workflow_dispatch:
 
 permissions:
@@ -41,8 +41,60 @@ jobs:
           name: ${{ matrix.os }}
           path: out
 
+  # Notify with the patch, against what is random in notify-fuzz.
+  patched:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: notify-fuzz
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: notify-fuzz
+      - name: Use Notify with the patch
+        run: |
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
+          git -C "$RUNNER_TEMP/notify" checkout -q 69fda31
+          git -C "$RUNNER_TEMP/notify" apply "$GITHUB_WORKSPACE"/handoffs/notify-fsevents-repeated-creations/repeated-creations.patch
+          {
+            echo; echo '[patch."https://github.com/notify-rs/notify"]'
+            for crate in notify notify-types notify-debouncer-full file-id; do
+              echo "$crate = { path = \"$RUNNER_TEMP/notify/$crate\" }"
+            done
+          } >> Cargo.toml
+          mkdir -p ../out
+      - name: Tests
+        run: |
+          out=$PWD/../out/patched-tests.txt
+          cd "$RUNNER_TEMP/notify"
+          cargo clippy -p notify --all-targets >"$out" 2>&1 || true
+          cargo test -p notify --lib >>"$out" 2>&1 || true
+          cargo test -p notify-debouncer-full >>"$out" 2>&1 || true
+      - name: Run
+        run: |
+          cargo build --release >../out/patched-build.txt 2>&1 || exit 0
+          bin=target/release
+          {
+            "$bin/probe"
+            "$bin/real" --runs 300 --no-renames --show 3 --show-repeated
+            "$bin/real" --runs 300 --show 3 --show-repeated
+            "$bin/real" --runs 300 --outside --show 3 --show-repeated
+            "$bin/real" --runs 200 --pace 3000 --show 3 --show-repeated
+            "$bin/real" --runs 300 --debounce 50 --show 6
+          } >../out/patched-real.txt 2>&1 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: patched
+          path: out
+
   save:
-    needs: act
+    needs: [act, patched]
     if: always()
     runs-on: ubuntu-latest
     permissions:

@@ -33,7 +33,7 @@ fn main() {
                 assert!(daemon.apply(op));
             }
             // Notify wasn't watching yet, but the service was.
-            daemon.deliver();
+            daemon.watch();
             let mut model = vec![];
             for op in &then {
                 assert!(daemon.apply(op));

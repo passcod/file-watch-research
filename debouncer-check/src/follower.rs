@@ -13,6 +13,8 @@ pub struct Follower {
     /// Entries which were reported before their directory.
     pub early: usize,
     pub events: u64,
+    /// Creations of what was already known to exist.
+    pub again: u64,
     /// Only known because a new directory was read. See `told`.
     read: Tree,
 }
@@ -23,6 +25,7 @@ impl Follower {
             tree: disk::list(Path::new(disk::ROOT)),
             early: 0,
             events: 0,
+            again: 0,
             read: Tree::new(),
         }
     }
@@ -68,6 +71,7 @@ impl Follower {
     }
 
     fn create(&mut self, path: &Path) {
+        self.again += u64::from(self.tree.contains(path) && !self.read.contains(path));
         self.insert(path);
         // Nothing is below a file.
         for path in disk::list(path) {
