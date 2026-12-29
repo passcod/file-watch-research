@@ -76,7 +76,7 @@ From [`interleave`](../interleave), [`notify-fuzz`](../notify-fuzz), [`sync-chec
 | --- | --- | --- | --- | --- |
 | C1 | No: renames, [patch](../handoffs/notify-rename-paths), and changes to new directories, [patch](../handoffs/notify-watch-before-telling) | Nearly: [hard links](../handoffs/notify-fsevents-removal) | Nearly: [files watched in another case](../handoffs/notify-windows-file-case) | No, [patch](../handoffs/notify-kqueue-new-entries) |
 | C2 | Yes | Yes | Yes | Yes |
-| C3 | Yes | Yes | Yes | No, if [watches overlap](../interleave#results) |
+| C3 | Yes | Yes | Yes | Nearly: something made [while an overlapping watch is added](../interleave#results) |
 | C4 | No: #1152, and [watched too late](../handoffs/notify-watch-before-telling) | Yes | Yes | No, [patch](../handoffs/notify-kqueue-new-entries) |
 | C5 | No: directories from then are never watched, [patch](../handoffs/notify-watch-before-telling) | Yes | Yes | Not needed: it looks for itself |
 | C6 | Yes, but see below | Doesn't apply | Not tested | Yes, but see below |

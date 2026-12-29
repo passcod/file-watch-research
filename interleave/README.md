@@ -46,10 +46,11 @@ three. The `results` branch has the full output.
 
 Not fixed:
 
-- **kqueue, with watches that overlap:** while Notify adds a watch, it takes on everything new that it finds. If
-  a recursive watch covers that as well, it never reports it. That's against C3. And if a new directory is
-  watched by itself, not recursively, and then unwatched, the recursive watch above doesn't cover its
-  contents any more. 98 of 5,478 sequences miss files, and on inotify none do.
+- **kqueue, with watches that overlap:** while Notify adds a watch, it takes on what it finds. If something is
+  created during that very call, and a recursive watch covers it as well, that one never reports it. If it's a new
+  directory that is watched not recursively, and then unwatched, the recursive watch doesn't cover its contents
+  any more. That's against C3, in 98 of 5,478 sequences on the fake, and in none on inotify. It's rare: on a real Mac,
+  something made right *before* the call was reported 60 of 60 times ([`overlap`](overlap)).
 - **kqueue, a ghost:** a path is reported as renamed away, something new is there when the program looks, and it's
   gone before Notify looks. Then only the directory above is said to have changed. It takes three changes within
   about 100 µs, and Notify can't know what the program saw.
