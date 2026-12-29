@@ -1,0 +1,26 @@
+
+1. Create a file each second, and edit all the earlier ones each second.
+  last said at  29 s: files made at 0 to 28 s (29)
+  last said at  41 s: files made at 29 to 40 s (12)
+  last said at  44 s: files made at 41 to 43 s (3)
+  last said at  46 s: files made at 44 to 45 s (2)
+  last said at  48 s: files made at 46 to 47 s (2)
+  last said at  49 s: files made at 48 to 49 s (2)
+  last said at  51 s: files made at 50 to 50 s (1)
+  last said at  52 s: files made at 51 to 51 s (1)
+  last said at  82 s: files made at 52 to 81 s (30)
+  last said at 112 s: files made at 82 to 111 s (30)
+  last said at 130 s: files made at 112 to 129 s (18)
+
+2. The same with 200 other new files each second.
+  last said at  11 s: files made at 0 to 10 s (11)
+  last said at  31 s: files made at 11 to 30 s (20)
+  last said at  51 s: files made at 31 to 50 s (20)
+  last said at  60 s: files made at 51 to 59 s (9)
+
+3. Edit files after a quiet minute. When does the event come?
+  after 20 quiet seconds: ['modified after 1.02 s'], all: [('modified', '0')]
+  after 61 quiet seconds: ['modified after 0.93 s'], all: [('modified', '1')]
+  after 61 quiet seconds: ['modified after 1.52 s'], all: [('modified', '2')]
+  after 100 quiet seconds: ['modified after 0.08 s'], all: [('modified', '3')]
+  still running: True
