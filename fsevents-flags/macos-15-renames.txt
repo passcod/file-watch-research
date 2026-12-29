@@ -3,135 +3,136 @@
 === APFS ===
 
 one rename:
-  1798559284.426    3575672 b'/a'                        renamed                            gone
-  1798559284.426    3575672 b'/b'                        renamed                            here
+  1798560276.317    3575636 b'/a'                        created+renamed+modified           gone
+  1798560276.317    3575636 b'/b'                        renamed                            here
 
 a new file, then renamed at once:
-  1798559291.557    3575733 b'/a'                        created+renamed+modified           gone
-  1798559291.557    3575733 b'/b'                        renamed                            here
+  1798560283.490    3575647 b'/a'                        created+renamed+modified           gone
+  1798560283.490    3575647 b'/b'                        renamed                            here
 
 renamed twice at once:
-  1798559298.757    3575736 b'/a'                        created+renamed+modified           gone
-  1798559298.757    3575736 b'/b'                        renamed                            gone
-  1798559298.757    3575736 b'/c'                        renamed                            here
+  1798560290.684    3575682 b'/a'                        created+renamed+modified           gone
+  1798560290.684    3575682 b'/b'                        renamed                            gone
+  1798560290.684    3575682 b'/c'                        renamed                            here
 
 renamed twice, 1 s apart:
-  1798559305.894    3575770 b'/a'                        created+renamed+modified           gone
-  1798559305.894    3575770 b'/b'                        renamed                            gone
-  1798559306.917    3575770 b'/b'                        renamed                            gone
-  1798559306.917    3575770 b'/c'                        renamed                            here
+  1798560297.828    3575689 b'/a'                        renamed                            gone
+  1798560297.828    3575689 b'/b'                        renamed                            gone
+  1798560298.874    3575689 b'/b'                        renamed                            gone
+  1798560298.874    3575689 b'/c'                        renamed                            here
 
 there and back at once:
-  1798559315.057    3575780 b'/b'                        renamed                            gone
-  1798559315.057    3575780 b'/a'                        created+renamed+modified           here
+  1798560307.053    3575726 b'/b'                        renamed                            gone
+  1798560307.053    3575726 b'/a'                        created+renamed+modified           here
 
 there and back, 1 s apart:
-  1798559322.285    3575968 b'/a'                        created+renamed+modified           here
-  1798559322.285    3575968 b'/b'                        renamed                            gone
-  1798559323.360    3575968 b'/b'                        renamed                            gone
-  1798559323.360    3575968 b'/a'                        created+renamed+modified           here
+  1798560314.147    3575915 b'/a'                        created+renamed+modified           here
+  1798560314.147    3575915 b'/b'                        renamed                            gone
+  1798560315.211    3575915 b'/b'                        renamed                            gone
+  1798560315.211    3575915 b'/a'                        created+renamed+modified           here
 
 renamed, then written 1 s later:
-  1798559331.557    3575978 b'/a'                        renamed                            gone
-  1798559331.557    3575978 b'/b'                        renamed                            here
-  1798559332.579    3575978 b'/b'                        renamed+modified                   here
+  1798560323.434    3575950 b'/a'                        created+renamed+modified           gone
+  1798560323.434    3575950 b'/b'                        renamed                            here
+  1798560324.493    3575950 b'/b'                        renamed+modified                   here
 
 over another:
-  1798559340.695    3576229 b'/a'                        created+renamed+modified           gone
-  1798559340.695    3576229 b'/b'                        renamed                            here
-  1798559340.695    3576230 b'/b'                        created+renamed+modified           other
+  1798560332.684    3576267 b'/a'                        created+renamed+modified           gone
+  1798560332.684    3576267 b'/b'                        renamed                            here
+  1798560332.684    3576268 b'/b'                        created+renamed+modified           other
 
 saved safely, three times:
-  1798559347.772    3576514 b'/t'                        created+modified                   gone
-  1798559348.107    3576514 b'/t'                        created+renamed+modified           gone
-  1798559348.107    3576514 b'/a'                        renamed                            other
-  1798559348.107    3576352 b'/a'                        created+renamed+modified           other
-  1798559348.482    3576515 b'/t'                        created+modified                   gone
-  1798559348.794    3576515 b'/t'                        created+renamed+modified           gone
-  1798559348.794    3576515 b'/a'                        renamed                            other
-  1798559348.794    3576514 b'/a'                        renamed                            other
-  1798559349.105    3576516 b'/t'                        created+modified                   gone
-  1798559349.447    3576516 b'/t'                        created+renamed+modified           gone
-  1798559349.447    3576516 b'/a'                        renamed                            here
-  1798559349.447    3576515 b'/a'                        renamed                            other
+  1798560339.802    3576461 b'/t'                        created+modified                   gone
+  1798560340.121    3576461 b'/t'                        created+renamed+modified           gone
+  1798560340.121    3576461 b'/a'                        renamed                            other
+  1798560340.121    3576458 b'/a'                        created+renamed+modified           other
+  1798560340.457    3576462 b'/t'                        created+modified                   gone
+  1798560340.813    3576462 b'/t'                        created+renamed+modified           gone
+  1798560340.813    3576462 b'/a'                        renamed                            other
+  1798560340.813    3576461 b'/a'                        renamed                            other
+  1798560341.178    3576463 b'/t'                        created+modified                   gone
+  1798560341.532    3576463 b'/t'                        created+renamed+modified           gone
+  1798560341.532    3576463 b'/a'                        renamed                            here
+  1798560341.532    3576462 b'/a'                        renamed                            other
 
 renamed, and another made at the old path:
-  1798559356.972    3576520 b'/a'                        created+renamed+modified           other
-  1798559356.972    3576520 b'/b'                        renamed                            here
-  1798559356.972    3576526 b'/a'                        created+modified                   here
+  1798560348.963    3576472 b'/a'                        created+renamed+modified           other
+  1798560348.963    3576472 b'/b'                        renamed                            here
+  1798560348.963    3576627 b'/a'                        created+modified                   here
 
 two swapped through a third:
-  1798559364.198    3576553 b'/a'                        created+renamed+modified           other
-  1798559364.198    3576554 b'/b'                        created+renamed+modified           other
-  1798559364.198    3576554 b'/a'                        renamed                            here
-  1798559364.198    3576553 b'/t'                        renamed                            gone
-  1798559364.198    3576553 b'/b'                        renamed                            here
+  1798560356.081    3576691 b'/a'                        created+renamed+modified           other
+  1798560356.081    3576692 b'/b'                        created+renamed+modified           other
+  1798560356.081    3576692 b'/a'                        renamed                            here
+  1798560356.081    3576691 b'/t'                        renamed                            gone
+  1798560356.081    3576691 b'/b'                        renamed                            here
 
 two swapped in one call:
-  1798559371.398    3577866 b'/b'                        renamed                            here
-  1798559371.398    3577867 b'/b'                        created+renamed+modified           other
-  1798559371.398    3577867 b'/a'                        renamed                            here
-  1798559371.398    3577866 b'/a'                        created+renamed+modified           other
+  1798560363.257    3576740 b'/b'                        renamed                            here
+  1798560363.257    3576741 b'/b'                        created+renamed+modified           other
+  1798560363.257    3576741 b'/a'                        renamed                            here
+  1798560363.257    3576740 b'/a'                        created+renamed+modified           other
 
 only its case:
-  1798559378.507    3578059 b'/a'                        created+renamed+modified           here, but its name is b'A'
-  1798559378.507    3578059 b'/A'                        renamed                            here
+  1798560370.400    3578163 b'/a'                        created+renamed+modified           here, but its name is b'A'
+  1798560370.400    3578163 b'/A'                        renamed                            here
 
 a directory's case:
-  1798559385.627    3578063 b'/d'                        created+renamed                    here, but its name is b'D'
-  1798559385.627    3578063 b'/D'                        renamed                            here
+  1798560377.530    3578252 b'/d'                        created+renamed                    here, but its name is b'D'
+  1798560377.530    3578252 b'/D'                        renamed                            here
 
 a directory:
-  1798559392.737    3578205 b'/d'                        renamed                            gone
-  1798559392.737    3578205 b'/e'                        renamed                            here
-  1798559393.758    3578207 b'/e/s/f'                    modified                           here
+  1798560384.747    3578273 b'/d'                        created+renamed                    gone
+  1798560384.747    3578273 b'/e'                        renamed                            here
+  1798560385.823    3578275 b'/e/s/f'                    modified                           here
 
 a new directory and its content:
-  1798559401.885    3578324 b'/d'                        created                            gone
-  1798559401.885    3578325 b'/d/s'                      created                            gone
-  1798559401.885    3578326 b'/d/s/f'                    created+modified                   gone
-  1798559402.915    3578324 b'/d'                        created+renamed                    gone
-  1798559402.915    3578324 b'/e'                        renamed                            here
-  1798559403.992    3578326 b'/e/s/f'                    modified                           here
+  1798560393.912    3578295 b'/d'                        created                            gone
+  1798560393.912    3578296 b'/d/s'                      created                            gone
+  1798560393.912    3578297 b'/d/s/f'                    created+modified                   gone
+  1798560394.979    3578295 b'/d'                        created+renamed                    gone
+  1798560394.979    3578295 b'/e'                        renamed                            here
+  1798560396.020    3578297 b'/e/s/f'                    modified                           here
 
 moved out:
-  1798559411.073    3578336 b'/a'                        created+renamed+modified           gone
+  1798560403.136    3578304 b'/a'                        created+renamed+modified           gone
 
 moved in:
-  1798559418.216    3578339 b'/a'                        renamed                            here
+  1798560410.359    3578321 b'/a'                        renamed                            here
 
 a second link:
-  1798559425.323    3578353 b'/b'                        created+hardlink                   here
-  1798559425.323    3578351 b'.'                         created+inode                      here
+  1798560417.504    3578324 b'/b'                        created+hardlink                   here
+  1798560417.504    3578322 b'.'                         inode                              here
 
 one of two links renamed:
-  1798559432.406    3578361 b'/a'                        created+renamed+modified+hardlink  gone
-  1798559432.406    3578361 b'/c'                        renamed+hardlink                   here
+  1798560424.669    3578336 b'/a'                        created+renamed+modified+hardlink  gone
+  1798560424.669    3578336 b'/c'                        renamed+hardlink                   here
 
 one of two links removed:
-  1798559439.560    3578382 b'/a'                        created+removed+modified+hardlink  gone
+  1798560431.824    3578342 b'/a'                        created+removed+modified+hardlink  gone
 
 one of two links removed, and linked again:
-  1798559446.731    3578399 b'/a'                        created+removed+modified+hardlink  here
-  1798559446.731    3578397 b'.'                         created+inode                      here
+  1798560439.037    3578350 b'/a'                        created+removed+modified+hardlink  here
+  1798560439.037    3578348 b'.'                         created+inode                      here
 
 an accent in one piece:
-  1798559453.893    3578425 b'/\xc3\xa9'                 created+renamed+modified           gone
-  1798559453.893    3578425 b'/x\xc3\xa9'                renamed                            here
+  1798560446.206    3578371 b'/\xc3\xa9'                 created+renamed+modified           gone
+  1798560446.206    3578371 b'/y\xc3\xa9'                renamed                            here
 
 an accent in two pieces:
-  1798559461.045    3578429 b'/e\xcc\x81'                created+renamed+modified           gone
-  1798559461.045    3578429 b'/xe\xcc\x81'               renamed                            here
+  1798560453.403    3578374 b'/e\xcc\x81'                created+renamed+modified           gone
+  1798560453.403    3578374 b'/xe\xcc\x81'               renamed                            here
 
 an accent, from one piece to two:
-  1798559468.311    3578435 b'/\xc3\xa9'                 created+renamed+modified           here, but its name is b'e\xcc\x81'
-  1798559468.311    3578435 b'/e\xcc\x81'                renamed                            here
+  1798560460.550    3578397 b'/\xc3\xa9'                 created+renamed+modified           here, but its name is b'e\xcc\x81'
+  1798560460.550    3578397 b'/e\xcc\x81'                renamed                            here
+
 
 not UTF-8: not possible here ([Errno 92] Illegal byte sequence: b'/tmp/renames/case/\xff\xfe')
 
 a symbolic link:
-  1798559475.502    3578454 b'/a'                        created+renamed                    gone
-  1798559475.502    3578454 b'/b'                        renamed                            here
+  1798560467.742    3578403 b'/a'                        created+renamed                    gone
+  1798560467.742    3578403 b'/b'                        renamed                            here
 
 200 renames at once: {'source first': 200, 'destination first': 0, 'one missing': 0}
 
@@ -139,136 +140,143 @@ a symbolic link:
 === HFS+ ===
 
 one rename:
-  1798559493.860         20 b'/a'                        created+renamed+modified           gone
-  1798559493.860         20 b'/b'                        renamed                            here
+  1798560486.094         20 b'/a'                        created+renamed+modified           gone
+  1798560486.094         20 b'/b'                        renamed                            here
 
 a new file, then renamed at once:
-  1798559500.925         23 b'/a'                        created+renamed+modified           gone
-  1798559500.925         23 b'/b'                        renamed                            here
+  1798560493.227         23 b'/a'                        created+renamed+modified           gone
+  1798560493.227         23 b'/b'                        renamed                            here
 
 renamed twice at once:
-  1798559508.050         26 b'/a'                        created+renamed+modified           gone
-  1798559508.050         26 b'/b'                        renamed                            gone
-  1798559508.050         26 b'/c'                        renamed                            here
+  1798560500.343         26 b'/a'                        created+renamed+modified           gone
+  1798560500.343         26 b'/b'                        renamed                            gone
+  1798560500.343         26 b'/c'                        renamed                            here
 
 renamed twice, 1 s apart:
-  1798559515.175         29 b'/a'                        created+renamed+modified           gone
-  1798559515.175         29 b'/b'                        renamed                            gone
-  1798559516.250         29 b'/b'                        renamed                            gone
-  1798559516.250         29 b'/c'                        renamed                            here
+  1798560507.564         29 b'/a'                        renamed                            gone
+  1798560507.564         29 b'/b'                        renamed                            gone
+  1798560508.643         29 b'/b'                        renamed                            gone
+  1798560508.643         29 b'/c'                        renamed                            here
 
 there and back at once:
-  1798559524.394         32 b'/b'                        renamed                            gone
-  1798559524.394         32 b'/a'                        created+renamed+modified           here
+  1798560516.772         32 b'/b'                        renamed                            gone
+  1798560516.772         32 b'/a'                        created+renamed+modified           here
 
 there and back, 1 s apart:
-  1798559531.654         35 b'/a'                        created+renamed+modified           here
-  1798559531.654         35 b'/b'                        renamed                            gone
-  1798559532.766         35 b'/b'                        renamed                            gone
-  1798559532.766         35 b'/a'                        created+renamed+modified           here
+  1798560523.937         35 b'/a'                        created+renamed+modified           here
+  1798560523.937         35 b'/b'                        renamed                            gone
+  1798560524.976         35 b'/b'                        renamed                            gone
+  1798560524.976         35 b'/a'                        created+renamed+modified           here
 
 renamed, then written 1 s later:
-  1798559541.019         38 b'/a'                        renamed                            gone
-  1798559541.019         38 b'/b'                        renamed                            here
-  1798559542.030         38 b'/b'                        renamed+modified                   here
+  1798560533.202         38 b'/a'                        created+renamed+modified           gone
+  1798560533.202         38 b'/b'                        renamed                            here
+  1798560534.297         38 b'/b'                        renamed+modified                   here
 
 over another:
-  1798559550.446         41 b'/a'                        created+renamed+modified           gone
-  1798559550.446         41 b'/b'                        renamed                            here
-  1798559550.446         42 b'/b'                        created+renamed+modified           other
+  1798560542.725         41 b'/a'                        created+renamed+modified           gone
+  1798560542.725         41 b'/b'                        renamed                            here
+  1798560542.725         42 b'/b'                        created+renamed+modified           other
 
 saved safely, three times:
-  1798559557.590         46 b'/t'                        created+modified                   gone
-  1798559557.941         46 b'/t'                        created+renamed+modified           gone
-  1798559557.941         46 b'/a'                        renamed                            other
-  1798559557.941         45 b'/a'                        created+renamed+modified           other
-  1798559558.382         47 b'/t'                        created+modified                   gone
-  1798559558.825         47 b'/t'                        created+renamed+modified           gone
-  1798559558.825         47 b'/a'                        renamed                            other
-  1798559558.825         46 b'/a'                        renamed                            other
-  1798559559.262         48 b'/t'                        created+modified                   gone
-  1798559559.562         48 b'/t'                        created+renamed+modified           gone
-  1798559559.562         48 b'/a'                        renamed                            here
-  1798559559.562         47 b'/a'                        renamed                            other
+  1798560549.968         46 b'/t'                        created+modified                   gone
+  1798560550.324         46 b'/t'                        created+renamed+modified           gone
+  1798560550.324         46 b'/a'                        renamed                            other
+  1798560550.324         45 b'/a'                        created+renamed+modified           other
+  1798560550.738         47 b'/t'                        created+modified                   gone
+  1798560551.076         47 b'/t'                        created+renamed+modified           gone
+  1798560551.076         47 b'/a'                        renamed                            other
+  1798560551.076         46 b'/a'                        renamed                            other
+  1798560551.490         48 b'/t'                        created+modified                   gone
+  1798560551.811         48 b'/t'                        created+renamed+modified           gone
+  1798560551.811         48 b'/a'                        renamed                            here
+  1798560551.811         47 b'/a'                        renamed                            other
 
 renamed, and another made at the old path:
-  1798559567.303         51 b'/a'                        created+renamed+modified           other
-  1798559567.303         51 b'/b'                        renamed                            here
-  1798559567.303         52 b'/a'                        created+modified                   here
+  1798560559.423         51 b'/a'                        created+renamed+modified           other
+  1798560559.423         51 b'/b'                        renamed                            here
+  1798560559.423         52 b'/a'                        created+modified                   here
 
 two swapped through a third:
-  1798559574.651         55 b'/a'                        created+renamed+modified           other
-  1798559574.651         56 b'/b'                        created+renamed+modified           other
-  1798559574.651         56 b'/a'                        renamed                            here
-  1798559574.651         55 b'/t'                        renamed                            gone
-  1798559574.651         55 b'/b'                        renamed                            here
+  1798560566.867         55 b'/a'                        renamed                            other
+  1798560566.867         56 b'/b'                        renamed                            other
+  1798560566.867         56 b'/a'                        renamed                            here
+  1798560566.867         55 b'/t'                        renamed                            gone
+  1798560566.867         55 b'/b'                        renamed                            here
 
 two swapped in one call:
   not possible here ([Errno 45] swap)
 
 only its case:
-  1798559589.223         63 b'/a'                        created+renamed+modified           here, but its name is b'A'
-  1798559589.223         63 b'/A'                        renamed                            here
+  1798560581.561         63 b'/a'                        created+renamed+modified           here, but its name is b'A'
+  1798560581.561         63 b'/A'                        renamed                            here
 
 a directory's case:
-  1798559596.402         66 b'/d'                        created+renamed                    here, but its name is b'D'
-  1798559596.402         66 b'/D'                        renamed                            here
+  1798560588.988         66 b'/d'                        created+renamed                    here, but its name is b'D'
+  1798560588.988         66 b'/D'                        renamed                            here
 
 a directory:
-  1798559603.775         71 b'/d'                        renamed                            gone
-  1798559603.775         71 b'/e'                        renamed                            here
-  1798559604.895         73 b'/e/s/f'                    modified                           here
+  1798560596.255         71 b'/d'                        created+renamed                    gone
+  1798560596.255         71 b'/e'                        renamed                            here
+  1798560597.335         73 b'/e/s/f'                    modified                           here
 
 a new directory and its content:
-  1798559613.383         76 b'/d'                        created                            gone
-  1798559613.383         77 b'/d/s'                      created                            gone
-  1798559613.383         78 b'/d/s/f'                    created+modified                   gone
-  1798559614.387         76 b'/d'                        created+renamed                    gone
-  1798559614.387         76 b'/e'                        renamed                            here
-  1798559615.410         78 b'/e/s/f'                    modified                           here
+  1798560605.633         76 b'/d'                        created                            gone
+  1798560605.633         77 b'/d/s'                      created                            gone
+  1798560605.633         78 b'/d/s/f'                    created+modified                   gone
+  1798560606.728         76 b'/d'                        created+renamed                    gone
+  1798560606.728         76 b'/e'                        renamed                            here
+  1798560607.734         78 b'/e/s/f'                    modified                           here
 
 moved out:
-  1798559622.763         81 b'/a'                        created+renamed+modified           gone
+  1798560614.934         81 b'/a'                        created+renamed+modified           gone
 
 moved in:
-  1798559630.141         84 b'/a'                        renamed                            here
+  1798560622.239         84 b'/a'                        renamed                            here
 
 a second link:
-  1798559637.463         87 b'/b'                        created+hardlink                   here
-  1798559637.463         85 b'.'                         created+inode                      here
+  1798560629.634         87 b'/b'                        created+hardlink                   here
+  1798560629.634         85 b'.'                         inode                              here
 
 one of two links renamed:
-  1798559644.767         92 b'/a'                        created+renamed+modified+hardlink  gone
-  1798559644.767         92 b'/c'                        renamed+hardlink                   here
+  1798560636.932         92 b'/a'                        created+renamed+modified+hardlink  gone
+  1798560636.932         92 b'/c'                        renamed+hardlink                   here
 
 one of two links removed:
-  1798559652.037         97 b'/a'                        created+removed+modified+hardlink  gone
+  1798560644.209         97 b'/a'                        created+removed+modified+hardlink  gone
 
 one of two links removed, and linked again:
-  1798559659.243        102 b'/a'                        created+removed+hardlink           here
-  1798559659.243        100 b'.'                         inode                              here
+  1798560651.507        102 b'/a'                        created+removed+modified+hardlink  here
+  1798560651.507        100 b'.'                         created+inode                      here
 
 an accent in one piece:
-  1798559666.555        108 b'/\xc3\xa9'                 renamed                            gone
-  1798559666.555        108 b'/x\xc3\xa9'                renamed                            here, but its name is b'xe\xcc\x81'
+  1798560658.687        108 b'/\xc3\xa9'                 renamed                            gone
+  1798560658.687        108 b'/y\xc3\xa9'                renamed                            here, but its name is b'ye\xcc\x81'
 
 an accent in two pieces:
-  1798559673.903        111 b'/e\xcc\x81'                created+renamed+modified           gone
-  1798559673.903        111 b'/xe\xcc\x81'               renamed                            here
+  1798560665.994        111 b'/e\xcc\x81'                created+renamed+modified           gone
+  1798560665.994        111 b'/xe\xcc\x81'               renamed                            here
 
 an accent, from one piece to two:
-  1798559681.299        114 b'/\xc3\xa9'                 renamed                            here, but its name is b'e\xcc\x81'
-  1798559681.299        114 b'/e\xcc\x81'                created+renamed+modified           here
+  1798560673.396        114 b'/\xc3\xa9'                 renamed                            here, but its name is b'e\xcc\x81'
+  1798560673.396        114 b'/e\xcc\x81'                created+renamed+modified           here
+
 
 not UTF-8:
-  1798559688.673        117 b'?'                         renamed                            gone
-  1798559688.673        117 b'?'                         renamed                            gone
+  no path (missing): {
+    fileID = 117;
+}
+  no path (missing): {
+    fileID = 117;
+}
+  1798560680.635        117 b'?'                         renamed                            gone
+  1798560680.635        117 b'?'                         renamed                            gone
   PATHS DIFFER: with IDs [b'?']
                   plain [b'/private/tmp/renames/case/x\xff', b'/private/tmp/renames/case/\xff\xfe']
 
 a symbolic link:
-  1798559695.886        120 b'/a'                        created+renamed                    gone
-  1798559695.886        120 b'/b'                        renamed                            here
+  1798560687.899        120 b'/a'                        renamed                            gone
+  1798560687.899        120 b'/b'                        renamed                            here
 
 200 renames at once: {'source first': 200, 'destination first': 0, 'one missing': 0}
 
@@ -276,133 +284,134 @@ a symbolic link:
 === APFS, case matters ===
 
 one rename:
-  1798559714.720         18 b'/a'                        created+renamed+modified           gone
-  1798559714.720         18 b'/b'                        renamed                            here
+  1798560706.810         18 b'/a'                        created+renamed+modified           gone
+  1798560706.810         18 b'/b'                        renamed                            here
 
 a new file, then renamed at once:
-  1798559721.972         21 b'/a'                        created+renamed+modified           gone
-  1798559721.972         21 b'/b'                        renamed                            here
+  1798560714.178         21 b'/a'                        created+renamed+modified           gone
+  1798560714.178         21 b'/b'                        renamed                            here
 
 renamed twice at once:
-  1798559729.274         24 b'/a'                        created+renamed+modified           gone
-  1798559729.274         24 b'/b'                        renamed                            gone
-  1798559729.274         24 b'/c'                        renamed                            here
+  1798560721.415         24 b'/a'                        created+renamed+modified           gone
+  1798560721.415         24 b'/b'                        renamed                            gone
+  1798560721.415         24 b'/c'                        renamed                            here
 
 renamed twice, 1 s apart:
-  1798559736.467         27 b'/a'                        created+renamed+modified           gone
-  1798559736.467         27 b'/b'                        renamed                            gone
-  1798559737.610         27 b'/b'                        renamed                            gone
-  1798559737.610         27 b'/c'                        renamed                            here
+  1798560728.675         27 b'/a'                        created+renamed+modified           gone
+  1798560728.675         27 b'/b'                        renamed                            gone
+  1798560729.825         27 b'/b'                        renamed                            gone
+  1798560729.825         27 b'/c'                        renamed                            here
 
 there and back at once:
-  1798559746.082         30 b'/b'                        renamed                            gone
-  1798559746.082         30 b'/a'                        created+renamed+modified           here
+  1798560738.069         30 b'/b'                        renamed                            gone
+  1798560738.069         30 b'/a'                        created+renamed+modified           here
 
 there and back, 1 s apart:
-  1798559753.401         33 b'/a'                        renamed                            here
-  1798559753.401         33 b'/b'                        renamed                            gone
-  1798559754.521         33 b'/b'                        renamed                            gone
-  1798559754.521         33 b'/a'                        renamed                            here
+  1798560745.275         33 b'/a'                        created+renamed+modified           here
+  1798560745.275         33 b'/b'                        renamed                            gone
+  1798560746.296         33 b'/b'                        renamed                            gone
+  1798560746.296         33 b'/a'                        created+renamed+modified           here
 
 renamed, then written 1 s later:
-  1798559762.887         36 b'/a'                        created+renamed+modified           gone
-  1798559762.887         36 b'/b'                        renamed                            here
-  1798559763.980         36 b'/b'                        renamed+modified                   here
+  1798560754.641         36 b'/a'                        created+renamed+modified           gone
+  1798560754.641         36 b'/b'                        renamed                            here
+  1798560755.675         36 b'/b'                        renamed+modified                   here
 
 over another:
-  1798559772.409         39 b'/a'                        created+renamed+modified           gone
-  1798559772.409         39 b'/b'                        renamed                            here
-  1798559772.409         40 b'/b'                        created+renamed+modified           other
+  1798560764.055         39 b'/a'                        created+renamed+modified           gone
+  1798560764.055         39 b'/b'                        renamed                            here
+  1798560764.055         40 b'/b'                        created+renamed+modified           other
 
 saved safely, three times:
-  1798559779.583         44 b'/t'                        created+modified                   gone
-  1798559779.910         44 b'/t'                        created+renamed+modified           gone
-  1798559779.910         44 b'/a'                        renamed                            other
-  1798559779.910         43 b'/a'                        renamed                            other
-  1798559780.262         45 b'/t'                        created+modified                   gone
-  1798559780.649         45 b'/t'                        created+renamed+modified           gone
-  1798559780.649         45 b'/a'                        renamed                            other
-  1798559780.649         44 b'/a'                        renamed                            other
-  1798559781.014         46 b'/t'                        created+modified                   gone
-  1798559781.387         46 b'/t'                        created+renamed+modified           gone
-  1798559781.387         46 b'/a'                        renamed                            here
-  1798559781.387         45 b'/a'                        renamed                            other
+  1798560771.297         44 b'/t'                        created+modified                   gone
+  1798560771.648         44 b'/t'                        created+renamed+modified           gone
+  1798560771.648         44 b'/a'                        renamed                            other
+  1798560771.648         43 b'/a'                        created+renamed+modified           other
+  1798560771.966         45 b'/t'                        created+modified                   gone
+  1798560772.367         45 b'/t'                        created+renamed+modified           gone
+  1798560772.367         45 b'/a'                        renamed                            other
+  1798560772.367         44 b'/a'                        renamed                            other
+  1798560772.803         46 b'/t'                        created+modified                   gone
+  1798560773.119         46 b'/t'                        created+renamed+modified           gone
+  1798560773.119         46 b'/a'                        renamed                            here
+  1798560773.119         45 b'/a'                        renamed                            other
 
 renamed, and another made at the old path:
-  1798559789.140         49 b'/a'                        created+renamed+modified           other
-  1798559789.140         49 b'/b'                        renamed                            here
-  1798559789.140         50 b'/a'                        created+modified                   here
+  1798560780.858         49 b'/a'                        renamed                            other
+  1798560780.858         49 b'/b'                        renamed                            here
+  1798560780.858         50 b'/a'                        created+modified                   here
 
 two swapped through a third:
-  1798559796.465         53 b'/a'                        created+renamed+modified           other
-  1798559796.465         54 b'/b'                        created+renamed+modified           other
-  1798559796.465         54 b'/a'                        renamed                            here
-  1798559796.465         53 b'/t'                        renamed                            gone
-  1798559796.465         53 b'/b'                        renamed                            here
+  1798560788.142         53 b'/a'                        created+renamed+modified           other
+  1798560788.142         54 b'/b'                        created+renamed+modified           other
+  1798560788.142         54 b'/a'                        renamed                            here
+  1798560788.142         53 b'/t'                        renamed                            gone
+  1798560788.142         53 b'/b'                        renamed                            here
 
 two swapped in one call:
-  1798559803.746         57 b'/b'                        renamed                            here
-  1798559803.746         58 b'/b'                        created+renamed+modified           other
-  1798559803.746         58 b'/a'                        renamed                            here
-  1798559803.746         57 b'/a'                        created+renamed+modified           other
+  1798560795.295         57 b'/b'                        renamed                            here
+  1798560795.295         58 b'/b'                        created+renamed+modified           other
+  1798560795.295         58 b'/a'                        renamed                            here
+  1798560795.295         57 b'/a'                        created+renamed+modified           other
 
 only its case:
-  1798559811.138         61 b'/a'                        renamed                            gone
-  1798559811.138         61 b'/A'                        renamed                            here
+  1798560802.705         61 b'/a'                        created+renamed+modified           gone
+  1798560802.705         61 b'/A'                        renamed                            here
 
 a directory's case:
-  1798559818.390         64 b'/d'                        created+renamed                    gone
-  1798559818.390         64 b'/D'                        renamed                            here
+  1798560810.082         64 b'/d'                        renamed                            gone
+  1798560810.082         64 b'/D'                        renamed                            here
 
 a directory:
-  1798559825.749         69 b'/d'                        created+renamed                    gone
-  1798559825.749         69 b'/e'                        renamed                            here
-  1798559826.822         71 b'/e/s/f'                    modified                           here
+  1798560817.536         69 b'/d'                        created+renamed                    gone
+  1798560817.536         69 b'/e'                        renamed                            here
+  1798560818.686         71 b'/e/s/f'                    modified                           here
 
 a new directory and its content:
-  1798559835.024         74 b'/d'                        created                            gone
-  1798559835.024         75 b'/d/s'                      created                            gone
-  1798559835.024         76 b'/d/s/f'                    created+modified                   gone
-  1798559836.065         74 b'/d'                        created+renamed                    gone
-  1798559836.065         74 b'/e'                        renamed                            here
-  1798559837.145         76 b'/e/s/f'                    modified                           here
+  1798560827.004         74 b'/d'                        created                            gone
+  1798560827.004         75 b'/d/s'                      created                            gone
+  1798560827.004         76 b'/d/s/f'                    created+modified                   gone
+  1798560828.158         74 b'/d'                        created+renamed                    gone
+  1798560828.158         74 b'/e'                        renamed                            here
+  1798560829.311         76 b'/e/s/f'                    modified                           here
 
 moved out:
-  1798559844.383         79 b'/a'                        renamed                            gone
+  1798560836.348         79 b'/a'                        renamed                            gone
 
 moved in:
-  1798559851.579         82 b'/a'                        renamed                            here
+  1798560843.687         82 b'/a'                        renamed                            here
 
 a second link:
-  1798559858.716         85 b'/b'                        created+hardlink                   here
-  1798559858.716         83 b'.'                         inode                              here
+  1798560850.888         85 b'/b'                        created+hardlink                   here
+  1798560850.888         83 b'.'                         created+inode                      here
 
 one of two links renamed:
-  1798559865.911         90 b'/a'                        created+renamed+modified+hardlink  gone
-  1798559865.911         90 b'/c'                        renamed+hardlink                   here
+  1798560858.248         90 b'/a'                        created+renamed+modified+hardlink  gone
+  1798560858.248         90 b'/c'                        renamed+hardlink                   here
 
 one of two links removed:
-  1798559873.143         95 b'/a'                        created+removed+modified+hardlink  gone
+  1798560865.433         95 b'/a'                        created+removed+modified+hardlink  gone
 
 one of two links removed, and linked again:
-  1798559880.308        100 b'/a'                        created+removed+modified+hardlink  here
-  1798559880.308         98 b'.'                         created+inode                      here
+  1798560872.671        100 b'/a'                        created+removed+modified+hardlink  here
+  1798560872.671         98 b'.'                         created+inode                      here
 
 an accent in one piece:
-  1798559887.615        106 b'/\xc3\xa9'                 renamed                            gone
-  1798559887.615        106 b'/x\xc3\xa9'                renamed                            here
+  1798560879.895        106 b'/\xc3\xa9'                 created+renamed+modified           gone
+  1798560879.895        106 b'/y\xc3\xa9'                renamed                            here
 
 an accent in two pieces:
-  1798559894.813        109 b'/e\xcc\x81'                created+renamed+modified           gone
-  1798559894.813        109 b'/xe\xcc\x81'               renamed                            here
+  1798560886.958        109 b'/e\xcc\x81'                created+renamed+modified           gone
+  1798560886.958        109 b'/xe\xcc\x81'               renamed                            here
 
 an accent, from one piece to two:
+
 
 not UTF-8: not possible here ([Errno 92] Illegal byte sequence: b'/tmp/renames/case/\xff\xfe')
 
 a symbolic link:
-  1798559909.502        117 b'/a'                        created+renamed                    gone
-  1798559909.502        117 b'/b'                        renamed                            here
+  1798560901.621        117 b'/a'                        renamed                            gone
+  1798560901.621        117 b'/b'                        renamed                            here
 
 200 renames at once: {'source first': 200, 'destination first': 0, 'one missing': 0}
 
@@ -410,100 +419,100 @@ a symbolic link:
 === exFAT ===
 
 one rename:
-  1798559928.561         -1 b'/a'                        created+renamed+modified           gone
-  1798559928.561         -1 b'/b'                        renamed                            other
+  1798560920.511         -1 b'/a'                        created+renamed+modified           gone
+  1798560920.511         -1 b'/b'                        renamed                            other
 
 a new file, then renamed at once:
-  1798559935.793         -2 b'/a'                        created+renamed+modified           gone
-  1798559935.793         -2 b'/b'                        renamed                            other
+  1798560928.012         -2 b'/a'                        created+renamed+modified           gone
+  1798560928.012         -2 b'/b'                        renamed                            other
 
 renamed twice at once:
-  1798559943.262         -3 b'/a'                        created+renamed+modified           gone
-  1798559943.262         -3 b'/b'                        renamed                            gone
-  1798559943.262         -3 b'/c'                        renamed                            other
+  1798560935.265         -3 b'/a'                        created+renamed+modified           gone
+  1798560935.265         -3 b'/b'                        renamed                            gone
+  1798560935.265         -3 b'/c'                        renamed                            other
 
 renamed twice, 1 s apart:
-  1798559950.672         -4 b'/a'                        renamed                            gone
-  1798559950.672         -4 b'/b'                        renamed                            gone
-  1798559951.787         -4 b'/b'                        renamed                            gone
-  1798559951.787         -4 b'/c'                        renamed                            other
+  1798560942.521         -4 b'/a'                        created+renamed+modified           gone
+  1798560942.521         -4 b'/b'                        renamed                            gone
+  1798560943.535         -4 b'/b'                        renamed                            gone
+  1798560943.535         -4 b'/c'                        renamed                            other
 
 there and back at once:
-  1798559960.304         -5 b'/b'                        renamed                            gone
-  1798559960.304         -5 b'/a'                        created+renamed+modified           other
+  1798560952.095         -5 b'/b'                        renamed                            gone
+  1798560952.095         -5 b'/a'                        created+renamed+modified           other
 
 there and back, 1 s apart:
-  1798559967.574         -6 b'/a'                        created+renamed+modified           other
-  1798559967.574         -6 b'/b'                        renamed                            gone
-  1798559968.679         -6 b'/b'                        renamed                            gone
-  1798559968.679         -6 b'/a'                        created+renamed+modified           other
+  1798560959.387         -6 b'/a'                        renamed                            other
+  1798560959.387         -6 b'/b'                        renamed                            gone
+  1798560960.544         -6 b'/b'                        renamed                            gone
+  1798560960.544         -6 b'/a'                        renamed                            other
 
 renamed, then written 1 s later:
-  1798559977.147         -7 b'/a'                        renamed                            gone
-  1798559977.147         -7 b'/b'                        renamed                            other
-  1798559978.215         -7 b'/b'                        renamed+modified                   other
+  1798560969.161         -7 b'/a'                        created+renamed+modified           gone
+  1798560969.161         -7 b'/b'                        renamed                            other
+  1798560970.316         -7 b'/b'                        renamed+modified                   other
 
 over another:
-  1798559986.671         -8 b'/a'                        created+renamed+modified           gone
-  1798559986.671         -8 b'/b'                        renamed                            other
-  1798559986.671         -9 b'/b'                        created+renamed+modified           other
+  1798560978.846         -8 b'/a'                        created+renamed+modified           gone
+  1798560978.846         -8 b'/b'                        renamed                            other
+  1798560978.846         -9 b'/b'                        created+renamed+modified           other
 
 saved safely, three times:
-  1798559993.933        -11 b'/t'                        created+modified                   gone
-  1798559994.397        -11 b'/t'                        created+renamed+modified           gone
-  1798559994.397        -11 b'/a'                        renamed                            other
-  1798559994.397        -10 b'/a'                        created+renamed+modified           other
-  1798559994.782        -12 b'/t'                        created+modified                   gone
-  1798559995.164        -12 b'/t'                        created+renamed+modified           gone
-  1798559995.164        -12 b'/a'                        renamed                            other
-  1798559995.164        -11 b'/a'                        renamed                            other
-  1798559995.522        -13 b'/t'                        created+modified                   gone
-  1798559995.974        -13 b'/t'                        created+renamed+modified           gone
-  1798559995.974        -13 b'/a'                        renamed                            other
-  1798559995.974        -12 b'/a'                        renamed                            other
+  1798560986.235        -11 b'/t'                        created+modified                   gone
+  1798560986.555        -11 b'/t'                        created+renamed+modified           gone
+  1798560986.555        -11 b'/a'                        renamed                            other
+  1798560986.555        -10 b'/a'                        created+renamed+modified           other
+  1798560987.007        -12 b'/t'                        created+modified                   gone
+  1798560987.415        -12 b'/t'                        created+renamed+modified           gone
+  1798560987.415        -12 b'/a'                        renamed                            other
+  1798560987.415        -11 b'/a'                        renamed                            other
+  1798560987.759        -13 b'/t'                        created+modified                   gone
+  1798560988.072        -13 b'/t'                        created+renamed+modified           gone
+  1798560988.072        -13 b'/a'                        renamed                            other
+  1798560988.072        -12 b'/a'                        renamed                            other
 
 renamed, and another made at the old path:
-  1798560003.767        -14 b'/a'                        created+renamed+modified           other
-  1798560003.767        -14 b'/b'                        renamed                            other
-  1798560003.767        -15 b'/a'                        created+modified                   other
+  1798560995.839        -14 b'/a'                        created+renamed+modified           other
+  1798560995.839        -14 b'/b'                        renamed                            other
+  1798560995.839        -15 b'/a'                        created+modified                   other
 
 two swapped through a third:
-  1798560011.142        -16 b'/a'                        created+renamed+modified           other
-  1798560011.142        -17 b'/b'                        created+renamed+modified           other
-  1798560011.142        -17 b'/a'                        renamed                            other
-  1798560011.142        -16 b'/t'                        renamed                            gone
-  1798560011.142        -16 b'/b'                        renamed                            other
+  1798561003.159        -16 b'/a'                        created+renamed+modified           other
+  1798561003.159        -17 b'/b'                        created+renamed+modified           other
+  1798561003.159        -17 b'/a'                        renamed                            other
+  1798561003.159        -16 b'/t'                        renamed                            gone
+  1798561003.159        -16 b'/b'                        renamed                            other
 
 two swapped in one call:
   not possible here ([Errno 45] swap)
 
 only its case:
-  1798560025.819        -20 b'/a'                        created+renamed+modified           other, but its name is b'A'
-  1798560025.819        -20 b'/A'                        renamed                            other
+  1798561018.027        -20 b'/a'                        renamed                            other, but its name is b'A'
+  1798561018.027        -20 b'/A'                        renamed                            other
 
 a directory's case:
-  1798560033.169         54 b'/d'                        created+renamed                    here, but its name is b'D'
-  1798560033.169         54 b'/D'                        renamed                            here
+  1798561025.437         54 b'/d'                        created+renamed                    here, but its name is b'D'
+  1798561025.437         54 b'/D'                        renamed                            here
 
 a directory:
-  1798560040.380         59 b'/d'                        renamed                            gone
-  1798560040.380         59 b'/e'                        renamed                            here
-  1798560041.442        -22 b'/e/s/f'                    modified                           other
+  1798561032.746         59 b'/d'                        created+renamed                    gone
+  1798561032.746         59 b'/e'                        renamed                            here
+  1798561033.886        -22 b'/e/s/f'                    modified                           other
 
 a new directory and its content:
-  1798560049.893         64 b'/d'                        created                            gone
-  1798560049.893         65 b'/d/s'                      created                            gone
-  1798560049.893        -23 b'/d/s/f'                    created                            gone
-  1798560049.912        -23 b'/d/s/f'                    created+modified                   gone
-  1798560051.010         64 b'/d'                        created+renamed                    gone
-  1798560051.010         64 b'/e'                        renamed                            here
-  1798560052.170        -23 b'/e/s/f'                    modified                           other
+  1798561042.434         64 b'/d'                        created                            gone
+  1798561042.434         65 b'/d/s'                      created                            gone
+  1798561042.434        -23 b'/d/s/f'                    created                            gone
+  1798561042.452        -23 b'/d/s/f'                    created+modified                   gone
+  1798561043.476         64 b'/d'                        created+renamed                    gone
+  1798561043.476         64 b'/e'                        renamed                            here
+  1798561044.573        -23 b'/e/s/f'                    modified                           other
 
 moved out:
-  1798560059.651        -24 b'/a'                        created+renamed+modified           gone
+  1798561051.953        -24 b'/a'                        renamed                            gone
 
 moved in:
-  1798560066.916        -25 b'/a'                        renamed                            other
+  1798561059.453        -25 b'/a'                        renamed                            other
 
 a second link:
   not possible here ([Errno 45] Operation not supported: '/tmp/renames/case/a' -> '/tmp/renames/case/b')
@@ -515,6 +524,22 @@ one of two links removed: not possible here ([Errno 45] Operation not supported:
 one of two links removed, and linked again: not possible here ([Errno 45] Operation not supported: '/tmp/renames/case/a' -> '/tmp/renames/case/b')
 
 an accent in one piece:
-  1798560081.785        -30 b'/\xc3\xa9'                 created+renamed+modified           gone
-  1798560081.785        -30 b'/x\xc3\xa9'                renamed                            other
-stopped: FileExistsError(17, 'File exists')
+  1798561074.708        -30 b'/\xc3\xa9'                 created+renamed+modified           gone
+  1798561074.708        -30 b'/y\xc3\xa9'                renamed                            other
+
+an accent in two pieces:
+  1798561082.104        -31 b'/e\xcc\x81'                renamed                            gone
+  1798561082.104        -31 b'/xe\xcc\x81'               renamed                            other
+
+an accent, from one piece to two:
+  1798561089.486        -32 b'/\xc3\xa9'                 created+renamed+modified           other, but its name is b'e\xcc\x81'
+  1798561089.486        -32 b'/e\xcc\x81'                renamed                            other
+
+
+not UTF-8: not possible here ([Errno 22] Invalid argument: b'/tmp/renames/case/\xff\xfe')
+
+a symbolic link:
+  1798561096.768         94 b'/a'                        created+renamed                    gone
+  1798561096.768         94 b'/b'                        renamed                            here
+
+200 renames at once: {'source first': 200, 'destination first': 0, 'one missing': 0}
