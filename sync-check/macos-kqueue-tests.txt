@@ -1,0 +1,225 @@
+info: syncing channel updates for 1.91-aarch64-apple-darwin
+info: latest update on 2025-11-10 for version 1.91.1 (ed61e7d7e 2025-11-07)
+info: downloading 5 components
+warn: the missing active toolchain `1.91-aarch64-apple-darwin` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded itoa v1.0.19
+  Downloaded errno v0.3.15
+  Downloaded tokio-macros v2.7.2
+  Downloaded same-file v1.0.6
+  Downloaded kqueue-sys v1.1.2
+  Downloaded fastrand v2.5.0
+  Downloaded zmij v1.0.23
+  Downloaded xxhash-rust v0.8.21
+  Downloaded pin-project-lite v0.2.19
+  Downloaded unicode-ident v1.0.27
+  Downloaded tempfile v3.27.0
+  Downloaded getrandom v0.4.4
+  Downloaded yansi v1.0.1
+  Downloaded pretty_assertions v1.4.1
+  Downloaded mio v1.2.6
+  Downloaded insta v1.49.0
+  Downloaded serde_json v1.0.157
+  Downloaded memchr v2.8.4
+  Downloaded bitflags v2.13.2
+  Downloaded similar v2.7.0
+  Downloaded serde_core v1.0.230
+  Downloaded proc-macro2 v1.0.107
+  Downloaded log v0.4.35
+  Downloaded diff v0.1.13
+  Downloaded console v0.16.8
+  Downloaded once_cell v1.21.4
+  Downloaded kqueue v1.2.1
+  Downloaded syn v3.0.10
+  Downloaded cfg_aliases v0.2.2
+  Downloaded walkdir v2.5.1
+  Downloaded nix v0.32.0
+  Downloaded quote v1.0.47
+  Downloaded cfg-if v1.0.5
+  Downloaded rustix v1.1.6
+  Downloaded libc v0.2.191
+  Downloaded tokio v1.54.2
+   Compiling libc v0.2.191
+   Compiling bitflags v2.13.2
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling cfg-if v1.0.5
+   Compiling getrandom v0.4.4
+   Compiling rustix v1.1.6
+   Compiling cfg_aliases v0.2.2
+   Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
+   Compiling nix v0.32.0
+   Compiling errno v0.3.15
+   Compiling syn v3.0.10
+   Compiling once_cell v1.21.4
+   Compiling serde_json v1.0.157
+   Compiling fastrand v2.5.0
+   Compiling tempfile v3.27.0
+   Compiling console v0.16.8
+   Compiling kqueue-sys v1.1.2
+   Compiling diff v0.1.13
+   Compiling similar v2.7.0
+   Compiling same-file v1.0.6
+   Compiling notify v9.0.1 (/Users/runner/work/file-watch-research/file-watch-research/notify-src/notify)
+   Compiling tokio-macros v2.7.2
+   Compiling yansi v1.0.1
+   Compiling pin-project-lite v0.2.19
+   Compiling itoa v1.0.19
+   Compiling memchr v2.8.4
+   Compiling log v0.4.35
+   Compiling tokio v1.54.2
+   Compiling mio v1.2.6
+   Compiling pretty_assertions v1.4.1
+   Compiling walkdir v2.5.1
+   Compiling insta v1.49.0
+   Compiling kqueue v1.2.1
+   Compiling notify-types v2.3.1 (/Users/runner/work/file-watch-research/file-watch-research/notify-src/notify-types)
+   Compiling xxhash-rust v0.8.21
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.00s
+     Running unittests src/lib.rs (target/debug/deps/notify-0d6a58785ecf7b9e)
+
+running 124 tests
+test config::tests::config_default_fsevent_latency_is_zero ... ok
+test config::tests::config_default_windows_separator_style_is_auto ... ok
+test config::tests::config_default_event_kinds_excludes_close_nowrite ... ok
+test config::tests::config_with_empty_mask ... ok
+test config::tests::config_with_event_kinds ... ok
+test config::tests::config_with_all_events_includes_access ... ok
+test config::tests::config_with_fsevent_latency ... ok
+test config::tests::config_with_windows_separator_style ... ok
+test error::tests::default_watch_with_replaces_the_inner_error_value ... ok
+test error::tests::batch_errors_without_a_watch_operation_preserve_the_source ... ok
+test error::tests::batch_errors_use_the_failed_watch_configuration ... ok
+test error::tests::display_update_paths ... ok
+test error::tests::display_formatted_errors ... ok
+test error::tests::user_data_preserves_error_details ... ok
+test kqueue::tests::chmod_dir ... ok
+test kqueue::tests::another_spelling_of_a_watched_path_removes_its_watches ... ok
+test kqueue::tests::a_link_with_a_trailing_separator_stays_a_link_for_the_recursive_watch_above_it ... ok
+test kqueue::tests::chmod_file ... ok
+test kqueue::tests::create_dir ... ok
+test kqueue::tests::create_write_overwrite ... ignored, non-recursive kqueue directory watches do not report individual child events
+test kqueue::tests::create_write_write_rename_write_remove ... ignored, expects inotify-style DataChange::Content and RemoveKind::File; kqueue emits Any
+test kqueue::tests::create_file ... ok
+test kqueue::tests::create_file_in_non_recursive_directory_with_existing_child ... ok
+test kqueue::tests::delete_dir ... ok
+test kqueue::tests::delete_file ... ok
+test kqueue::tests::delete_self_dir ... ok
+test kqueue::tests::delete_self_file ... ok
+test kqueue::tests::fd_limit_stops_watches ... ignored, changes the process FD limit; run alone with --ignored --exact --test-threads=1
+test kqueue::tests::internal_recursive_refresh_preserves_explicit_child ... ok
+test kqueue::tests::failed_entries_are_retried_after_parent_writes ... ok
+test kqueue::tests::link_change_keeps_non_recursive_watch ... ok
+test kqueue::tests::dynamic_user_data_uses_recursive_owner_and_keeps_parent_spelling ... ok
+test kqueue::tests::missing_root_returns_path_not_found ... ok
+test kqueue::tests::nested_recursive_watch_keeps_its_spelling_under_an_outer_watch ... ok
+test kqueue::tests::recursive_creation ... ignored, kqueue does not emit create events for descendants found while adding child watches
+test kqueue::tests::move_out_of_watched_dir ... ok
+test kqueue::tests::recursive_remove_uses_tracked_watches ... ok
+test kqueue::tests::recursive_watch_of_a_link_watches_new_entries_without_following_links ... ok
+test kqueue::tests::recursive_watch_is_installed_before_directory_create_event_is_delivered ... ok
+test kqueue::tests::refresh_reports_cycle_and_registers_other_watches ... ok
+test kqueue::tests::refresh_reports_unreadable_directory_once_per_batch ... ok
+test kqueue::tests::rename_dir ... ok
+test kqueue::tests::rename_dir_twice ... ignored, kqueue directory scans can miss the intermediate path between rapid renames
+test kqueue::tests::rename_file ... ok
+test kqueue::tests::rename_twice ... ignored, kqueue directory scans can miss the intermediate path between rapid renames
+test kqueue::tests::reported_error_does_not_hide_root_or_limit_failures ... ok
+test kqueue::tests::rescan_errors_keep_the_directory_user_data ... ok
+test kqueue::tests::rewatching_a_replaced_directory_drops_the_watches_of_the_old_tree ... ok
+test kqueue::tests::rewatching_carved_out_child_does_not_restore_parent_recursive_state ... ok
+test kqueue::tests::rewatching_child_preserves_recursive_parent_state ... ok
+test kqueue::tests::rewatching_same_path_replaces_recursive_state ... ok
+test kqueue::tests::rewatching_updates_user_data_and_adds_untracked_entries ... ok
+test kqueue::tests::recursive_watches_skip_special_files ... ok
+test kqueue::tests::root_read_error_after_root_entry_is_still_returned ... ok
+test kqueue::tests::set_file_mtime ... ok
+test kqueue::tests::special_file_roots_return_errors ... ok
+test kqueue::tests::test_remove_recursive ... ok
+test kqueue::tests::unreadable_child_is_reported_and_other_watches_are_registered ... ok
+test kqueue::tests::unreadable_root_returns_error ... ok
+test kqueue::tests::unwatching_a_child_keeps_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_child_drops_the_links_that_loop_for_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_child_restores_the_watches_of_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_link_keeps_only_what_the_recursive_watch_above_it_watches ... ok
+test kqueue::tests::unwatching_a_child_keeps_the_watches_of_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_an_outer_watch_keeps_what_a_nested_recursive_watch_covers ... ok
+test kqueue::tests::unwatching_below_a_link_that_is_not_followed_removes_the_watch ... ok
+test kqueue::tests::walk_errors_preserve_nested_watch_user_data ... ok
+test kqueue::tests::walk_reports_cycles_and_skips_missing_children ... ok
+test kqueue::tests::watch_io_error_kinds ... ok
+test kqueue::tests::write_file_non_recursive_watch ... ok
+test kqueue::tests::write_file ... ok
+test kqueue::tests::write_rewatches_recreated_subdir ... ok
+test kqueue::tests::write_to_a_hardlink_pointed_to_the_watched_file_triggers_an_event ... ok
+test kqueue::tests::write_watches_file_that_replaced_subdir ... ok
+test kqueue::tests::write_watches_every_new_entry ... ok
+test poll::data::tests::unavailable_hash_is_not_a_content_change ... ok
+test poll::tests::classifies_symlinks_according_to_follow_symlinks ... ok
+test poll::tests::create_dir ... ok
+test poll::tests::create_file ... ok
+test poll::tests::create_write_overwrite ... ok
+test poll::tests::modify_data_mask_passes_file_writes ... ok
+test poll::tests::modify_file ... ok
+test poll::tests::poll_watcher_is_send_and_sync ... ok
+test poll::tests::classifies_file_changes ... ok
+test poll::tests::removal_uses_last_observed_type ... ok
+test poll::tests::remove_dir ... ok
+test poll::tests::remove_file ... ok
+test poll::tests::rename_file ... ok
+test poll::tests::reports_symlink_and_directory_mtime_changes_as_write_time ... ok
+test poll::tests::rewatching_same_path_replaces_recursive_mode ... ok
+test poll::tests::scan_errors_spell_paths_as_the_watch_does ... ok
+test poll::tests::watch_existing_paths_succeed ... ok
+test poll::tests::watch_nonexistent_path_returns_path_not_found ... ok
+test poll::tests::watch_operations_recover_poisoned_mutexes ... ok
+test poll::tests::watched_paths_reflect_watch_and_unwatch ... ok
+test tests::create_dir ... ok
+test tests::create_file ... ok
+test tests::event_paths_preserve_relative_watch_root ... ok
+test tests::freebsd_inotify_release_threshold ... ok
+test tests::integration ... ok
+test tests::modify_file ... ok
+test tests::overlapping_recursive_child_rewrites_descendant_event_paths ... ok
+test tests::overlapping_recursive_watch_preserves_explicit_child ... ok
+test tests::remove_file ... ok
+test tests::rewatching_same_path_replaces_recursive_mode ... ok
+test tests::sync_makes_the_poll_watcher_scan ... ok
+test tests::sync_waits_for_earlier_changes ... FAILED
+test tests::sync_without_watches_returns ... ok
+test tests::test_debug_impl ... ok
+test tests::test_object_safe ... ok
+test tests::test_update_paths ... ok
+test tests::update_paths_error_contains_errored_path ... ok
+test tests::update_paths_in_a_loop_with_errors ... ok
+test tests::watched_paths_reflect_watch_and_unwatch ... ok
+test walk::recursive::tests::preserved_modes_skip_non_recursive_ancestors ... ok
+test walk::recursive::tests::removal_preserves_nested_user_watches_and_their_recursive_children ... ok
+test walk::recursive::tests::user_data_ancestor_lookup_skips_inherited_and_non_recursive_watches ... ok
+test walk::recursive::tests::user_data_updates_only_owned_descendants ... ok
+test walk::recursive::tests::walk_roots_keep_the_spelling_of_a_user_watch_on_the_walk_root ... ok
+test walk::recursive::tests::walk_roots_name_entries_after_the_closest_recursive_user_watch ... ok
+test walk::recursive::tests::walk_roots_preserve_nested_user_data_including_none ... ok
+test walk::tests::walk_failure_policy ... ok
+test poll::tests::poll_watcher_respects_event_kind_mask ... ok
+test kqueue::tests::kqueue_watcher_respects_event_kind_mask ... ok
+
+failures:
+
+---- tests::sync_waits_for_earlier_changes stdout ----
+
+thread 'tests::sync_waits_for_earlier_changes' (10094) panicked at notify/src/lib.rs:828:13:
+round 0: {"/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmp2KBNfx/0/file", "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmp2KBNfx/0/nested", "/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmp2KBNfx/0/nested/file"}
+
+
+failures:
+    tests::sync_waits_for_earlier_changes
+
+test result: FAILED. 117 passed; 1 failed; 6 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+error: test failed, to rerun pass `-p notify --lib`

@@ -1,0 +1,4 @@
+/Users/runner/work/_temp/d97d272d-f85f-4a7b-b6e8-6b2fe65a87fb.sh: line 3: timeout: command not found
+exit 127
+/Users/runner/work/_temp/d97d272d-f85f-4a7b-b6e8-6b2fe65a87fb.sh: line 4: timeout: command not found
+exit 127
