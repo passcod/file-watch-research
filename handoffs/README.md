@@ -29,6 +29,11 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-debouncer-seal](notify-debouncer-seal) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1153 | None | Prototype, to discuss first |
 | [notify-fsevents-removal](notify-fsevents-removal) | Taken | Notify | main | `fsevents-removal-order`, on `main` | Reviewed and pushed, no pull request yet |
 | [notify-kqueue-new-entries](notify-kqueue-new-entries) | Taken | Notify | main | `kqueue-new-entries`, on `main` | Reviewed, tested on the BSDs, and pushed with four fixes, no pull request yet |
+| [notify-1153-macos-renames](notify-1153-macos-renames) | **Yes**, before #1153 is merged | Notify | notify-rs/notify#1153 | None | Ready to review: the pull request breaks renames on macOS |
+| [notify-debouncer-young-renames](notify-debouncer-young-renames) | **Yes** | Notify | main | None | Ready to review |
+| [notify-fsevents-root-returns](notify-fsevents-root-returns) | **Yes** | Notify | main | None | Ready to review |
+| [notify-windows-file-case](notify-windows-file-case) | **Yes** | Notify | main | None | Ready to review |
+| [notify-doc-gaps](notify-doc-gaps) | **Yes** | Notify | main | None | Ready to review |
 | [notify-watch-memory](notify-watch-memory) | **Yes** | Notify | `inotify-rename-paths` | None | Ready to review, after the rename fixes |
 | [notify-sync](notify-sync) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1152 | None | Prototype, works on everything but FSEvents |
 | [watchexec-event-bursts](watchexec-event-bursts) | Taken | Watchexec | main | `keep-events-in-bursts`, on `faster-topology-changes` | Merged: watchexec/watchexec#1253 |

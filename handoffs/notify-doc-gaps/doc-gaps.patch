@@ -1,0 +1,59 @@
+From a8d8f3ec23ceea146eb7b7a00098158f9a251e10 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:26:44 +1300
+Subject: [PATCH] docs: say what happens when a directory above a watched path
+ is renamed
+
+And that FSEvents repeats creations, and what is left when `watch` reaches the
+limit partway.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/src/lib.rs | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/notify/src/lib.rs b/notify/src/lib.rs
+index 4b63345..a956752 100644
+--- a/notify/src/lib.rs
++++ b/notify/src/lib.rs
+@@ -140,6 +140,16 @@
+ //! [issue #554](https://github.com/notify-rs/notify/issues/554).
+ //! Windows may emit no event for a directory rename or move.
+ //!
++//! The same goes for renaming a directory *above* a watched path, but with less notice. FSEvents
++//! reports that the watched path is gone, and [`PollWatcher`] finds out with its next scan. inotify,
++//! kqueue, and Windows report nothing at all. They keep following the file or directory where it is
++//! now, and report its changes under its old path. To notice this, also watch the directories above
++//! that can be renamed.
++//!
++//! On Windows, a directory above a watched directory cannot be renamed at all while it is watched,
++//! as the system refuses that for a directory with an open handle below it. This affects every
++//! program, not only the one that is watching.
++//!
+ //! To detect changes to `/a/b`, also watch `/a` with [`RecursiveMode::NonRecursive`] and
+ //! recheck the target when the parent reports a change. Remove any surviving watch with
+ //! [`Watcher::unwatch`] before watching the desired path again, once it exists.
+@@ -190,6 +200,20 @@
+ //! [issue #455](https://github.com/notify-rs/notify/issues/455), and
+ //! [issue #596](https://github.com/notify-rs/notify/issues/596).
+ //!
++//! ### FSEvents: repeated creations
++//!
++//! For a while after a file is created, macOS marks each of its later changes as a creation as well.
++//! An [`event::EventKind::Create`] can thus be about a file that you have already heard of, or even
++//! about one that is gone. The same happens in other ways elsewhere, such as when an editor replaces
++//! a file. Look at what is there now instead of relying on the kind of an event.
++//!
++//! ### When `watch` fails partway
++//!
++//! A recursive watch can reach the limit of watches after some of its directories are watched. With
++//! inotify and kqueue, [`Watcher::watch`] then returns [`ErrorKind::MaxFilesWatch`], but what is
++//! already watched stays so, and [`Watcher::watched_paths`] lists the path. Call
++//! [`Watcher::unwatch`] if you would rather have none of it than a part.
++//!
+ //! ### Pseudo Filesystems like /proc, /sys
+ //!
+ //! Some filesystems like `/proc` and `/sys` on *nix do not emit change events or use correct file change dates.
+-- 
+2.43.0
+
