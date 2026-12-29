@@ -36,7 +36,7 @@ I7   3000 files, 0 ms for each event (F6, W6)
 I7   3000 files, 5 ms for each event (F6, W6)
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"
 I7   30000 files, 1 ms for each event (F6, W6)
-       "8628 of 30000 files reported, 1 rescan notices, 0 errors"
+       "8711 of 30000 files reported, 1 rescan notices, 0 errors"
 I8   200 folders with a limit of 100 watches
        "skipped: needs root"
 I9   read a file, with default
@@ -88,9 +88,9 @@ W7   a path in another case
 W12  make a file read-only
        ["Modify(Metadata(Any)) file"]
 P1   poll: replace a file with an older one of the same size
-       ["Modify(Data(Any)) file", "Remove(File) other"]
+       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll: replace it with an older one of another size
-       ["Modify(Data(Any)) file", "Remove(File) other"]
+       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace a file with an older one of the same size
        ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace it with an older one of another size

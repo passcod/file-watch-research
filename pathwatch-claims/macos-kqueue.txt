@@ -1,6 +1,6 @@
 Kqueue on macos, linux false, windows false
 I1   copy 30 folders with 3 files each (worst of 5)
-       "2 of 90 files reported, 0 rescan notices, 0 errors"
+       "0 of 90 files reported, 0 rescan notices, 0 errors"
 I1   copy 30 folders with 3 files each, debounced (worst of 5)
        "1 of 90 files reported"
 I2   watch a/file, and remove a
@@ -16,11 +16,11 @@ I3   watch a/b/file, where a is missing too (W8)
 I4   watch top/a/b, and rename top/a to top/x: Ok(()) (F2, W1)
        []
 I4   then edit top/x/b/file
-       ["Modify(Data(Any)) top/a/b/file", "Modify(Data(Size)) top/a/b/file", "Modify(Metadata(Any)) top/a/b/file"]
+       ["Modify(Metadata(Any)) top/a/b/file", "Modify(Data(Any)) top/a/b/file", "Modify(Data(Size)) top/a/b/file"]
 F2   then rename it back
        []
 F2   then edit it
-       ["Modify(Metadata(Any)) top/a/b/file", "Modify(Data(Any)) top/a/b/file", "Modify(Data(Size)) top/a/b/file"]
+       ["Modify(Data(Any)) top/a/b/file", "Modify(Data(Size)) top/a/b/file", "Modify(Metadata(Any)) top/a/b/file"]
 I5   watch a/one and a/two, and rename a to b: Ok(()) (W5)
        []
 I5   then edit b/one
@@ -32,11 +32,11 @@ I6   then edit a/file and z/file
 P2   poll every 100 ms for 1.5 s, with a folder that can't be read
        "11 errors"
 I7   3000 files, 0 ms for each event (F6, W6)
-       "164 of 3000 files reported, 0 rescan notices, 0 errors"
+       "180 of 3000 files reported, 0 rescan notices, 0 errors"
 I7   3000 files, 5 ms for each event (F6, W6)
-       "5 of 3000 files reported, 0 rescan notices, 0 errors"
+       "3 of 3000 files reported, 0 rescan notices, 0 errors"
 
-thread 'main' (8300) panicked at src/main.rs:367:34:
+thread 'main' (7030) panicked at src/main.rs:367:34:
 called `Result::unwrap()` on an `Err` value: Os { code: 24, kind: TooManyOpenFiles, message: "Too many open files" }
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 I7   PANICKED
@@ -45,13 +45,13 @@ I9   read a file, with default
 I9   read a file, with EventKindMask::CORE
        []
 F1   400 files while watching 40 more folders one by one (W9, worst of 4)
-       "397 of 400 files reported, 0 rescan notices, 0 errors"
+       "399 of 400 files reported, 0 rescan notices, 0 errors"
 F3   watch link, which leads to real, and edit real/file
-       ["Modify(Metadata(Any)) link/file", "Modify(Data(Any)) link/file", "Modify(Data(Size)) link/file"]
+       ["Modify(Data(Any)) link/file", "Modify(Data(Size)) link/file", "Modify(Metadata(Any)) link/file"]
 F4   edit a file 2 seconds after it was created
-       ["Modify(Metadata(Any)) file", "Modify(Data(Any)) file", "Modify(Data(Size)) file"]
+       ["Modify(Data(Any)) file", "Modify(Data(Size)) file", "Modify(Metadata(Any)) file"]
 F4   then replace it, as editors do
-       ["Modify(Data(Any)) .", "Remove(Any) file"]
+       ["Create(File) new", "Modify(Data(Any)) .", "Remove(Any) file", "Modify(Name(Any)) new"]
 F5   debounced: create old, wait, and rename it to new (D3)
        ["Create(File) old", "Create(File) new", "Modify(Name(Any)) old"]
 F5   debounced: create old, and rename it to new at once
@@ -59,7 +59,7 @@ F5   debounced: create old, and rename it to new at once
 F5   debounced: rename folder a, which was there before, to b
        ["Create(Folder) b", "Modify(Name(Any)) a"]
 D2   debounced: remove folder a with 3 files
-       ["Remove(Any) a", "Remove(Any) a/f0", "Remove(Any) a/f1", "Modify(Data(Any)) .", "Modify(Any) ."]
+       ["Remove(Any) a", "Modify(Data(Any)) .", "Modify(Any) ."]
 D1   debounced: watch a with update_paths, and rename a file that was there
        ["Create(File) a/new", "Modify(Name(Any)) a/old"]
 W2   watch a and other, and remove a: Ok(())
@@ -67,13 +67,13 @@ W2   watch a and other, and remove a: Ok(())
 W2   then create a/file again
        []
 W2   then edit other/file
-       ["Modify(Metadata(Any)) other/file", "Modify(Data(Any)) other/file", "Modify(Data(Size)) other/file"]
+       ["Modify(Data(Any)) other/file", "Modify(Data(Size)) other/file", "Modify(Metadata(Any)) other/file"]
 W2   then watch a again (ok), and edit a/file
        ["Modify(Metadata(Any)) a/file", "Modify(Data(Any)) a/file", "Modify(Data(Size)) a/file"]
 W3   watch a, b, and c in one batch, where b is missing
        "PathNotFound, origin Some(\"b\"), 1 remaining"
 W3   then edit a/file
-       ["Modify(Metadata(Any)) a/file", "Modify(Data(Any)) a/file", "Modify(Data(Size)) a/file"]
+       ["Modify(Data(Any)) a/file", "Modify(Data(Size)) a/file", "Modify(Metadata(Any)) a/file"]
 W3   then watch the remaining
        true
 W4   watch a, and rename it to b: Ok(())
@@ -93,10 +93,10 @@ W12  make a file read-only
 P1   poll: replace a file with an older one of the same size
        ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll: replace it with an older one of another size
-       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+       ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace a file with an older one of the same size
        ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace it with an older one of another size
        ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
 K    3000 new files, without a pause
-       "161 of 3000 files reported, 0 rescan notices, 0 errors"
+       "79 of 3000 files reported, 0 rescan notices, 0 errors"
