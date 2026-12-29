@@ -1,0 +1,74 @@
+diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
+index 87938f4..6eb1a12 100644
+--- a/notify-debouncer-full/src/lib.rs
++++ b/notify-debouncer-full/src/lib.rs
+@@ -973,6 +973,9 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+             remaining.extend(source_queue.events.pop_front());
+         }
+ 
++        // Whether another file or directory was at the path before, among the pending events.
++        let reused = !remaining.is_empty();
++
+         // add the events that are not about what moves back to the events map
+         remaining.append(&mut later);
+         if !remaining.is_empty() {
+@@ -1013,7 +1016,11 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+         // A path between a creation or an earlier rename and this rename is never delivered, so the
+         // queued events below it must not name it either.
+         let moved = arrived
+-            .map(|arrived| self.take_events_below(&path, arrived))
++            // FSEvents can report what is in a new directory before the directory.
++            .map(|arrived| match source_queue.was_created() && !reused {
++                true => take_descendants(&mut self.queues, &path).collect(),
++                false => self.take_events_below(&path, arrived),
++            })
+             .filter(|moved| !moved.is_empty())
+             .map(|moved| (moved, path.clone(), event.paths[0].clone()));
+ 
+@@ -2328,6 +2335,46 @@ mod tests {
+         assert!(state.debounced_events().is_empty());
+     }
+ 
++    #[test]
++    fn a_new_directory_takes_what_was_reported_before_it() {
++        // FSEvents reports what is in a new directory first, if the directory changed last.
++        MockTime::set_time(now());
++        let mut state = DebounceDataInner::new(NoCache, Duration::from_millis(50));
++        state.roots = VecDeque::from([WatchRoot {
++            path: PathBuf::from("/a"),
++            recursive_mode: RecursiveMode::Recursive,
++        }]);
++        let folder = EventKind::Create(CreateKind::Folder);
++        let file = EventKind::Create(CreateKind::File);
++        let rename = |mode| EventKind::Modify(ModifyKind::Name(mode));
++        for (kind, path, tracker) in [
++            (file, "/a/new/file", None),
++            (folder, "/a/new", None),
++            (rename(RenameMode::From), "/a/new", Some(1)),
++            (rename(RenameMode::To), "/a/final", Some(1)),
++        ] {
++            let mut event = Event::new(kind).add_path(PathBuf::from(path));
++            if let Some(tracker) = tracker {
++                event = event.set_tracker(tracker);
++            }
++            state.add_event(event);
++            MockTime::advance(Duration::from_micros(1));
++        }
++        MockTime::advance(Duration::from_millis(100));
++        let events: Vec<_> = state
++            .debounced_events()
++            .into_iter()
++            .map(|event| (event.kind, event.paths.clone()))
++            .collect();
++        assert_eq!(
++            events,
++            [
++                (folder, vec![PathBuf::from("/a/final")]),
++                (file, vec![PathBuf::from("/a/final/file")]),
++            ]
++        );
++    }
++
+     #[test]
+     fn a_new_tracker_finishes_a_pending_rename_between_roots() {
+         let mut state = DebounceDataInner::new(NoCache, Duration::from_millis(50));

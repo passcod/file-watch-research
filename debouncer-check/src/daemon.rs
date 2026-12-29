@@ -206,20 +206,30 @@ impl Daemon {
             notes.reverse();
         }
 
-        let mut events = vec![];
-        for mut note in notes {
-            if let Some(key) = self.policy.repeat.key(&note) {
+        for note in &mut notes {
+            if let Some(key) = self.policy.repeat.key(note) {
                 let history = self.history.entry(key).or_insert(StreamFlags::NONE);
                 *history |= note.flags;
                 note.flags = *history;
             }
+        }
+        let last_renames: HashMap<u64, usize> = notes
+            .iter()
+            .enumerate()
+            .filter(|(_, note)| note.flags.contains(StreamFlags::ITEM_RENAMED))
+            .map(|(index, note)| (note.file, index))
+            .collect();
+
+        let mut events = vec![];
+        for (index, note) in notes.iter().enumerate() {
             if !self.policy.scan {
-                self.translate(&note.path, note.file, note.flags, &mut events);
+                let is_last = last_renames.get(&note.file) == Some(&index);
+                self.translate(&note.path, note.file, is_last, note.flags, &mut events);
             }
         }
         if self.policy.scan {
             let root = Path::new(disk::ROOT);
-            self.translate(root, 0, StreamFlags::MUST_SCAN_SUBDIRS, &mut events);
+            self.translate(root, 0, false, StreamFlags::MUST_SCAN_SUBDIRS, &mut events);
         }
         events
     }
@@ -228,14 +238,20 @@ impl Daemon {
         &mut self,
         path: &Path,
         file: u64,
+        is_last_rename: bool,
         mut flags: StreamFlags,
         events: &mut Vec<Event>,
     ) {
         if HAS_FILES {
             #[allow(clippy::unnecessary_mut_passed)]
-            let report = self.files.report(path, file, flags, Instant::now(), || {
-                disk::id(path).map_or(FileAtPath::Nothing, FileAtPath::File)
-            });
+            let report = self.files.report(
+                path,
+                file,
+                flags,
+                Instant::now(),
+                || disk::id(path).map_or(FileAtPath::Nothing, FileAtPath::File),
+                || is_last_rename && !disk::exists(path.parent().unwrap()),
+            );
             let Some(report) = report else { return };
             for part in report.parts {
                 translate_flags_with(part, true, |mut event| {

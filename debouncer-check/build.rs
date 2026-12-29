@@ -216,7 +216,7 @@ fn translation(text: &str) -> String {
         #[derive(Default)]
         pub struct ReportedFiles { pub with_renames: bool }
         impl ReportedFiles {
-            pub fn report(&self, _: &Path, _: u64, _: StreamFlags, _: Instant, _: impl FnOnce() -> FileAtPath) -> Option<Report> { None }
+            pub fn report(&self, _: &Path, _: u64, _: StreamFlags, _: Instant, _: impl FnOnce() -> FileAtPath, _: impl FnOnce() -> bool) -> Option<Report> { None }
         }
         "
         .to_owned()

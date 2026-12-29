@@ -37,7 +37,11 @@ jobs:
           git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
           cd "$RUNNER_TEMP/notify"
           git checkout -q $BASE
+          git config user.name x; git config user.email x@example.com
+          git fetch -q origin debouncer-rename-new-directory
+          git merge -q --no-edit $DEBOUNCER
           git apply "$GITHUB_WORKSPACE"/handoffs/notify-fsevents-file-ids/file-ids.patch
+          git apply "$GITHUB_WORKSPACE"/handoffs/notify-fsevents-file-ids/debouncer.patch
       - name: Test
         run: |
           mkdir -p out; out=$PWD/out/${{ matrix.os }}-tests.txt
@@ -81,6 +85,7 @@ jobs:
           git merge -q --no-edit $DEBOUNCER
           if [ ${{ matrix.version }} = after ]; then
             git apply "$GITHUB_WORKSPACE"/handoffs/notify-fsevents-file-ids/file-ids.patch
+            git apply "$GITHUB_WORKSPACE"/handoffs/notify-fsevents-file-ids/debouncer.patch
           fi
           cd "$GITHUB_WORKSPACE/notify-fuzz"
           {
@@ -100,7 +105,7 @@ jobs:
             "$bin/real" --runs 300 --show 3 --show-repeated
             "$bin/real" --runs 300 --outside --show 3 --show-repeated
             "$bin/real" --runs 200 --pace 3000 --show 3 --show-repeated
-            "$bin/real" --runs 400 --debounce 50 --show 6
+            "$bin/real" --runs 1000 --debounce 50 --show 6
           } >../out/${{ matrix.version }}-real.txt 2>&1 || true
       - uses: actions/upload-artifact@v7
         if: always()
