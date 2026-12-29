@@ -50,7 +50,7 @@ one volume.
 [`watchman-on-notify`](../../watchman-on-notify) uses marker files, as Watchman does, and a trick for
 events that overtake those. With `sync` instead of both, the tests that depend on watching had 0
 failures in 918, no file was late in 1,500 rounds on a busy machine, and a write followed by a query
-took 0.13 ms rather than 0.24 ms.
+took 0.13 ms rather than 0.22 ms.
 
 ## Found on the way, for kqueue
 

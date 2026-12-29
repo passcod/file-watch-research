@@ -1,0 +1,19 @@
+--- a/watchman-on-notify/src/root.rs
++++ b/watchman-on-notify/src/root.rs
+@@ -868,6 +868,16 @@
+         }
+         static SERIAL: AtomicU64 = AtomicU64::new(1);
+         self.check()?;
++        if std::env::var_os("WATCHMAN_NOTIFY_SYNC").is_some() {
++            if let Some(watcher) = &*self.watcher.lock().unwrap() {
++                watcher.sync().map_err(|error| error.to_string())?;
++            }
++            let (sender, receiver) = mpsc::channel();
++            if self.events.send(Message::Reached(sender)).is_ok() {
++                let _ = receiver.recv();
++            }
++            return self.check();
++        }
+         let deadline = Instant::now() + timeout;
+         let relative = self
+             .view()
