@@ -1,0 +1,30 @@
+5000 directories with 20 files each:
+Notify's PollWatcher                             737.6 ms     529.6 ms CPU  
+read each directory, 1 threads                   423.1 ms     380.3 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+read each directory, 4 threads                   154.0 ms     425.5 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+read each directory, 16 threads                  155.0 ms     452.2 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+skip unchanged directories, 1 threads            267.7 ms     214.8 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 4 threads            107.3 ms     292.3 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 16 threads            77.9 ms     229.3 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 64 threads            85.3 ms     253.0 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+the 102 directories that changed last              9.2 ms       9.2 ms CPU  Counts { reads: 0, stats: 5222, changes: 0 }
+written with the same size, and its time put back:
+    NOTHING
+another file of the same size and time renamed over `a`:
+    Remove(File) b
+chmod:
+    NOTHING
+a file replaced by a directory:
+    Modify(Data(Any)) a
+    Create(File) a/b
+a directory removed and made again, empty both times:
+    NOTHING
+a directory that can't be read for a moment, its files are still there:
+    error Io(Custom { kind: PermissionDenied, error: "IO error for operation on /private/tmp/pl/wrong/unreadable/a: Permission denied (os error 13)" })
+    Remove(File) a/0
+    Remove(File) a/2
+    Remove(File) a/1
+a write of the same size right after a scan: 0 of 2000 never reported, 0 have the same time as before
+one file moving about while 500 scans run: seen in no place or in two after 345 of them
+skipping unchanged directories, unless changed in the 20 ms before: 0 of 3000 scans wrong, 1922 of 9925 directories read
+skipping unchanged directories, unless changed in the 0 ms before: 0 of 3000 scans wrong, 854 of 9925 directories read
