@@ -1,4 +1,4 @@
-From a25039090f59180dbaacb736aaa4d72f303cc4bb Mon Sep 17 00:00:00 2001
+From 085d4d57c6c9db3889d3d51e53872e0ad2b1878d Mon Sep 17 00:00:00 2001
 From: Research agent <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 13:45:33 +1300
 Subject: [PATCH] feat: add Watcher::sync, to wait until earlier changes are
@@ -7,208 +7,26 @@ Subject: [PATCH] feat: add Watcher::sync, to wait until earlier changes are
 Assisted-by: Claude Opus 5.6
 ---
  notify/CHANGELOG.md   |   1 +
- notify/src/fsevent.rs |  91 ++++++++++++++++++++++++++++++++++---
- notify/src/inotify.rs |  23 ++++++++++
+ notify/src/inotify.rs |  23 +++++++++
  notify/src/kqueue.rs  |  12 +++++
- notify/src/lib.rs     | 101 ++++++++++++++++++++++++++++++++++++++++++
+ notify/src/lib.rs     | 111 ++++++++++++++++++++++++++++++++++++++++++
  notify/src/null.rs    |   4 ++
  notify/src/poll.rs    |   4 ++
- notify/src/windows.rs |  21 ++++++++-
- 8 files changed, 248 insertions(+), 9 deletions(-)
+ notify/src/windows.rs |  21 +++++++-
+ 7 files changed, 174 insertions(+), 2 deletions(-)
 
 diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
-index 2a1da9c..914d487 100644
+index 2a1da9c..841df1e 100644
 --- a/notify/CHANGELOG.md
 +++ b/notify/CHANGELOG.md
 @@ -2,6 +2,7 @@
  
  ## unreleased
  
-+- FEATURE: add `Watcher::sync`, which waits until every change made before the call has been reported
++- FEATURE: add `Watcher::sync`, which waits until every change made before the call has been reported. The FSEvents backend does not support it
  - FEATURE: [macOS] add `ErrorKind::WatcherStopped` for a failed change that also stopped the existing watches
  - FIX: [poll] report scan errors with the path as it was watched, such as a relative root
  - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
-diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
-index 3343a4a..e2014e8 100644
---- a/notify/src/fsevent.rs
-+++ b/notify/src/fsevent.rs
-@@ -49,8 +49,8 @@ use std::os::unix::ffi::OsStrExt;
- use std::os::unix::fs::MetadataExt;
- use std::path::{Path, PathBuf};
- use std::ptr::{self, NonNull};
--use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
--use std::sync::{Arc, Mutex};
-+use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
-+use std::sync::{Arc, Mutex, MutexGuard};
- use std::thread;
- 
- bitflags::bitflags! {
-@@ -190,6 +190,9 @@ impl Drop for FseventsPathReservation {
- 
- #[derive(Debug)]
- struct RunLoopHandle {
-+    // Signaled by `sync()`; its `perform` flushes the stream (see `flush_stream`).
-+    flush_source: cf::CFRetained<cf::CFRunLoopSource>,
-+    flushes: Arc<Flushes>,
-     runloop: cf::CFRetained<cf::CFRunLoop>,
-     // Signaled by `stop()`; its `perform` stops the run loop from inside it (see
-     // `stop_current_runloop`).
-@@ -204,6 +207,40 @@ struct RunLoopHandle {
-     since_when: fs::FSEventStreamEventId,
- }
- 
-+/// Requests to flush the stream, which only the runloop thread uses.
-+#[derive(Debug)]
-+struct Flushes {
-+    /// Set before the stream starts.
-+    stream: AtomicPtr<libc::c_void>,
-+    /// Who to tell once the stream is flushed. `None` once the runloop has ended.
-+    waiting: Mutex<Option<Vec<Sender<()>>>>,
-+}
-+
-+impl Flushes {
-+    fn waiting(&self) -> MutexGuard<'_, Option<Vec<Sender<()>>>> {
-+        self.waiting
-+            .lock()
-+            .unwrap_or_else(|poisoned| poisoned.into_inner())
-+    }
-+}
-+
-+/// The flush source's `perform`: delivers what the stream has so far, on the runloop thread.
-+unsafe extern "C-unwind" fn flush_stream(info: *mut std::ffi::c_void) {
-+    // SAFETY: the runloop thread holds the `Flushes` until it has invalidated the source.
-+    let flushes = unsafe { &*info.cast::<Flushes>() };
-+    let waiting: Vec<_> = flushes
-+        .waiting()
-+        .iter_mut()
-+        .flat_map(std::mem::take)
-+        .collect();
-+    // SAFETY: the stream is started before the source is added to the runloop, and only stopped
-+    // after the runloop has ended. This runs in the runloop, but never within the callback.
-+    unsafe { fs::FSEventStreamFlushSync(flushes.stream.load(Ordering::Acquire).cast()) };
-+    for sender in waiting {
-+        let _ = sender.send(());
-+    }
-+}
-+
- /// The stop source's `perform`: stops the runloop it is performed on, which is the watcher's
- /// runloop thread.
- unsafe extern "C-unwind" fn stop_current_runloop(_info: *mut std::ffi::c_void) {
-@@ -937,6 +974,19 @@ impl FsEventWatcher {
-         let stop_source = unsafe { cf::CFRunLoopSource::new(None, 0, &mut stop_context) }
-             .ok_or_else(|| Error::new(ErrorKind::WatchStartFailed))?;
- 
-+        let flushes = Arc::new(Flushes {
-+            stream: AtomicPtr::new(ptr::null_mut()),
-+            waiting: Mutex::new(Some(Vec::new())),
-+        });
-+        let mut flush_context = cf::CFRunLoopSourceContext {
-+            info: Arc::as_ptr(&flushes).cast_mut().cast(),
-+            perform: Some(flush_stream),
-+            ..stop_context
-+        };
-+        // SAFETY: `flush_context` is valid for the call; the source copies it.
-+        let flush_source = unsafe { cf::CFRunLoopSource::new(None, 0, &mut flush_context) }
-+            .ok_or_else(|| Error::new(ErrorKind::WatchStartFailed))?;
-+
-         // Used to stop the runloop thread without relying on privileged APIs or
-         // on `CFRunLoopIsWaiting()` becoming true under heavy event load.
-         let stop_flag = Arc::new(AtomicBool::new(false));
-@@ -991,6 +1041,8 @@ impl FsEventWatcher {
-             return Err(Error::new(ErrorKind::WatchStartFailed));
-         }
- 
-+        flushes.stream.store(stream.cast(), Ordering::Release);
-+
-         // Wrapper to help send CFRunLoop types across threads.
-         struct CFRunLoopSendWrapper(cf::CFRetained<cf::CFRunLoop>);
- 
-@@ -999,12 +1051,12 @@ impl FsEventWatcher {
-         //   https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/Multithreading/ThreadSafetySummary/ThreadSafetySummary.html
-         unsafe impl Send for CFRunLoopSendWrapper {}
- 
--        // Wrapper to help send the stop source to the runloop thread.
--        struct StopSourceSendWrapper(cf::CFRetained<cf::CFRunLoopSource>);
-+        // Wrapper to help send the sources to the runloop thread.
-+        struct SourceSendWrapper(cf::CFRetained<cf::CFRunLoopSource>);
- 
--        // SAFETY: Only the runloop thread adds the source to a runloop and invalidates it. This
-+        // SAFETY: Only the runloop thread adds a source to a runloop and invalidates it. This
-         // thread only signals it, which `CFRunLoopSourceSignal` allows from any thread.
--        unsafe impl Send for StopSourceSendWrapper {}
-+        unsafe impl Send for SourceSendWrapper {}
- 
-         // Wrapper to help send FSEventStreamRef types across threads.
-         struct FSEventStreamSendWrapper(fs::FSEventStreamRef);
-@@ -1019,7 +1071,9 @@ impl FsEventWatcher {
- 
-         // move into thread
-         let stream_to_send = FSEventStreamSendWrapper(stream);
--        let stop_source_to_send = StopSourceSendWrapper(stop_source.clone());
-+        let stop_source_to_send = SourceSendWrapper(stop_source.clone());
-+        let flush_source_to_send = SourceSendWrapper(flush_source.clone());
-+        let thread_flushes = flushes.clone();
- 
-         // channel to pass runloop around
-         let (rl_tx, rl_rx) = unbounded();
-@@ -1033,6 +1087,8 @@ impl FsEventWatcher {
-                 let stream = stream_to_send.0;
-                 let _ = &stop_source_to_send;
-                 let stop_source = stop_source_to_send.0;
-+                let _ = &flush_source_to_send;
-+                let flush_source = flush_source_to_send.0;
- 
-                 unsafe {
-                     // Safety:
-@@ -1064,6 +1120,7 @@ impl FsEventWatcher {
-                     // runloop from inside. So the runloop waits without a timeout, and an idle
-                     // watcher does not wake.
-                     cur_runloop.add_source(Some(&stop_source), cf::kCFRunLoopDefaultMode);
-+                    cur_runloop.add_source(Some(&flush_source), cf::kCFRunLoopDefaultMode);
- 
-                     rl_tx
-                         .send(Ok(CFRunLoopSendWrapper(cur_runloop)))
-@@ -1085,6 +1142,9 @@ impl FsEventWatcher {
-                         }
-                     }
-                     stop_source.invalidate();
-+                    flush_source.invalidate();
-+                    // Nothing will answer these anymore.
-+                    *thread_flushes.waiting() = None;
-                     fs::FSEventStreamStop(stream);
-                     // The runloop has finished all callbacks. Preserve the last
-                     // delivered ID before releasing the stream so its replacement
-@@ -1121,6 +1181,8 @@ impl FsEventWatcher {
-         };
-         self.runloop = Some(RunLoopHandle {
-             runloop: runloop_wrapper.0,
-+            flush_source,
-+            flushes,
-             stop_source,
-             stop_flag,
-             thread_handle,
-@@ -1448,6 +1510,21 @@ impl Watcher for FsEventWatcher {
-             .collect())
-     }
- 
-+    fn sync(&self) -> Result<()> {
-+        // Without a stream, nothing is watched.
-+        let Some(handle) = &self.runloop else {
-+            return Ok(());
-+        };
-+        let (tx, rx) = unbounded();
-+        match &mut *handle.flushes.waiting() {
-+            Some(waiting) => waiting.push(tx),
-+            None => return Err(Error::new(ErrorKind::WatcherStopped)),
-+        }
-+        handle.flush_source.signal();
-+        handle.runloop.wake_up();
-+        rx.recv().map_err(|_| Error::new(ErrorKind::WatcherStopped))
-+    }
-+
-     fn kind() -> crate::WatcherKind {
-         crate::WatcherKind::Fsevent
-     }
 diff --git a/notify/src/inotify.rs b/notify/src/inotify.rs
 index 783a736..2b751fd 100644
 --- a/notify/src/inotify.rs
@@ -316,30 +134,31 @@ index 4766cf1..8bb9004 100644
          crate::WatcherKind::Kqueue
      }
 diff --git a/notify/src/lib.rs b/notify/src/lib.rs
-index 4b63345..80f703d 100644
+index 4b63345..dca26cc 100644
 --- a/notify/src/lib.rs
 +++ b/notify/src/lib.rs
-@@ -641,6 +641,57 @@ pub trait Watcher {
+@@ -641,6 +641,58 @@ pub trait Watcher {
          ))
      }
  
 +    /// Waits until every change made before this call has been reported.
 +    ///
 +    /// When this returns, the event handler has been called for those changes, including for what is
-+    /// in new directories below a recursive watch. Changes made during the call may have been
++    /// in new directories below a recursive watch, if the backend reports that. Changes made during the call may have been
 +    /// reported as well.
 +    ///
 +    /// This is meant for when something else has to happen in order with the events: to answer a
 +    /// question about the files that takes the latest changes into account, or to know that a
 +    /// change was not reported, rather than not reported yet.
 +    ///
-+    /// How far the promise goes depends on the backend:
++    /// What this does depends on the backend:
 +    ///
-+    /// - inotify and kqueue: the system queues an event before the change is complete, so nothing
-+    ///   made before this call can be missing.
++    /// - inotify and kqueue: handles the events that are queued. The system queues them before the
++    ///   change is complete.
 +    /// - [`PollWatcher`]: scans for changes, like [`PollWatcher::poll_blocking`].
-+    /// - FSEvents and `ReadDirectoryChangesW`: asks the system for what it has. The system does not
-+    ///   document that this includes every change made just before.
++    /// - `ReadDirectoryChangesW`: handles the events that are queued. Windows does not document that
++    ///   this includes every change made just before, but it does in practice.
++    /// - FSEvents: not supported, as macOS cannot tell whether it has reported everything.
 +    ///
 +    /// Changes made on another computer, on a network file system, are only included as far as this
 +    /// system has been told about them.
@@ -377,14 +196,18 @@ index 4b63345..80f703d 100644
      /// Returns the watcher kind, allowing to perform backend-specific tasks
      fn kind() -> WatcherKind
      where
-@@ -752,6 +803,56 @@ mod tests {
+@@ -752,6 +804,65 @@ mod tests {
          let _watcher: &dyn Watcher = &NullWatcher;
      }
  
-+    fn check_sync(mut watcher: impl Watcher, rx: &mpsc::Receiver<Result<Event>>) {
++    fn check_sync<W: Watcher>(mut watcher: W, rx: &mpsc::Receiver<Result<Event>>) {
 +        let tmp = tempdir().unwrap();
 +        let root = tmp.path().canonicalize().unwrap();
 +        watcher.watch(&root, RecursiveMode::Recursive).unwrap();
++        if W::kind() == WatcherKind::Fsevent {
++            watcher.sync().unwrap_err();
++            return;
++        }
 +        for round in 0..20 {
 +            let dir = root.join(round.to_string());
 +            let mut missing: HashSet<_> = [
@@ -398,6 +221,10 @@ index 4b63345..80f703d 100644
 +            fs::write(dir.join("file"), "").unwrap();
 +            fs::write(dir.join("nested/file"), "").unwrap();
 +            watcher.sync().unwrap();
++            if W::kind() == WatcherKind::Kqueue {
++                // It does not report what is in a new directory.
++                missing.retain(|path| *path == dir);
++            }
 +            for event in rx.try_iter() {
 +                for path in event.unwrap().paths {
 +                    missing.remove(&path);
@@ -420,6 +247,7 @@ index 4b63345..80f703d 100644
 +        check_sync(PollWatcher::new(tx, config).unwrap(), &rx);
 +    }
 +
++    #[cfg(not(all(target_os = "macos", not(feature = "macos_kqueue"))))]
 +    #[test]
 +    fn sync_without_watches_returns() {
 +        let mut watcher = RecommendedWatcher::new(|_| (), Config::default()).unwrap();

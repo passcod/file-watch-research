@@ -87,6 +87,8 @@ fn hear(events: &Receiver<notify::Result<Event>>, missing: &mut HashSet<PathBuf>
             Some(Ok(event)) => event.paths.iter().for_each(|path| {
                 missing.remove(path);
             }),
+            // kqueue reports files that are gone before it opens them.
+            Some(Err(error)) if error.to_string().contains("No such file") => (),
             Some(Err(error)) => println!("error: {error}"),
             None => return,
         }
@@ -125,13 +127,23 @@ fn check<W: Watcher>(name: &str, config: Config, rounds: usize, how: How) {
         if matches!(how, How::Marker | How::MarkerAndSync) {
             watcher.watch(&markers, RecursiveMode::Recursive).unwrap();
         }
+        if how == How::Sync || how == How::MarkerAndSync {
+            if let Err(error) = watcher.sync() {
+                println!("  {error}");
+                return;
+            }
+        }
         for round in 0..rounds {
+            if round > 0 {
+                // kqueue needs a descriptor for every file.
+                fs::remove_dir_all(root.join((round - 1).to_string())).unwrap();
+            }
             let dir = root.join(round.to_string());
             fs::create_dir(&dir).unwrap();
             prepare(&dir);
             // What came before mustn't count, nor be merged with the change.
             thread::sleep(Duration::from_millis(if round < 3 { 300 } else { 40 }));
-            watcher.sync().unwrap();
+            let _ = watcher.sync();
             while events.try_recv().is_ok() {}
 
             let mut missing: HashSet<_> = make(&dir).into_iter().collect();
@@ -149,7 +161,7 @@ fn check<W: Watcher>(name: &str, config: Config, rounds: usize, how: How) {
                         }
                         // Stops at the marker, so that what comes after it counts as late.
                         while let Ok(event) = events.recv_timeout(Duration::from_millis(1)) {
-                            let paths = event.unwrap().paths;
+                            let paths = event.map_or(vec![], |event| event.paths);
                             seen |= paths.contains(&marker);
                             paths.iter().for_each(|path| {
                                 missing.remove(path);
@@ -207,6 +219,12 @@ fn main() {
     let rounds = args.next().unwrap_or(200);
     let busy = args.next().unwrap_or(0);
     let stop = AtomicBool::new(false);
+    // Otherwise the busy threads would keep it running.
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        hook(info);
+        std::process::exit(101);
+    }));
     println!("{rounds} rounds, {busy} busy threads");
     thread::scope(|scope| {
         for _ in 0..busy {

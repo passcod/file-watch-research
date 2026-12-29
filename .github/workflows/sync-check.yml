@@ -24,7 +24,7 @@ jobs:
           - { name: macos-kqueue, os: macos-latest, notify-features: --no-default-features --features macos_kqueue, features: --features kqueue }
           - { name: windows, os: windows-latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
