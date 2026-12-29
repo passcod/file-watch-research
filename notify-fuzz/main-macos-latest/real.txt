@@ -7,7 +7,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              140 of 890
+  creations reported again:              135 of 884
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -16,7 +16,16 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              28 of 642
+  creations reported again:              25 of 639
+
+macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              41 of 575
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -34,7 +43,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1034
+  creations reported again:              0 of 1033
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
   runs where something was missing:      0
@@ -43,4 +52,4 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 458
+  creations reported again:              0 of 457

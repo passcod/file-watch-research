@@ -7,6 +7,7 @@ create a file, 0 ms apart
 create a directory and a file in it, 0 ms apart
     Create(Folder) d
     Create(File) d\f
+    Modify(Any) d
     Modify(Any) d\f
 
 create a directory and a file in it, 300 ms apart
@@ -26,6 +27,7 @@ delete a file and create it again, 0 ms apart
 delete a file and create it again, 300 ms apart
     Remove(Any) a
     Create(File) a
+    Modify(Any) a
     Modify(Any) a
 
 create, delete, and create, 0 ms apart
@@ -115,6 +117,7 @@ create a directory and rename it, 0 ms apart
     Create(Folder) d
     Create(File) d\f
     Modify(Any) d
+    Modify(Any) d\f
     Modify(Any) d\f
     Modify(Name(From)) d
     Modify(Name(To)) e

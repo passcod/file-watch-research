@@ -1,15 +1,16 @@
 notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
 
 replay write:a write:b watch mv:a:b gap mv:b:a gap
-    Modify(Name(Both)) a -> a
+    Create(File) a
     Modify(Name(Any)) a
   WRONG: missing [], phantom ["b"]
 
 replay mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
     Modify(Name(Any)) a/b
+    Create(File) a/a
     Modify(Name(Any)) a/a
-    Modify(Name(Both)) a -> b
-  WRONG: missing ["b/a"], phantom []
+    Create(Folder) b
+  WRONG: missing [], phantom ["a"]
 
 replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
     Create(Folder) a/a
@@ -32,6 +33,7 @@ replay mkdir:a watch write:a/a gap mv:a:b gap mkdir:a gap write:a/a gap
     Create(File) a/a
     Create(Folder) b
     Create(Folder) a
+    Create(File) a/a
   right
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
