@@ -1,0 +1,50 @@
+name: poll-unreadable
+
+on:
+  push:
+    branches: [main]
+    paths: [handoffs/notify-poll-unreadable/*.patch, .github/workflows/poll-unreadable.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          git config --global user.name x; git config --global user.email x@example.com; git config --global core.autocrlf false
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"; cd "$RUNNER_TEMP/notify"; git checkout -q 69fda31
+          for p in "$GITHUB_WORKSPACE"/handoffs/notify-poll-unreadable/*.patch; do tr -d '\r' <"$p" >p.patch; git am -q p.patch; rm p.patch; done
+          cargo test -p notify --lib poll 2>&1 | tail -35
+
+  outage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          sudo apt-get update -q >/dev/null; sudo apt-get install -yq nfs-kernel-server >/dev/null 2>&1
+          sudo mkdir -p /srv/lab /mnt/lab; sudo chmod 777 /srv/lab
+          sudo exportfs -o rw,no_root_squash,insecure,fsid=9 127.0.0.1:/srv/lab
+          sudo mount -t nfs -o vers=4.2,soft,timeo=5,retrans=1,actimeo=0 127.0.0.1:/srv/lab /mnt/lab
+          git config --global user.name x; git config --global user.email x@example.com
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"; (cd "$RUNNER_TEMP/notify"; git checkout -q 69fda31)
+          cd poll-lab; printf '\n[patch."https://github.com/notify-rs/notify"]\nnotify = { path = "%s/notify/notify" }\n' "$RUNNER_TEMP" >>Cargo.toml
+          for version in main patched; do
+            [ $version = main ] || (cd "$RUNNER_TEMP/notify"; git am -q "$GITHUB_WORKSPACE"/handoffs/notify-poll-unreadable/*.patch)
+            cargo build -q --release; echo "$version:"
+            timeout 400 target/release/poll-lab outage /mnt/lab "sudo iptables -I INPUT -p tcp --dport 2049 -j DROP" "sudo iptables -D INPUT 1"
+          done

@@ -1,4 +1,4 @@
-//! What polling costs and what it gets wrong. Usage: poll-lab cost DIR [DIRS FILES] | wrong DIR | check DIR [RACY_MS]
+//! What polling costs and what it gets wrong. Usage: poll-lab cost DIR [DIRS FILES] | wrong DIR | check DIR [RACY_MS] | outage DIR CUT RESTORE
 
 mod scan;
 
@@ -256,6 +256,38 @@ fn check(base: &Path, racy: usize) {
     println!("skipping unchanged directories, unless changed in the {racy} ms before: {wrong} of {rounds} scans wrong, {read} of {all} directories read");
 }
 
+/// Scans before, during, and after an outage. `cut` and `restore` are shell commands.
+fn outage(base: &Path, cut: &str, restore: &str) {
+    let root = base.join("outage");
+    for file in 0..200 {
+        let dir = root.join(format!("d{}", file % 10));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(format!("f{file}")), "").unwrap();
+    }
+    let root = root.canonicalize().unwrap();
+    let (watcher, rx) = poller(&root);
+    let scan = |name: &str| {
+        let start = Instant::now();
+        watcher.poll_blocking().unwrap();
+        let mut counts = std::collections::BTreeMap::new();
+        for event in rx.try_iter() {
+            let kind = match event {
+                Ok(event) => format!("{:?}", event.kind).split('(').next().unwrap().to_owned(),
+                Err(error) => format!("error {:?}", error.kind),
+            };
+            *counts.entry(kind).or_insert(0) += 1;
+        }
+        println!("  {name}: {counts:?}, {:.1} s", start.elapsed().as_secs_f32());
+    };
+    let shell = |command: &str| assert!(std::process::Command::new("sh").args(["-c", command]).status().unwrap().success());
+    scan("before");
+    shell(cut);
+    scan("cut off");
+    shell(restore);
+    std::thread::sleep(Duration::from_secs(5));
+    scan("back");
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = PathBuf::from(&args[1]);
@@ -263,6 +295,7 @@ fn main() {
     match args[0].as_str() {
         "cost" => cost(&root, number(2, 5000), number(3, 20)),
         "wrong" => wrong(&root),
+        "outage" => outage(&root, &args[2], &args[3]),
         "check" => check(&root, number(2, 20)),
         other => panic!("{other}?"),
     }

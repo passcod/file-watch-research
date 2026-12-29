@@ -1,0 +1,354 @@
+From 9b1b7d7a92f928a249086b1fb8f4faf94e4be23a Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 12:15:50 +1300
+Subject: [PATCH 1/2] fix(poll): keep what is in a directory that can't be read
+
+A directory that couldn't be read for a moment, such as after a network error, was reported as an error, and then everything in it as removed.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/CHANGELOG.md |   1 +
+ notify/src/poll.rs  | 217 +++++++++++++++++++++++++++++++++++++-------
+ 2 files changed, 187 insertions(+), 31 deletions(-)
+
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index dbc1972..f71ceb0 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -4,6 +4,7 @@
+ 
+ - FEATURE: [macOS] add `ErrorKind::WatcherStopped` for a failed change that also stopped the existing watches
+ - FIX: [poll] report scan errors with the path as it was watched, such as a relative root
++- FIX: [poll] don't report what is in a directory as removed when the directory can't be read, such as after a network error
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+ - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
+ - FIX: [macOS] return `MaxFilesWatch` before FSEvents runs out of file descriptors and closes fd 0
+diff --git a/notify/src/poll.rs b/notify/src/poll.rs
+index 20fc1a6..24155c2 100644
+--- a/notify/src/poll.rs
++++ b/notify/src/poll.rs
+@@ -79,7 +79,7 @@ mod data {
+     use notify_types::event::EventKindMask;
+     use std::{
+         cell::RefCell,
+-        collections::HashMap,
++        collections::{HashMap, HashSet},
+         fmt::{self, Debug},
+         fs::{self, File, FileType, Metadata},
+         io::{self, Read},
+@@ -171,6 +171,15 @@ mod data {
+         }
+     }
+ 
++    /// What a scan has for a path.
++    enum Scanned {
++        Found(PathBuf, PathData),
++
++        /// The path, or what is in it, couldn't be read, but it wasn't missing. Without a path, it
++        /// isn't known where that was.
++        Unreadable(Option<PathBuf>),
++    }
++
+     #[derive(Debug)]
+     pub(super) struct WatchData {
+         // config part, won't change.
+@@ -217,6 +226,10 @@ mod data {
+                 follow_symlinks,
+                 true,
+             )
++            .filter_map(|scanned| match scanned {
++                Scanned::Found(path, path_data) => Some((path, path_data)),
++                Scanned::Unreadable(_) => None,
++            })
+             .collect();
+ 
+             Ok(Self {
+@@ -235,8 +248,11 @@ mod data {
+         ///
+         /// This function may emit event by `data_builder.emitter`.
+         pub(super) fn rescan(&mut self, data_builder: &mut DataBuilder) {
++            let mut unreadable_paths = HashSet::new();
++            let mut is_unreadable_somewhere = false;
++
+             // scan current filesystem.
+-            for (path, new_path_data) in Self::scan_all_path_data(
++            for scanned in Self::scan_all_path_data(
+                 data_builder,
+                 self.root.clone(),
+                 self.requested_root.clone(),
+@@ -245,6 +261,18 @@ mod data {
+                 self.follow_symlinks,
+                 false,
+             ) {
++                let (path, new_path_data) = match scanned {
++                    Scanned::Found(path, path_data) => (path, path_data),
++                    Scanned::Unreadable(Some(path)) => {
++                        unreadable_paths.insert(path);
++                        continue;
++                    }
++                    Scanned::Unreadable(None) => {
++                        is_unreadable_somewhere = true;
++                        continue;
++                    }
++                };
++
+                 let event_kind = if let Some(old_path_data) = self.all_path_data.get_mut(&path) {
+                     let event_kind =
+                         PathData::compare_to_kind(Some(&*old_path_data), Some(&new_path_data));
+@@ -257,44 +285,48 @@ mod data {
+                 };
+ 
+                 if let Some(event_kind) = event_kind {
+-                    let mut event = Event::new(event_kind).add_path(reported_path(
+-                        &self.root,
+-                        &self.requested_root,
+-                        &path,
+-                    ));
+-                    if let Some(user_data) = self.user_data {
+-                        event = event.set_user_data(user_data);
+-                    }
+-                    data_builder.emitter.emit_ok(event);
++                    self.emit(event_kind, &path, data_builder);
+                 }
+             }
+ 
+             // scan for disappeared paths.
+             let mut disappeared_paths = Vec::new();
+             for (path, path_data) in self.all_path_data.iter() {
+-                if path_data.last_check < data_builder.now {
++                if path_data.last_check < data_builder.now
++                    // It can still be there. The next scan that can read it tells.
++                    && !is_unreadable_somewhere
++                    && (unreadable_paths.is_empty()
++                        || !path.ancestors().any(|path| unreadable_paths.contains(path)))
++                {
+                     disappeared_paths.push(path.clone());
+                 }
+             }
+ 
+             // remove disappeared paths
+             for path in disappeared_paths {
+-                let old_path_data = self.all_path_data.remove(&path);
+-
+-                if let Some(event_kind) = PathData::compare_to_kind(old_path_data.as_ref(), None) {
+-                    let mut event = Event::new(event_kind).add_path(reported_path(
+-                        &self.root,
+-                        &self.requested_root,
+-                        &path,
+-                    ));
+-                    if let Some(user_data) = self.user_data {
+-                        event = event.set_user_data(user_data);
+-                    }
+-                    data_builder.emitter.emit_ok(event);
+-                }
++                self.remove(&path, data_builder);
++            }
++        }
++
++        fn remove(&mut self, path: &Path, data_builder: &DataBuilder) {
++            let old_path_data = self.all_path_data.remove(path);
++            if let Some(event_kind) = PathData::compare_to_kind(old_path_data.as_ref(), None) {
++                self.emit(event_kind, path, data_builder);
+             }
+         }
+ 
++        fn emit(&self, event_kind: EventKind, path: &Path, data_builder: &DataBuilder) {
++            let mut event = Event::new(event_kind).add_path(reported_path(
++                &self.root,
++                &self.requested_root,
++                path,
++            ));
++            if let Some(user_data) = self.user_data {
++                event = event.set_user_data(user_data);
++            }
++            data_builder.emitter.emit_ok(event);
++        }
++
+         /// Get all `PathData` by given configuration.
+         ///
+         /// # Side Effect
+@@ -309,7 +341,7 @@ mod data {
+             follow_symlinks: bool,
+             // whether this is an initial scan, used only for events
+             is_initial: bool,
+-        ) -> impl Iterator<Item = (PathBuf, PathData)> + '_ {
++        ) -> impl Iterator<Item = Scanned> + '_ {
+             log::trace!("rescanning {root:?}");
+             // WalkDir return only one entry if root is a file (not a folder),
+             // so we can use single logic to do the both file & dir's jobs.
+@@ -325,7 +357,13 @@ mod data {
+                         Err(err) => {
+                             log::warn!("walkdir error scanning {err:?}");
+ 
++                            let mut unreadable = None;
+                             if let Some(io_error) = err.io_error() {
++                                if is_unreadable(io_error) {
++                                    unreadable =
++                                        Some(Scanned::Unreadable(err.path().map(Path::to_owned)));
++                                }
++
+                                 // clone an io::Error, so we have to create a new one.
+                                 let new_io_error = io::Error::new(io_error.kind(), err.to_string());
+                                 let path = err
+@@ -341,7 +379,7 @@ mod data {
+                                     .emitter
+                                     .emit(Err(crate_err.set_user_data_opt(user_data)));
+                             }
+-                            return None;
++                            return unreadable;
+                         }
+                     };
+                     match entry.metadata() {
+@@ -360,14 +398,19 @@ mod data {
+                             let meta_path = MetaPath::from_parts_unchecked(path, metadata);
+                             let data_path = data_builder.build_path_data(&meta_path);
+ 
+-                            Some((meta_path.into_path(), data_path))
++                            Some(Scanned::Found(meta_path.into_path(), data_path))
+                         }
+                         Err(e) => {
++                            let unreadable = e.io_error().is_none_or(is_unreadable);
++                            let path = entry.into_path();
++
+                             // emit event.
+-                            let path = Self::error_path(&root, &requested_root, entry.into_path());
+-                            data_builder.emitter.emit_io_err(e, Some(path), user_data);
++                            let error_path = Self::error_path(&root, &requested_root, path.clone());
++                            data_builder
++                                .emitter
++                                .emit_io_err(e, Some(error_path), user_data);
+ 
+-                            None
++                            unreadable.then_some(Scanned::Unreadable(Some(path)))
+                         }
+                     }
+                 })
+@@ -403,6 +446,19 @@ mod data {
+         }
+     }
+ 
++    /// Whether what was at a path can still be there after this error.
++    fn is_unreadable(error: &io::Error) -> bool {
++        // A symbolic link that leads to itself, which is as good as a dangling one.
++        #[cfg(unix)]
++        if error.raw_os_error() == Some(libc::ELOOP) {
++            return false;
++        }
++        !matches!(
++            error.kind(),
++            io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
++        )
++    }
++
+     /// Stored data for a one path locations.
+     ///
+     /// See [`WatchData`] for more detail.
+@@ -1287,6 +1343,105 @@ mod tests {
+     }
+ 
+     #[cfg(unix)]
++    /// The events of the next scan, as kinds and paths below `root`, and the number of errors.
++    fn scan(watcher: &PollWatcher, rx: &TestEvents, root: &Path) -> (Vec<String>, usize) {
++        watcher.poll_blocking().expect("poll");
++        let mut errors = 0;
++        let mut events: Vec<_> = rx
++            .try_iter()
++            .filter_map(|event| {
++                let Ok(event) = event else {
++                    errors += 1;
++                    return None;
++                };
++                let kind = match event.kind {
++                    EventKind::Create(_) => "create",
++                    EventKind::Remove(_) => "remove",
++                    // The time of a directory changes with what is in it.
++                    _ if event.paths[0].is_dir() => return None,
++                    _ => "modify",
++                };
++                let path = event.paths[0].strip_prefix(root).expect("path below root");
++                Some(format!("{kind} {}", path.display()).replace('\\', "/"))
++            })
++            .collect();
++        if !events.iter().any(|event| event.starts_with("create")) {
++            events.sort();
++        }
++        (events, errors)
++    }
++
++    type TestEvents = std::sync::mpsc::Receiver<crate::Result<crate::Event>>;
++
++    fn manual_watcher(root: &Path, config: Config) -> (PollWatcher, TestEvents) {
++        let (tx, rx) = std::sync::mpsc::channel();
++        let mut watcher =
++            PollWatcher::new(tx, config.with_manual_polling()).expect("create watcher");
++        watcher
++            .watch(root, RecursiveMode::Recursive)
++            .expect("watch");
++        (watcher, rx)
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn an_unreadable_directory_keeps_its_entries() {
++        use std::os::unix::fs::PermissionsExt;
++
++        let tmpdir = testdir();
++        let root = tmpdir.path();
++        let dir = root.join("dir");
++        std::fs::create_dir_all(dir.join("sub")).expect("create");
++        for file in ["one", "two", "sub/three"] {
++            std::fs::write(dir.join(file), "").expect("write");
++        }
++        std::fs::write(root.join("other"), "").expect("write");
++        let allow = |mode| {
++            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).expect("chmod");
++        };
++        let (watcher, rx) = manual_watcher(root, Config::default());
++
++        allow(0);
++        if std::fs::read_dir(&dir).is_ok() {
++            // Nothing is unreadable for root.
++            allow(0o700);
++            return;
++        }
++        std::fs::remove_file(root.join("other")).expect("remove");
++        let unreadable = scan(&watcher, &rx, root);
++        let still_unreadable = scan(&watcher, &rx, root);
++        allow(0o700);
++        assert_eq!(unreadable, (vec!["remove other".to_owned()], 1));
++        assert_eq!(still_unreadable, (vec![], 1));
++
++        // What really went is reported when it can be read again.
++        std::fs::remove_file(dir.join("two")).expect("remove");
++        std::fs::remove_dir_all(dir.join("sub")).expect("remove");
++        assert_eq!(
++            scan(&watcher, &rx, root),
++            (
++                ["remove dir/sub", "remove dir/sub/three", "remove dir/two"]
++                    .map(str::to_owned)
++                    .to_vec(),
++                0
++            )
++        );
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn a_file_replaced_by_a_link_to_itself_is_removed() {
++        let tmpdir = testdir();
++        let root = tmpdir.path();
++        let file = root.join("file");
++        std::fs::write(&file, "").expect("write");
++        let (watcher, rx) = manual_watcher(root, Config::default().with_follow_symlinks(true));
++
++        std::fs::remove_file(&file).expect("remove");
++        std::os::unix::fs::symlink("file", &file).expect("symlink");
++        assert_eq!(scan(&watcher, &rx, root).0, ["remove file"]);
++    }
++
+     #[test]
+     fn classifies_symlinks_according_to_follow_symlinks() {
+         use std::os::unix::fs::symlink;
+-- 
+2.43.0
+

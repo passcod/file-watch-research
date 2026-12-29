@@ -1,0 +1,147 @@
+From 0195084c583b1b3f3ccd7d556f25189d2d90ebe4 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 12:16:00 +1300
+Subject: [PATCH 2/2] fix(poll): report another kind of entry at a path as a
+ new one
+
+A file that was replaced by a directory between two scans was only modified. Now it's removed, with everything in it for a directory, and the new one is created.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/CHANGELOG.md |  1 +
+ notify/src/poll.rs  | 75 ++++++++++++++++++++++++++++++++++++++-------
+ 2 files changed, 65 insertions(+), 11 deletions(-)
+
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index f71ceb0..12b375b 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -5,6 +5,7 @@
+ - FEATURE: [macOS] add `ErrorKind::WatcherStopped` for a failed change that also stopped the existing watches
+ - FIX: [poll] report scan errors with the path as it was watched, such as a relative root
+ - FIX: [poll] don't report what is in a directory as removed when the directory can't be read, such as after a network error
++- FIX: [poll] report a removal and a creation when a file is replaced by a directory, or the other way around
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+ - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
+ - FIX: [macOS] return `MaxFilesWatch` before FSEvents runs out of file descriptors and closes fd 0
+diff --git a/notify/src/poll.rs b/notify/src/poll.rs
+index 24155c2..8a7dfb1 100644
+--- a/notify/src/poll.rs
++++ b/notify/src/poll.rs
+@@ -273,15 +273,22 @@ mod data {
+                     }
+                 };
+ 
+-                let event_kind = if let Some(old_path_data) = self.all_path_data.get_mut(&path) {
+-                    let event_kind =
+-                        PathData::compare_to_kind(Some(&*old_path_data), Some(&new_path_data));
+-                    *old_path_data = new_path_data;
+-                    event_kind
+-                } else {
+-                    let event_kind = PathData::compare_to_kind(None, Some(&new_path_data));
+-                    self.all_path_data.insert(path.clone(), new_path_data);
+-                    event_kind
++                let event_kind = match self.all_path_data.get_mut(&path) {
++                    Some(old_path_data) if old_path_data.is_same_kind(&new_path_data) => {
++                        let event_kind =
++                            PathData::compare_to_kind(Some(&*old_path_data), Some(&new_path_data));
++                        *old_path_data = new_path_data;
++                        event_kind
++                    }
++                    old_path_data => {
++                        if old_path_data.is_some() {
++                            // Something else has taken its place.
++                            self.remove_all(&path, data_builder);
++                        }
++                        let event_kind = PathData::compare_to_kind(None, Some(&new_path_data));
++                        self.all_path_data.insert(path.clone(), new_path_data);
++                        event_kind
++                    }
+                 };
+ 
+                 if let Some(event_kind) = event_kind {
+@@ -308,6 +315,20 @@ mod data {
+             }
+         }
+ 
++        /// Forgets `path` and everything in it, and reports the removals, the contents first.
++        fn remove_all(&mut self, path: &Path, data_builder: &DataBuilder) {
++            let mut paths: Vec<_> = self
++                .all_path_data
++                .keys()
++                .filter(|known| known.starts_with(path))
++                .cloned()
++                .collect();
++            paths.sort_unstable_by(|a, b| b.cmp(a));
++            for path in paths {
++                self.remove(&path, data_builder);
++            }
++        }
++
+         fn remove(&mut self, path: &Path, data_builder: &DataBuilder) {
+             let old_path_data = self.all_path_data.remove(path);
+             if let Some(event_kind) = PathData::compare_to_kind(old_path_data.as_ref(), None) {
+@@ -508,6 +529,11 @@ mod data {
+             }
+         }
+ 
++        fn is_same_kind(&self, other: &PathData) -> bool {
++            let kind = |data: &PathData| (data.file_type.is_file(), data.file_type.is_dir());
++            kind(self) == kind(other)
++        }
++
+         fn compare_to_kind(old: Option<&PathData>, new: Option<&PathData>) -> Option<EventKind> {
+             match (old, new) {
+                 (Some(old), Some(new)) => {
+@@ -1442,6 +1468,30 @@ mod tests {
+         assert_eq!(scan(&watcher, &rx, root).0, ["remove file"]);
+     }
+ 
++    #[test]
++    fn another_kind_of_entry_at_a_path_is_a_new_one() {
++        let tmpdir = testdir();
++        let root = tmpdir.path();
++        let path = root.join("entry");
++        std::fs::write(&path, "").expect("write");
++        let (watcher, rx) = manual_watcher(root, Config::default());
++
++        std::fs::remove_file(&path).expect("remove");
++        std::fs::create_dir(&path).expect("create");
++        std::fs::write(path.join("file"), "").expect("write");
++        assert_eq!(
++            scan(&watcher, &rx, root).0,
++            ["remove entry", "create entry", "create entry/file"]
++        );
++
++        std::fs::remove_dir_all(&path).expect("remove");
++        std::fs::write(&path, "").expect("write");
++        assert_eq!(
++            scan(&watcher, &rx, root).0,
++            ["remove entry/file", "remove entry", "create entry"]
++        );
++    }
++
+     #[test]
+     fn classifies_symlinks_according_to_follow_symlinks() {
+         use std::os::unix::fs::symlink;
+@@ -1582,12 +1632,15 @@ mod tests {
+             .watch(tmpdir.path(), RecursiveMode::NonRecursive)
+             .expect("watch directory");
+ 
+-        // Replace the file between scans. Even when modification events are filtered out,
++        // Replace the file between scans. Even when creation events are filtered out,
+         // the next scan must retain the new type for a later removal.
+         fs::remove_file(&path).expect("remove file");
+         fs::create_dir(&path).expect("replace with directory");
+         watcher.poll_blocking().expect("poll replacement");
+-        assert!(rx.try_iter().next().is_none());
++        assert_eq!(
++            rx.try_iter().map(Result::unwrap).collect::<Vec<_>>(),
++            [Event::new(EventKind::Remove(RemoveKind::File)).add_path(path.clone())]
++        );
+ 
+         fs::remove_dir(&path).expect("remove directory");
+         watcher.poll_blocking().expect("poll removal");
+-- 
+2.43.0
+
