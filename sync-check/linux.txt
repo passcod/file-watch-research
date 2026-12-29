@@ -1,72 +1,72 @@
 100 rounds, 0 busy threads
 Inotify, nothing:
-  create      in time  100, late    0, never 0; took 40.0ns, at most 111.0ns
-  modify      in time  100, late    0, never 0; took 40.0ns, at most 91.0ns
-  remove      in time   95, late    5 (by 911.0ns, at most 13.2µs), never 0; took 41.0ns, at most 250.0ns
-  rename      in time    0, late  100 (by 14.1µs, at most 24.5µs), never 0; took 50.0ns, at most 81.0ns
-  new folder  in time   30, late   70 (by 21.0µs, at most 41.0µs), never 0; took 30.0ns, at most 90.0ns
-  300 files   in time  100, late    0, never 0; took 80.0ns, at most 111.0ns
+  create      in time  100, late    0, never 0; took 50.0ns, at most 451.0ns
+  modify      in time  100, late    0, never 0; took 191.0ns, at most 401.0ns
+  remove      in time   98, late    2 (by 5.2µs, at most 5.2µs), never 0; took 50.0ns, at most 451.0ns
+  rename      in time    0, late  100 (by 22.6µs, at most 388.1µs), never 0; took 151.0ns, at most 621.0ns
+  new folder  in time    2, late   98 (by 23.0µs, at most 41.4µs), never 0; took 160.0ns, at most 551.0ns
+  300 files   in time  100, late    0, never 0; took 211.0ns, at most 521.0ns
 Inotify, sync:
-  create      in time  100, late    0, never 0; took 8.0µs, at most 39.7µs
-  modify      in time  100, late    0, never 0; took 15.7µs, at most 20.0µs
-  remove      in time  100, late    0, never 0; took 13.2µs, at most 26.4µs
-  rename      in time  100, late    0, never 0; took 16.4µs, at most 81.8µs
-  new folder  in time  100, late    0, never 0; took 13.6µs, at most 100.4µs
-  300 files   in time  100, late    0, never 0; took 16.4µs, at most 31.1µs
+  create      in time  100, late    0, never 0; took 11.6µs, at most 27.1µs
+  modify      in time  100, late    0, never 0; took 16.2µs, at most 56.5µs
+  remove      in time  100, late    0, never 0; took 16.8µs, at most 34.6µs
+  rename      in time  100, late    0, never 0; took 23.4µs, at most 63.2µs
+  new folder  in time  100, late    0, never 0; took 29.4µs, at most 1.1ms
+  300 files   in time  100, late    0, never 0; took 17.8µs, at most 22.9µs
 Inotify, a marker elsewhere:
-  create      in time  100, late    0, never 0; took 26.9µs, at most 433.3µs
-  modify      in time  100, late    0, never 0; took 28.6µs, at most 52.6µs
-  remove      in time  100, late    0, never 0; took 28.6µs, at most 55.0µs
-  rename      in time  100, late    0, never 0; took 29.6µs, at most 99.6µs
-  new folder  in time  100, late    0, never 0; took 23.4µs, at most 40.7µs
-  300 files   in time  100, late    0, never 0; took 181.9µs, at most 207.8µs
+  create      in time  100, late    0, never 0; took 29.4µs, at most 46.4µs
+  modify      in time  100, late    0, never 0; took 59.1µs, at most 86.5µs
+  remove      in time  100, late    0, never 0; took 64.2µs, at most 94.4µs
+  rename      in time  100, late    0, never 0; took 37.8µs, at most 57.0µs
+  new folder  in time  100, late    0, never 0; took 33.3µs, at most 55.6µs
+  300 files   in time  100, late    0, never 0; took 185.6µs, at most 258.2µs
 Inotify, a marker elsewhere, and sync:
-  create      in time  100, late    0, never 0; took 31.6µs, at most 54.7µs
-  modify      in time  100, late    0, never 0; took 33.6µs, at most 52.0µs
-  remove      in time  100, late    0, never 0; took 33.4µs, at most 70.8µs
-  rename      in time  100, late    0, never 0; took 33.2µs, at most 50.8µs
-  new folder  in time  100, late    0, never 0; took 34.1µs, at most 461.0µs
-  300 files   in time  100, late    0, never 0; took 190.9µs, at most 215.1µs
+  create      in time  100, late    0, never 0; took 35.3µs, at most 126.1µs
+  modify      in time  100, late    0, never 0; took 57.3µs, at most 593.3µs
+  remove      in time  100, late    0, never 0; took 58.4µs, at most 92.1µs
+  rename      in time  100, late    0, never 0; took 55.4µs, at most 85.9µs
+  new folder  in time   99, late    1 (by 2.7µs, at most 2.7µs), never 0; took 38.7µs, at most 995.9µs
+  300 files   in time  100, late    0, never 0; took 193.8µs, at most 226.9µs
 PollWatcher, sync:
-  create      in time   20, late    0, never 0; took 150.7µs, at most 633.6µs
-  modify      in time   20, late    0, never 0; took 131.8µs, at most 202.4µs
-  remove      in time   20, late    0, never 0; took 104.9µs, at most 164.7µs
-  rename      in time   20, late    0, never 0; took 130.3µs, at most 202.3µs
-  new folder  in time   20, late    0, never 0; took 380.7µs, at most 642.6µs
-  300 files   in time   20, late    0, never 0; took 5.4ms, at most 9.7ms
+  create      in time   20, late    0, never 0; took 63.6µs, at most 66.2µs
+  modify      in time   20, late    0, never 0; took 51.4µs, at most 61.4µs
+  remove      in time   20, late    0, never 0; took 52.8µs, at most 77.5µs
+  rename      in time   20, late    0, never 0; took 51.0µs, at most 99.0µs
+  new folder  in time   20, late    0, never 0; took 102.0µs, at most 113.0µs
+  300 files   in time   20, late    0, never 0; took 736.1µs, at most 838.0µs
 100 rounds, 8 busy threads
 Inotify, nothing:
-  create      in time   48, late   52 (by 13.8µs, at most 26.2µs), never 0; took 40.0ns, at most 350.0ns
-  modify      in time   47, late   53 (by 13.2µs, at most 3.0ms), never 0; took 50.0ns, at most 110.0ns
-  remove      in time   47, late   53 (by 11.3µs, at most 14.3µs), never 0; took 41.0ns, at most 100.0ns
-  rename      in time   54, late   46 (by 16.1µs, at most 23.2µs), never 0; took 51.0ns, at most 160.0ns
-  new folder  in time   30, late   70 (by 76.8µs, at most 2.9ms), never 0; took 40.0ns, at most 200.0ns
-  300 files   in time   35, late   65 (by 2.4ms, at most 9.4ms), never 0; took 60.0ns, at most 111.0ns
+  create      in time   41, late   59 (by 18.2µs, at most 3.0ms), never 0; took 171.0ns, at most 1.6µs
+  modify      in time   40, late   60 (by 18.6µs, at most 3.9ms), never 0; took 201.0ns, at most 430.0ns
+  remove      in time   41, late   59 (by 15.1µs, at most 2.2ms), never 0; took 190.0ns, at most 450.0ns
+  rename      in time   43, late   57 (by 21.5µs, at most 2.9ms), never 0; took 180.0ns, at most 511.0ns
+  new folder  in time   29, late   71 (by 97.6µs, at most 3.9ms), never 0; took 190.0ns, at most 481.0ns
+  300 files   in time   41, late   59 (by 2.4ms, at most 6.5ms), never 0; took 311.0ns, at most 1.7µs
 Inotify, sync:
-  create      in time  100, late    0, never 0; took 12.8µs, at most 19.2µs
-  modify      in time  100, late    0, never 0; took 12.5µs, at most 1.8ms
-  remove      in time  100, late    0, never 0; took 10.8µs, at most 2.0ms
-  rename      in time  100, late    0, never 0; took 13.5µs, at most 21.0µs
-  new folder  in time  100, late    0, never 0; took 71.0µs, at most 3.0ms
-  300 files   in time  100, late    0, never 0; took 108.3µs, at most 11.4ms
+  create      in time  100, late    0, never 0; took 13.5µs, at most 3.1ms
+  modify      in time  100, late    0, never 0; took 7.8µs, at most 29.1µs
+  remove      in time  100, late    0, never 0; took 11.9µs, at most 22.9µs
+  rename      in time  100, late    0, never 0; took 19.4µs, at most 2.2ms
+  new folder  in time  100, late    0, never 0; took 88.0µs, at most 2.8ms
+  300 files   in time  100, late    0, never 0; took 1.6ms, at most 6.2ms
 Inotify, a marker elsewhere:
-  create      in time  100, late    0, never 0; took 35.5µs, at most 3.0ms
-  modify      in time  100, late    0, never 0; took 42.6µs, at most 152.4µs
-  remove      in time  100, late    0, never 0; took 44.1µs, at most 3.0ms
-  rename      in time  100, late    0, never 0; took 39.2µs, at most 3.0ms
-  new folder  in time   33, late   67 (by 1.4µs, at most 2.7µs), never 0; took 97.2µs, at most 4.0ms
-  300 files   in time  100, late    0, never 0; took 272.2µs, at most 6.5ms
+  create      in time  100, late    0, never 0; took 42.6µs, at most 1.4ms
+  modify      in time  100, late    0, never 0; took 59.1µs, at most 3.9ms
+  remove      in time  100, late    0, never 0; took 49.9µs, at most 949.6µs
+  rename      in time  100, late    0, never 0; took 56.5µs, at most 3.0ms
+  new folder  in time    4, late   96 (by 2.2µs, at most 984.1µs), never 0; took 1.1ms, at most 3.2ms
+  300 files   in time  100, late    0, never 0; took 2.6ms, at most 9.5ms
 Inotify, a marker elsewhere, and sync:
-  create      in time  100, late    0, never 0; took 41.1µs, at most 53.0µs
-  modify      in time  100, late    0, never 0; took 44.2µs, at most 158.1µs
-  remove      in time  100, late    0, never 0; took 40.5µs, at most 3.0ms
-  rename      in time  100, late    0, never 0; took 41.6µs, at most 3.8ms
-  new folder  in time   22, late   78 (by 1.3µs, at most 2.6µs), never 0; took 96.2µs, at most 3.6ms
-  300 files   in time  100, late    0, never 0; took 446.2µs, at most 8.3ms
+  create      in time  100, late    0, never 0; took 44.9µs, at most 2.9ms
+  modify      in time  100, late    0, never 0; took 54.8µs, at most 2.0ms
+  remove      in time  100, late    0, never 0; took 58.1µs, at most 3.6ms
+  rename      in time  100, late    0, never 0; took 57.7µs, at most 3.0ms
+  new folder  in time   22, late   78 (by 2.1µs, at most 2.8µs), never 0; took 123.4µs, at most 4.1ms
+  300 files   in time  100, late    0, never 0; took 444.8µs, at most 8.5ms
 PollWatcher, sync:
-  create      in time   20, late    0, never 0; took 120.0µs, at most 211.9µs
-  modify      in time   20, late    0, never 0; took 137.4µs, at most 2.9ms
-  remove      in time   20, late    0, never 0; took 99.3µs, at most 163.7µs
-  rename      in time   20, late    0, never 0; took 128.9µs, at most 2.0ms
-  new folder  in time   20, late    0, never 0; took 409.9µs, at most 1.9ms
-  300 files   in time   20, late    0, never 0; took 18.3ms, at most 36.3ms
+  create      in time   20, late    0, never 0; took 32.3µs, at most 35.6µs
+  modify      in time   20, late    0, never 0; took 30.8µs, at most 46.4µs
+  remove      in time   20, late    0, never 0; took 28.6µs, at most 715.7µs
+  rename      in time   20, late    0, never 0; took 32.2µs, at most 316.1µs
+  new folder  in time   20, late    0, never 0; took 88.9µs, at most 2.4ms
+  300 files   in time   20, late    0, never 0; took 4.0ms, at most 9.3ms

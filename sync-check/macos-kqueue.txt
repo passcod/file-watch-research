@@ -1,29 +1,53 @@
 100 rounds, 0 busy threads
 Kqueue, nothing:
-  create      in time    8, late   92 (by 207.7µs, at most 622.2µs), never 0; took 208.0ns, at most 792.0ns
-  modify      in time   78, late   22 (by 32.7µs, at most 301.8µs), never 0; took 208.0ns, at most 750.0ns
-  remove      in time    0, late  100 (by 234.8µs, at most 852.0µs), never 0; took 125.0ns, at most 709.0ns
-  rename      in time    0, late  100 (by 345.8µs, at most 2.9ms), never 0; took 125.0ns, at most 10.3µs
+  create      in time   15, late   85 (by 96.9µs, at most 536.5µs), never 0; took 208.0ns, at most 168.3µs
+  modify      in time   80, late   20 (by 36.1µs, at most 174.3µs), never 0; took 209.0ns, at most 625.0ns
+  remove      in time    0, late  100 (by 398.1µs, at most 776.7µs), never 0; took 333.0ns, at most 709.0ns
+  rename      in time    0, late  100 (by 458.7µs, at most 694.5µs), never 0; took 375.0ns, at most 583.0ns
   e.g. never Ok("0/a/file")
-  new folder  in time    0, late    5 (by 117.8µs, at most 290.7µs), never 95; took 166.0ns, at most 542.0ns
-  e.g. never Ok("0/file146")
-error: OS file watch limit reached. about ["/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmpklatu2/33/file274"]
-
-thread 'main' (10258) panicked at src/main.rs:72:38:
-called `Result::unwrap()` on an `Err` value: Os { code: 24, kind: TooManyOpenFiles, message: "Too many open files" }
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-exit 101
+  new folder  in time    1, late    2 (by 151.9µs, at most 151.9µs), never 97; took 209.0ns, at most 9.5µs
+  e.g. never Ok("0/file248")
+  300 files   in time    0, late    0, never 100; took 208.0ns, at most 333.0ns
+Kqueue, sync:
+  create      in time  100, late    0, never 0; took 163.0µs, at most 1.3ms
+  modify      in time  100, late    0, never 0; took 85.9µs, at most 759.0µs
+  remove      in time  100, late    0, never 0; took 347.0µs, at most 4.9ms
+  rename      in time  100, late    0, never 0; took 326.3µs, at most 1.7ms
+  e.g. never Ok("0/a/file")
+  new folder  in time    7, late    0, never 93; took 160.1µs, at most 2.4ms
+  e.g. never Ok("0/file96")
+  300 files   in time    0, late    0, never 100; took 987.2µs, at most 2.6ms
+Kqueue, a marker elsewhere:
+  create      in time  100, late    0, never 0; took 746.2µs, at most 1.4ms
+  modify      in time  100, late    0, never 0; took 848.2µs, at most 1.4ms
+  remove      in time  100, late    0, never 0; took 978.5µs, at most 24.3ms
+  rename      in time  100, late    0, never 0; took 891.6µs, at most 1.8ms
+  e.g. never Ok("0/a/file")
+  new folder  in time    0, late    0, never 100; took 840.8µs, at most 4.5ms
+  e.g. never Ok("0/file223")
+  300 files   in time    0, late    0, never 100; took 1.3ms, at most 3.6ms
+Kqueue, a marker elsewhere, and sync:
+  create      in time  100, late    0, never 0; took 500.3µs, at most 1.5ms
+  modify      in time  100, late    0, never 0; took 511.3µs, at most 1.7ms
+  remove      in time  100, late    0, never 0; took 600.7µs, at most 2.2ms
+  rename      in time  100, late    0, never 0; took 752.9µs, at most 4.5ms
+  e.g. never Ok("1/a/file")
+  new folder  in time    3, late    0, never 97; took 898.9µs, at most 2.0ms
+  e.g. never Ok("0/file78")
+  300 files   in time    0, late    0, never 100; took 1.2ms, at most 4.2ms
+PollWatcher, sync:
+  create      in time   20, late    0, never 0; took 198.4µs, at most 697.5µs
+  modify      in time   20, late    0, never 0; took 357.6µs, at most 671.5µs
+  remove      in time   20, late    0, never 0; took 312.0µs, at most 508.7µs
+  rename      in time   20, late    0, never 0; took 190.5µs, at most 655.4µs
+  new folder  in time   20, late    0, never 0; took 619.5µs, at most 706.0µs
+  300 files   in time   20, late    0, never 0; took 1.1ms, at most 2.6ms
 100 rounds, 8 busy threads
 Kqueue, nothing:
-  create      in time   12, late   88 (by 154.3µs, at most 499.1µs), never 0; took 125.0ns, at most 958.0ns
-  modify      in time   93, late    7 (by 40.9µs, at most 659.5µs), never 0; took 84.0ns, at most 417.0ns
-  remove      in time    0, late  100 (by 242.5µs, at most 1.1ms), never 0; took 125.0ns, at most 542.0ns
-  rename      in time    0, late  100 (by 273.0µs, at most 5.5ms), never 0; took 125.0ns, at most 19.3µs
-  e.g. never Ok("0/a/b/c/file")
-  new folder  in time    0, late    4 (by 229.4µs, at most 500.7µs), never 96; took 125.0ns, at most 458.0ns
-  e.g. never Ok("0/file103")
-error: OS file watch limit reached. about ["/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmpiU2u3J/33/file274"]
-
-thread 'main' (17318) panicked at src/main.rs:72:38:
-called `Result::unwrap()` on an `Err` value: Os { code: 24, kind: TooManyOpenFiles, message: "Too many open files" }
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+  create      in time   14, late   86 (by 155.5µs, at most 511.4µs), never 0; took 208.0ns, at most 667.0ns
+  modify      in time   95, late    5 (by 27.7µs, at most 38.6µs), never 0; took 167.0ns, at most 375.0ns
+  remove      in time    0, late  100 (by 170.4µs, at most 1.3ms), never 0; took 208.0ns, at most 459.0ns
+  rename      in time    0, late  100 (by 155.7µs, at most 376.8µs), never 0; took 208.0ns, at most 625.0ns
+  e.g. never Ok("0/a/file")
+  new folder  in time    2, late   10 (by 41.0µs, at most 212.7µs), never 88; took 208.0ns, at most 417.0ns
+  e.g. never Ok("0/file75")
