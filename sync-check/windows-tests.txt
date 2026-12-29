@@ -6,90 +6,75 @@ warn: this might cause rustup commands to take longer time to finish than expect
 info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
     Updating crates.io index
  Downloading crates ...
-  Downloaded log v0.4.35
-  Downloaded windows-core v0.62.2
-  Downloaded windows-strings v0.5.1
-  Downloaded xxhash-rust v0.8.21
   Downloaded windows-interface v0.59.3
-  Downloaded zmij v1.0.23
-  Downloaded quote v1.0.47
-  Downloaded windows-numerics v0.3.1
-  Downloaded yansi v1.0.1
-  Downloaded pin-project-lite v0.2.19
-  Downloaded diff v0.1.13
-  Downloaded serde_json v1.0.157
-  Downloaded console v0.16.8
-  Downloaded syn v2.0.119
-  Downloaded insta v1.49.0
-  Downloaded nix v0.32.0
-  Downloaded bitflags v2.13.2
-  Downloaded windows-future v0.3.2
-  Downloaded fastrand v2.5.0
-  Downloaded trash v5.4.2
-  Downloaded memchr v2.8.4
-  Downloaded cfg_aliases v0.2.2
-  Downloaded windows-collections v0.3.2
-  Downloaded winapi-util v0.1.11
+  Downloaded windows-strings v0.5.1
   Downloaded tokio-macros v2.7.2
-  Downloaded same-file v1.0.6
-  Downloaded proc-macro2 v1.0.107
-  Downloaded windows-threading v0.2.1
   Downloaded windows-result v0.4.1
+  Downloaded zmij v1.0.23
+  Downloaded windows-threading v0.2.1
   Downloaded unicode-ident v1.0.27
-  Downloaded once_cell v1.21.4
+  Downloaded similar v2.7.0
+  Downloaded yansi v1.0.1
+  Downloaded proc-macro2 v1.0.107
+  Downloaded pin-project-lite v0.2.19
+  Downloaded serde_json v1.0.157
   Downloaded itoa v1.0.19
-  Downloaded syn v3.0.10
+  Downloaded windows-numerics v0.3.1
+  Downloaded windows-future v0.3.2
   Downloaded libc v0.2.191
   Downloaded encode_unicode v1.0.0
-  Downloaded cfg-if v1.0.5
-  Downloaded windows-link v0.101.0
-  Downloaded windows-link v0.2.1
-  Downloaded windows-implement v0.60.2
-  Downloaded tokio v1.54.2
-  Downloaded similar v2.7.0
-  Downloaded serde_core v1.0.230
-  Downloaded walkdir v2.5.1
-  Downloaded tempfile v3.27.0
+  Downloaded windows-core v0.62.2
+  Downloaded syn v2.0.119
+  Downloaded syn v3.0.10
   Downloaded pretty_assertions v1.4.1
-  Downloaded getrandom v0.4.4
-  Downloaded windows-sys v0.61.2
-  Downloaded windows-sys v0.101.0
+  Downloaded quote v1.0.47
+  Downloaded nix v0.32.0
+  Downloaded diff v0.1.13
+  Downloaded cfg_aliases v0.2.2
+  Downloaded windows-implement v0.60.2
+  Downloaded windows-collections v0.3.2
+  Downloaded serde_core v1.0.230
+  Downloaded memchr v2.8.4
+  Downloaded insta v1.49.0
+  Downloaded console v0.16.8
+  Downloaded tokio v1.54.2
+  Downloaded trash v5.4.2
   Downloaded windows v0.62.2
    Compiling proc-macro2 v1.0.107
    Compiling windows-link v0.2.1
-   Compiling quote v1.0.47
    Compiling unicode-ident v1.0.27
-   Compiling windows-result v0.4.1
+   Compiling quote v1.0.47
    Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
    Compiling windows-sys v0.61.2
    Compiling libc v0.2.191
-   Compiling getrandom v0.4.4
    Compiling cfg-if v1.0.5
+   Compiling getrandom v0.4.4
    Compiling windows-threading v0.2.1
    Compiling windows-link v0.101.0
    Compiling cfg_aliases v0.2.2
-   Compiling zmij v1.0.23
    Compiling serde_core v1.0.230
+   Compiling zmij v1.0.23
    Compiling nix v0.32.0
    Compiling winapi-util v0.1.11
-   Compiling serde_json v1.0.157
    Compiling encode_unicode v1.0.0
-   Compiling fastrand v2.5.0
+   Compiling bitflags v2.13.2
    Compiling syn v2.0.119
    Compiling syn v3.0.10
+   Compiling fastrand v2.5.0
    Compiling once_cell v1.21.4
-   Compiling bitflags v2.13.2
+   Compiling serde_json v1.0.157
    Compiling tempfile v3.27.0
    Compiling console v0.16.8
    Compiling same-file v1.0.6
    Compiling memchr v2.8.4
-   Compiling log v0.4.35
-   Compiling similar v2.7.0
-   Compiling itoa v1.0.19
-   Compiling yansi v1.0.1
    Compiling pin-project-lite v0.2.19
-   Compiling notify v9.0.1 (D:\a\file-watch-research\file-watch-research\notify-src\notify)
+   Compiling similar v2.7.0
+   Compiling yansi v1.0.1
+   Compiling itoa v1.0.19
    Compiling diff v0.1.13
+   Compiling notify v9.0.1 (D:\a\file-watch-research\file-watch-research\notify-src\notify)
+   Compiling log v0.4.35
    Compiling pretty_assertions v1.4.1
    Compiling windows-implement v0.60.2
    Compiling windows-interface v0.59.3
@@ -97,36 +82,36 @@ info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install d
    Compiling insta v1.49.0
    Compiling tokio v1.54.2
    Compiling windows-core v0.62.2
-   Compiling windows-collections v0.3.2
    Compiling windows-future v0.3.2
    Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
    Compiling walkdir v2.5.1
    Compiling windows v0.62.2
    Compiling notify-types v2.3.1 (D:\a\file-watch-research\file-watch-research\notify-src\notify-types)
    Compiling windows-sys v0.101.0
    Compiling xxhash-rust v0.8.21
    Compiling trash v5.4.2
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 43.60s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.69s
      Running unittests src\lib.rs (target\debug\deps\notify-49d3ccd1780e1589.exe)
 
 running 114 tests
-test config::tests::config_default_windows_separator_style_is_auto ... ok
 test config::tests::config_default_fsevent_latency_is_zero ... ok
 test config::tests::config_with_all_events_includes_access ... ok
 test config::tests::config_default_event_kinds_excludes_close_nowrite ... ok
+test config::tests::config_default_windows_separator_style_is_auto ... ok
 test config::tests::config_with_empty_mask ... ok
 test config::tests::config_with_event_kinds ... ok
 test config::tests::config_with_fsevent_latency ... ok
 test config::tests::config_with_windows_separator_style ... ok
-test error::tests::default_watch_with_replaces_the_inner_error_value ... ok
 test error::tests::batch_errors_without_a_watch_operation_preserve_the_source ... ok
 test error::tests::batch_errors_use_the_failed_watch_configuration ... ok
+test error::tests::default_watch_with_replaces_the_inner_error_value ... ok
 test error::tests::display_formatted_errors ... ok
 test error::tests::display_update_paths ... ok
 test error::tests::user_data_preserves_error_details ... ok
 test poll::data::tests::unavailable_hash_is_not_a_content_change ... ok
-test poll::tests::create_file ... ok
 test poll::tests::create_dir ... ok
+test poll::tests::create_file ... ok
 test poll::tests::create_write_overwrite ... ok
 test poll::tests::poll_watcher_is_send_and_sync ... ok
 test poll::tests::modify_file ... ok
@@ -135,15 +120,15 @@ test poll::tests::removal_uses_last_observed_type ... ok
 test poll::tests::remove_dir ... ok
 test poll::tests::remove_file ... ok
 test poll::tests::rewatching_same_path_replaces_recursive_mode ... ok
+test poll::tests::watch_existing_paths_succeed ... ok
 test poll::tests::rename_file ... ok
 test poll::tests::watch_nonexistent_path_returns_path_not_found ... ok
-test poll::tests::watch_existing_paths_succeed ... ok
 test poll::tests::watch_operations_recover_poisoned_mutexes ... ok
 test tests::create_dir ... ok
 test poll::tests::watched_paths_reflect_watch_and_unwatch ... ok
 test tests::event_paths_preserve_relative_watch_root ... ok
-test tests::create_file ... ok
 test tests::freebsd_inotify_release_threshold ... ok
+test tests::create_file ... ok
 test tests::integration ... ok
 test tests::modify_file ... ok
 test tests::overlapping_recursive_child_rewrites_descendant_event_paths ... ok
@@ -155,15 +140,15 @@ test tests::sync_without_watches_returns ... ok
 test tests::test_debug_impl ... ok
 test tests::test_object_safe ... ok
 test tests::test_update_paths ... ok
-test poll::tests::poll_watcher_respects_event_kind_mask ... ok
-test tests::update_paths_error_contains_errored_path ... ok
 test tests::sync_waits_for_earlier_changes ... ok
+test tests::update_paths_error_contains_errored_path ... ok
+test poll::tests::poll_watcher_respects_event_kind_mask ... ok
 test tests::watched_paths_reflect_watch_and_unwatch ... ok
 test windows::extended_information_tests::a_valid_prefix_survives_a_malformed_record_and_failed_rearm ... ok
 test tests::update_paths_in_a_loop_with_errors ... ok
 test windows::extended_information_tests::decode_both_formats_without_struct_alignment_or_tail_padding ... ok
-test windows::extended_information_tests::decode_rejects_truncated_names_and_invalid_offsets_in_both_formats ... ok
 test windows::extended_information_tests::access_denied_without_deletion_reports_only_the_rearm_error ... ok
+test windows::extended_information_tests::decode_rejects_truncated_names_and_invalid_offsets_in_both_formats ... ok
 test windows::extended_information_tests::extended_classification_uses_entry_attributes_after_path_replacement ... ok
 test windows::extended_information_tests::extended_recursive_lifecycle_preserves_paths_and_modification_kinds ... ok
 test windows::extended_information_tests::extended_removals_classify_preexisting_entries ... ok

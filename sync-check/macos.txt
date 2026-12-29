@@ -1,4 +1,72 @@
-/Users/runner/work/_temp/3327cac9-43cb-4ed4-9f2d-a8db42baef55.sh: line 3: timeout: command not found
-exit 127
-/Users/runner/work/_temp/3327cac9-43cb-4ed4-9f2d-a8db42baef55.sh: line 4: timeout: command not found
-exit 127
+100 rounds, 0 busy threads
+Fsevent, nothing:
+  create      in time    0, late  100 (by 13.4ms, at most 17.1ms), never 0; took 375.0ns, at most 1.1µs
+  modify      in time    0, late  100 (by 13.5ms, at most 16.8ms), never 0; took 500.0ns, at most 1.2µs
+  remove      in time    0, late  100 (by 11.3ms, at most 29.4ms), never 0; took 125.0ns, at most 834.0ns
+  rename      in time    0, late  100 (by 11.3ms, at most 17.1ms), never 0; took 125.0ns, at most 1.3µs
+  new folder  in time    0, late  100 (by 11.0ms, at most 16.5ms), never 0; took 125.0ns, at most 1.9µs
+  300 files   in time   12, late   88 (by 5.6ms, at most 13.4ms), never 0; took 83.0ns, at most 250.0ns
+Fsevent, sync:
+  create      in time    1, late   99 (by 11.1ms, at most 16.0ms), never 0; took 105.3µs, at most 312.2µs
+  modify      in time    1, late   99 (by 11.3ms, at most 16.6ms), never 0; took 109.8µs, at most 348.2µs
+  remove      in time    0, late  100 (by 11.2ms, at most 16.6ms), never 0; took 88.0µs, at most 568.2µs
+  rename      in time    0, late  100 (by 11.4ms, at most 16.9ms), never 0; took 128.7µs, at most 302.8µs
+  new folder  in time    1, late   99 (by 11.1ms, at most 16.3ms), never 0; took 145.4µs, at most 321.4µs
+  300 files   in time    3, late   97 (by 5.5ms, at most 499.1ms), never 0; took 90.5µs, at most 275.8µs
+Fsevent, a marker elsewhere:
+  create      in time  100, late    0, never 0; took 12.7ms, at most 16.2ms
+  modify      in time  100, late    0, never 0; took 11.3ms, at most 17.9ms
+  remove      in time  100, late    0, never 0; took 11.7ms, at most 21.2ms
+  rename      in time  100, late    0, never 0; took 11.8ms, at most 20.1ms
+  new folder  in time  100, late    0, never 0; took 11.6ms, at most 16.0ms
+  300 files   in time  100, late    0, never 0; took 5.6ms, at most 14.4ms
+Fsevent, a marker elsewhere, and sync:
+  create      in time  100, late    0, never 0; took 12.2ms, at most 1.0s
+  modify      in time  100, late    0, never 0; took 12.1ms, at most 1.0s
+  remove      in time  100, late    0, never 0; took 12.2ms, at most 23.2ms
+  rename      in time  100, late    0, never 0; took 12.2ms, at most 1.0s
+  new folder  in time  100, late    0, never 0; took 12.4ms, at most 1.0s
+  300 files   in time  100, late    0, never 0; took 7.6ms, at most 24.8ms
+PollWatcher, sync:
+  create      in time   20, late    0, never 0; took 329.1µs, at most 2.0ms
+  modify      in time   20, late    0, never 0; took 497.9µs, at most 2.0ms
+  remove      in time   20, late    0, never 0; took 385.7µs, at most 1.3ms
+  rename      in time   20, late    0, never 0; took 306.8µs, at most 2.1ms
+  new folder  in time   20, late    0, never 0; took 933.3µs, at most 3.4ms
+  300 files   in time   20, late    0, never 0; took 7.6ms, at most 11.8ms
+100 rounds, 8 busy threads
+Fsevent, nothing:
+  create      in time    0, late  100 (by 12.1ms, at most 13.8ms), never 0; took 42.0ns, at most 292.0ns
+  modify      in time    0, late  100 (by 12.1ms, at most 12.1ms), never 0; took 42.0ns, at most 375.0ns
+  remove      in time    0, late  100 (by 12.1ms, at most 12.3ms), never 0; took 42.0ns, at most 375.0ns
+  rename      in time    0, late  100 (by 12.1ms, at most 12.3ms), never 0; took 42.0ns, at most 209.0ns
+  new folder  in time    0, late  100 (by 12.0ms, at most 12.0ms), never 0; took 42.0ns, at most 167.0ns
+  300 files   in time   10, late   90 (by 6.0ms, at most 7.6ms), never 0; took 84.0ns, at most 250.0ns
+Fsevent, sync:
+  create      in time    0, late  100 (by 12.0ms, at most 12.1ms), never 0; took 51.3µs, at most 270.2µs
+  modify      in time    0, late  100 (by 12.0ms, at most 12.1ms), never 0; took 51.2µs, at most 71.9µs
+  remove      in time    0, late  100 (by 12.1ms, at most 12.2ms), never 0; took 45.8µs, at most 319.1µs
+  rename      in time    0, late  100 (by 12.1ms, at most 12.2ms), never 0; took 45.8µs, at most 67.5µs
+  new folder  in time    0, late  100 (by 11.9ms, at most 12.0ms), never 0; took 55.4µs, at most 78.2µs
+  300 files   in time   10, late   90 (by 6.1ms, at most 999.0ms), never 0; took 59.9µs, at most 620.7µs
+Fsevent, a marker elsewhere:
+  create      in time  100, late    0, never 0; took 12.1ms, at most 12.4ms
+  modify      in time  100, late    0, never 0; took 12.1ms, at most 12.2ms
+  remove      in time  100, late    0, never 0; took 12.1ms, at most 12.2ms
+  rename      in time  100, late    0, never 0; took 12.1ms, at most 12.2ms
+  new folder  in time  100, late    0, never 0; took 12.0ms, at most 12.0ms
+  300 files   in time  100, late    0, never 0; took 5.9ms, at most 11.5ms
+Fsevent, a marker elsewhere, and sync:
+  create      in time  100, late    0, never 0; took 12.1ms, at most 1.0s
+  modify      in time  100, late    0, never 0; took 12.1ms, at most 1.0s
+  remove      in time  100, late    0, never 0; took 12.1ms, at most 1.0s
+  rename      in time  100, late    0, never 0; took 12.1ms, at most 1.0s
+  new folder  in time  100, late    0, never 0; took 12.0ms, at most 21.1ms
+  300 files   in time  100, late    0, never 0; took 6.0ms, at most 16.7ms
+PollWatcher, sync:
+  create      in time   20, late    0, never 0; took 198.0µs, at most 417.9µs
+  modify      in time   20, late    0, never 0; took 200.4µs, at most 324.2µs
+  remove      in time   20, late    0, never 0; took 175.5µs, at most 274.8µs
+  rename      in time   20, late    0, never 0; took 194.3µs, at most 338.5µs
+  new folder  in time   20, late    0, never 0; took 598.9µs, at most 1.1ms
+  300 files   in time   20, late    0, never 0; took 6.7ms, at most 13.2ms

@@ -1,44 +1,72 @@
 100 rounds, 0 busy threads
-ReadDirectoryChangesWatcher, without calling sync:
-  create      in time   11, late   89 (by 68.9µs, at most 303.1µs), never 0; sync took 100.0ns, at most 300.0ns
-  modify      in time   99, late    1 (by 34.5µs, at most 34.5µs), never 0; sync took 200.0ns, at most 300.0ns
-  remove      in time   99, late    1 (by 7.8µs, at most 7.8µs), never 0; sync took 100.0ns, at most 200.0ns
-  rename      in time  100, late    0, never 0; sync took 100.0ns, at most 35.3µs
-  new folder  in time   20, late   80 (by 67.3µs, at most 156.2µs), never 0; sync took 100.0ns, at most 300.0ns
-  300 files   in time  100, late    0, never 0; sync took 200.0ns, at most 500.0ns
-ReadDirectoryChangesWatcher:
-  create      in time  100, late    0, never 0; sync took 82.3µs, at most 138.9µs
-  modify      in time  100, late    0, never 0; sync took 43.5µs, at most 5.7ms
-  remove      in time  100, late    0, never 0; sync took 40.7µs, at most 79.3µs
-  rename      in time  100, late    0, never 0; sync took 39.9µs, at most 1.5ms
-  new folder  in time  100, late    0, never 0; sync took 89.1µs, at most 504.6µs
-  300 files   in time  100, late    0, never 0; sync took 42.1µs, at most 107.5µs
-PollWatcher:
-  create      in time   20, late    0, never 0; sync took 1.4ms, at most 2.1ms
-  modify      in time   20, late    0, never 0; sync took 1.3ms, at most 2.4ms
-  remove      in time   20, late    0, never 0; sync took 1.4ms, at most 2.1ms
-  rename      in time   20, late    0, never 0; sync took 1.3ms, at most 2.0ms
-  new folder  in time   20, late    0, never 0; sync took 4.0ms, at most 6.7ms
-  300 files   in time   20, late    0, never 0; sync took 7.7ms, at most 30.7ms
+ReadDirectoryChangesWatcher, nothing:
+  create      in time    9, late   91 (by 73.2µs, at most 143.9µs), never 0; took 200.0ns, at most 400.0ns
+  modify      in time  100, late    0, never 0; took 100.0ns, at most 500.0ns
+  remove      in time  100, late    0, never 0; took 200.0ns, at most 500.0ns
+  rename      in time  100, late    0, never 0; took 100.0ns, at most 600.0ns
+  new folder  in time   17, late   83 (by 68.5µs, at most 108.5µs), never 0; took 100.0ns, at most 400.0ns
+  300 files   in time   98, late    2 (by 1.9ms, at most 1.9ms), never 0; took 200.0ns, at most 600.0ns
+ReadDirectoryChangesWatcher, sync:
+  create      in time  100, late    0, never 0; took 80.1µs, at most 136.4µs
+  modify      in time  100, late    0, never 0; took 36.7µs, at most 74.1µs
+  remove      in time  100, late    0, never 0; took 44.9µs, at most 95.1µs
+  rename      in time  100, late    0, never 0; took 40.9µs, at most 75.6µs
+  new folder  in time  100, late    0, never 0; took 72.4µs, at most 107.5µs
+  300 files   in time  100, late    0, never 0; took 37.5µs, at most 95.8µs
+ReadDirectoryChangesWatcher, a marker elsewhere:
+  create      in time  100, late    0, never 0; took 371.9µs, at most 1.7ms
+  modify      in time  100, late    0, never 0; took 366.5µs, at most 2.1ms
+  remove      in time  100, late    0, never 0; took 391.3µs, at most 2.2ms
+  rename      in time  100, late    0, never 0; took 347.1µs, at most 1.8ms
+  new folder  in time  100, late    0, never 0; took 339.5µs, at most 1.9ms
+  300 files   in time  100, late    0, never 0; took 761.8µs, at most 12.5ms
+ReadDirectoryChangesWatcher, a marker elsewhere, and sync:
+  create      in time  100, late    0, never 0; took 380.6µs, at most 1.7ms
+  modify      in time  100, late    0, never 0; took 361.8µs, at most 1.8ms
+  remove      in time  100, late    0, never 0; took 382.5µs, at most 1.6ms
+  rename      in time  100, late    0, never 0; took 350.6µs, at most 1.6ms
+  new folder  in time  100, late    0, never 0; took 349.8µs, at most 2.4ms
+  300 files   in time  100, late    0, never 0; took 796.7µs, at most 2.2ms
+PollWatcher, sync:
+  create      in time   20, late    0, never 0; took 1.3ms, at most 2.2ms
+  modify      in time   20, late    0, never 0; took 1.4ms, at most 2.1ms
+  remove      in time   20, late    0, never 0; took 1.3ms, at most 2.0ms
+  rename      in time   20, late    0, never 0; took 1.3ms, at most 2.1ms
+  new folder  in time   20, late    0, never 0; took 3.8ms, at most 6.7ms
+  300 files   in time   20, late    0, never 0; took 7.5ms, at most 31.1ms
 100 rounds, 8 busy threads
-ReadDirectoryChangesWatcher, without calling sync:
-  create      in time    0, late  100 (by 71.2µs, at most 133.8µs), never 0; sync took 200.0ns, at most 500.0ns
-  modify      in time   85, late   15 (by 75.2µs, at most 122.9µs), never 0; sync took 200.0ns, at most 500.0ns
-  remove      in time   87, late   13 (by 43.3µs, at most 64.1µs), never 0; sync took 200.0ns, at most 400.0ns
-  rename      in time   87, late   13 (by 95.6µs, at most 157.1µs), never 0; sync took 200.0ns, at most 400.0ns
-  new folder  in time    2, late   98 (by 57.5µs, at most 831.6µs), never 0; sync took 200.0ns, at most 500.0ns
-  300 files   in time   87, late   13 (by 28.2ms, at most 41.2ms), never 0; sync took 200.0ns, at most 400.0ns
-ReadDirectoryChangesWatcher:
-  create      in time  100, late    0, never 0; sync took 39.3ms, at most 64.8ms
-  modify      in time  100, late    0, never 0; sync took 39.4ms, at most 54.7ms
-  remove      in time  100, late    0, never 0; sync took 39.4ms, at most 61.0ms
-  rename      in time  100, late    0, never 0; sync took 39.0ms, at most 62.8ms
-  new folder  in time  100, late    0, never 0; sync took 40.4ms, at most 72.1ms
-  300 files   in time  100, late    0, never 0; sync took 50.4ms, at most 121.7ms
-PollWatcher:
-  create      in time   20, late    0, never 0; sync took 1.7ms, at most 2.7ms
-  modify      in time   20, late    0, never 0; sync took 1.6ms, at most 2.8ms
-  remove      in time   20, late    0, never 0; sync took 1.7ms, at most 2.6ms
-  rename      in time   20, late    0, never 0; sync took 1.7ms, at most 2.6ms
-  new folder  in time   20, late    0, never 0; sync took 4.9ms, at most 8.3ms
-  300 files   in time   20, late    0, never 0; sync took 9.9ms, at most 56.6ms
+ReadDirectoryChangesWatcher, nothing:
+  create      in time    2, late   98 (by 71.5µs, at most 130.0µs), never 0; took 200.0ns, at most 700.0ns
+  modify      in time   79, late   21 (by 70.3µs, at most 91.0µs), never 0; took 200.0ns, at most 500.0ns
+  remove      in time   80, late   20 (by 41.8µs, at most 56.5µs), never 0; took 200.0ns, at most 300.0ns
+  rename      in time   73, late   27 (by 88.5µs, at most 152.7µs), never 0; took 200.0ns, at most 400.0ns
+  new folder  in time   12, late   88 (by 67.4µs, at most 76.6ms), never 0; took 200.0ns, at most 500.0ns
+  300 files   in time   93, late    7 (by 32.4ms, at most 54.9ms), never 0; took 200.0ns, at most 500.0ns
+ReadDirectoryChangesWatcher, sync:
+  create      in time  100, late    0, never 0; took 37.5ms, at most 66.6ms
+  modify      in time  100, late    0, never 0; took 37.2ms, at most 61.3ms
+  remove      in time  100, late    0, never 0; took 38.8ms, at most 61.8ms
+  rename      in time  100, late    0, never 0; took 38.5ms, at most 58.8ms
+  new folder  in time  100, late    0, never 0; took 41.4ms, at most 91.2ms
+  300 files   in time  100, late    0, never 0; took 41.9ms, at most 79.3ms
+ReadDirectoryChangesWatcher, a marker elsewhere:
+  create      in time  100, late    0, never 0; took 373.3µs, at most 1.9ms
+  modify      in time   88, late   12 (by 27.7µs, at most 37.3µs), never 0; took 388.6µs, at most 1.7ms
+  remove      in time  100, late    0, never 0; took 412.4µs, at most 1.8ms
+  rename      in time   82, late   18 (by 47.8µs, at most 102.9µs), never 0; took 388.0µs, at most 5.3ms
+  new folder  in time   79, late   21 (by 310.3µs, at most 427.3µs), never 0; took 362.8µs, at most 3.3ms
+  300 files   in time   83, late   17 (by 2.8ms, at most 14.8ms), never 0; took 930.0µs, at most 39.7ms
+ReadDirectoryChangesWatcher, a marker elsewhere, and sync:
+  create      in time  100, late    0, never 0; took 38.7ms, at most 63.4ms
+  modify      in time   91, late    9 (by 1.6µs, at most 2.0µs), never 0; took 40.8ms, at most 104.8ms
+  remove      in time  100, late    0, never 0; took 40.9ms, at most 67.0ms
+  rename      in time   90, late   10 (by 2.1µs, at most 2.8µs), never 0; took 39.4ms, at most 59.6ms
+  new folder  in time   83, late   17 (by 4.8µs, at most 6.6µs), never 0; took 39.9ms, at most 63.5ms
+  300 files   in time   86, late   14 (by 66.8µs, at most 102.2µs), never 0; took 44.4ms, at most 90.9ms
+PollWatcher, sync:
+  create      in time   20, late    0, never 0; took 1.6ms, at most 2.9ms
+  modify      in time   20, late    0, never 0; took 1.6ms, at most 2.6ms
+  remove      in time   20, late    0, never 0; took 1.6ms, at most 2.4ms
+  rename      in time   20, late    0, never 0; took 1.6ms, at most 2.9ms
+  new folder  in time   20, late    0, never 0; took 4.8ms, at most 8.4ms
+  300 files   in time   20, late    0, never 0; took 9.8ms, at most 17.8ms

@@ -1,4 +1,29 @@
-/Users/runner/work/_temp/d97d272d-f85f-4a7b-b6e8-6b2fe65a87fb.sh: line 3: timeout: command not found
-exit 127
-/Users/runner/work/_temp/d97d272d-f85f-4a7b-b6e8-6b2fe65a87fb.sh: line 4: timeout: command not found
-exit 127
+100 rounds, 0 busy threads
+Kqueue, nothing:
+  create      in time    8, late   92 (by 207.7µs, at most 622.2µs), never 0; took 208.0ns, at most 792.0ns
+  modify      in time   78, late   22 (by 32.7µs, at most 301.8µs), never 0; took 208.0ns, at most 750.0ns
+  remove      in time    0, late  100 (by 234.8µs, at most 852.0µs), never 0; took 125.0ns, at most 709.0ns
+  rename      in time    0, late  100 (by 345.8µs, at most 2.9ms), never 0; took 125.0ns, at most 10.3µs
+  e.g. never Ok("0/a/file")
+  new folder  in time    0, late    5 (by 117.8µs, at most 290.7µs), never 95; took 166.0ns, at most 542.0ns
+  e.g. never Ok("0/file146")
+error: OS file watch limit reached. about ["/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmpklatu2/33/file274"]
+
+thread 'main' (10258) panicked at src/main.rs:72:38:
+called `Result::unwrap()` on an `Err` value: Os { code: 24, kind: TooManyOpenFiles, message: "Too many open files" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+exit 101
+100 rounds, 8 busy threads
+Kqueue, nothing:
+  create      in time   12, late   88 (by 154.3µs, at most 499.1µs), never 0; took 125.0ns, at most 958.0ns
+  modify      in time   93, late    7 (by 40.9µs, at most 659.5µs), never 0; took 84.0ns, at most 417.0ns
+  remove      in time    0, late  100 (by 242.5µs, at most 1.1ms), never 0; took 125.0ns, at most 542.0ns
+  rename      in time    0, late  100 (by 273.0µs, at most 5.5ms), never 0; took 125.0ns, at most 19.3µs
+  e.g. never Ok("0/a/b/c/file")
+  new folder  in time    0, late    4 (by 229.4µs, at most 500.7µs), never 96; took 125.0ns, at most 458.0ns
+  e.g. never Ok("0/file103")
+error: OS file watch limit reached. about ["/private/var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/.tmpiU2u3J/33/file274"]
+
+thread 'main' (17318) panicked at src/main.rs:72:38:
+called `Result::unwrap()` on an `Err` value: Os { code: 24, kind: TooManyOpenFiles, message: "Too many open files" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
