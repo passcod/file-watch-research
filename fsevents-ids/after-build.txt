@@ -11,4 +11,4 @@
    Compiling file-id v0.2.3 (/Users/runner/work/_temp/notify/file-id)
    Compiling notify-debouncer-full v0.8.0 (/Users/runner/work/_temp/notify/notify-debouncer-full)
    Compiling notify-fuzz v0.0.0 (/Users/runner/work/file-watch-research/file-watch-research/notify-fuzz)
-    Finished `release` profile [optimized + debuginfo] target(s) in 12.13s
+    Finished `release` profile [optimized + debuginfo] target(s) in 16.23s
