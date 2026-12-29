@@ -1,0 +1,111 @@
+From ef8003313ab5d86c29b125e5ac92528c66954c86 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:05:08 +1300
+Subject: [PATCH] fix(fsevents): don't report a root that is back as removed
+
+FSEvents sends the same notice when a watched path is gone and when it is back,
+after a directory above it was renamed or removed. It was always taken for a
+removal, so that was the last thing to be reported about a path that is there.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/CHANGELOG.md   |  1 +
+ notify/src/fsevent.rs | 54 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 55 insertions(+)
+
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index dbc1972..17ba05f 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -7,6 +7,7 @@
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+ - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
+ - FIX: [macOS] return `MaxFilesWatch` before FSEvents runs out of file descriptors and closes fd 0
++- FIX: [macOS] report a watched path as created rather than removed when it comes back after a directory above it was renamed or removed
+ 
+ [#1143]: https://github.com/notify-rs/notify/issues/1143
+ 
+diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
+index 3343a4a..847e560 100644
+--- a/notify/src/fsevent.rs
++++ b/notify/src/fsevent.rs
+@@ -429,6 +429,27 @@ fn translate_flags_with(flags: StreamFlags, precise: bool, mut emit: impl FnMut(
+     }
+ }
+ 
++/// The event for a watched root that is there again, after it or a directory above it was removed or
++/// renamed.
++///
++/// That a root changed says neither how nor when. The notice for its return has the same flags as
++/// the one for its removal, which would otherwise be the last thing that is reported.
++fn returned_root(flags: &StreamFlags, path: &Path) -> Option<EventKind> {
++    if !flags.contains(StreamFlags::ROOT_CHANGED)
++        || flags.intersects(StreamFlags::ITEM_REMOVED | StreamFlags::ITEM_RENAMED)
++    {
++        return None;
++    }
++    let kind = std::fs::symlink_metadata(path).ok()?.file_type();
++    Some(EventKind::Create(if kind.is_dir() {
++        CreateKind::Folder
++    } else if kind.is_file() {
++        CreateKind::File
++    } else {
++        CreateKind::Other
++    }))
++}
++
+ struct StreamContextInfo {
+     event_handler: Arc<Mutex<dyn EventHandler>>,
+     recursive_info: Arc<Mutex<HashMap<PathBuf, WatchInfo>>>,
+@@ -1360,8 +1381,14 @@ unsafe fn callback_impl(
+         let single_translated_event = translated_count == 1;
+ 
+         log::trace!("FSEvent: path = `{}`, flag = {:?}", path.display(), flag);
++        let created_root = returned_root(&flag, path);
+ 
+         translate_flags_with(flag, true, |mut ev| {
++            if let Some(kind) = created_root
++                && ev.info() == Some("root changed")
++            {
++                ev.kind = kind;
++            }
+             // Filter events based on EventKindMask before adding the path.
+             if !event_kinds.matches(&ev.kind) {
+                 return;
+@@ -1726,6 +1753,33 @@ mod tests {
+         });
+     }
+ 
++    #[test]
++    fn a_root_that_comes_back_is_not_reported_as_removed() {
++        let tmp = testdir();
++        let above = tmp.path().join("above");
++        let root = above.join("root");
++        std::fs::create_dir_all(&root).unwrap();
++        let (mut watcher, rx) = watcher();
++        watcher.watch_recursively(&root);
++
++        let mut next = |what: &str| {
++            let deadline = std::time::Instant::now() + Duration::from_secs(5);
++            loop {
++                let left = deadline.saturating_duration_since(std::time::Instant::now());
++                let event = rx.rx.recv_timeout(left).expect(what).unwrap();
++                if event.info() == Some("root changed") {
++                    assert_eq!(event.paths, [root.clone()]);
++                    return event.kind;
++                }
++            }
++        };
++        let away = tmp.path().join("away");
++        std::fs::rename(&above, &away).unwrap();
++        assert!(next("the removal").is_remove());
++        std::fs::rename(&away, &above).unwrap();
++        assert_eq!(next("the return"), EventKind::Create(CreateKind::Folder));
++    }
++
+     #[test]
+     fn queued_events_survive_watch_changes() {
+         for change in [
+-- 
+2.43.0
+

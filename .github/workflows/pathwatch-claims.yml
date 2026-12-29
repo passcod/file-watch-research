@@ -3,7 +3,7 @@ name: pathwatch-claims
 on:
   push:
     branches: [main]
-    paths: [pathwatch-claims/**, '!pathwatch-claims/**.md', .github/workflows/pathwatch-claims.yml]
+    paths: [pathwatch-claims/**, handoffs/notify-fsevents-root-returns/*.patch, handoffs/notify-windows-file-case/*.patch, '!pathwatch-claims/**.md', .github/workflows/pathwatch-claims.yml]
   workflow_dispatch:
 
 permissions:
@@ -24,6 +24,10 @@ jobs:
           - { name: macos, os: macos-latest }
           - { name: macos-kqueue, os: macos-latest, features: --features kqueue }
           - { name: windows, os: windows-latest }
+          - { name: macos-pr1153, os: macos-latest, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff }
+          - { name: macos-root-returns, os: macos-latest, patch: notify-fsevents-root-returns/root-returns.patch, tests: fsevent }
+          - { name: macos-kqueue-new-entries, os: macos-latest, features: --features kqueue, patch: notify-kqueue-new-entries/new-entries.patch }
+          - { name: windows-file-case, os: windows-latest, patch: notify-windows-file-case/file-case.patch, tests: windows }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -42,6 +46,24 @@ jobs:
         env:
           REV: ${{ matrix.rev }}
         run: perl -pi -e 's/rev = "[^"]*"/rev = "$ENV{REV}"/' Cargo.toml
+      - name: Use Notify with a patch
+        if: matrix.patch
+        run: |
+          mkdir -p ../out
+          out=$PWD/../out/${{ matrix.name }}-tests.txt
+          rev=$(perl -ne 'print $1 if /^notify = .*rev = "([^"]*)"/' Cargo.toml)
+          git clone -q https://github.com/notify-rs/notify ../notify-src
+          git -C ../notify-src checkout -q "$rev"
+          git -C ../notify-src apply --ignore-whitespace "$GITHUB_WORKSPACE/handoffs/${{ matrix.patch }}"
+          {
+            echo; echo '[patch."https://github.com/notify-rs/notify"]'
+            for crate in notify notify-types notify-debouncer-full file-id; do
+              echo "$crate = { path = \"../notify-src/$crate\" }"
+            done
+          } >> Cargo.toml
+          if [ -n "${{ matrix.tests }}" ]; then
+            (cd ../notify-src && cargo test -p notify --lib ${{ matrix.tests }}) >"$out" 2>&1 || true
+          fi
       # Failures are saved rather than failed on, as only the output can be read without signing in.
       - name: Act
         run: |

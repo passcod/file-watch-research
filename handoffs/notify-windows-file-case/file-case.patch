@@ -1,0 +1,193 @@
+From 9a73b50bab5435ceab85a313a50248c8b63ed4c9 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 18:05:07 +1300
+Subject: [PATCH] fix(windows): watch files whose path is in another case
+
+Notifications have the name that the directory has for a file, and were compared
+with the one that was asked for. A path in another case, or a short one, was
+accepted, but never reported anything.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/CHANGELOG.md                           |  1 +
+ notify/src/windows.rs                         | 82 ++++++++++++++++---
+ .../src/windows/extended_information_tests.rs |  1 +
+ notify/src/windows/shared_watch_tests.rs      |  1 +
+ 4 files changed, 74 insertions(+), 11 deletions(-)
+
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index dbc1972..d9a1d7d 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -7,6 +7,7 @@
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+ - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
+ - FIX: [macOS] return `MaxFilesWatch` before FSEvents runs out of file descriptors and closes fd 0
++- FIX: [Windows] report changes to a watched file whose path was given in another case, or shortened
+ 
+ [#1143]: https://github.com/notify-rs/notify/issues/1143
+ 
+diff --git a/notify/src/windows.rs b/notify/src/windows.rs
+index cdb367d..977464f 100644
+--- a/notify/src/windows.rs
++++ b/notify/src/windows.rs
+@@ -15,7 +15,7 @@ use crate::{
+ use crate::{WatcherKind, event::*};
+ use std::cell::{Cell, RefCell};
+ use std::collections::HashMap;
+-use std::ffi::OsString;
++use std::ffi::{OsStr, OsString};
+ use std::io;
+ use std::os::raw::c_void;
+ use std::os::windows::ffi::{OsStrExt, OsStringExt};
+@@ -37,8 +37,8 @@ use windows_sys::Win32::Storage::FileSystem::{
+     FILE_NOTIFY_CHANGE_FILE_NAME, FILE_NOTIFY_CHANGE_LAST_WRITE, FILE_NOTIFY_CHANGE_SECURITY,
+     FILE_NOTIFY_CHANGE_SIZE, FILE_NOTIFY_EXTENDED_INFORMATION, FILE_NOTIFY_INFORMATION,
+     FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_STANDARD_INFO, FileStandardInfo,
+-    GetFileInformationByHandleEx, OPEN_EXISTING, ReadDirectoryChangesW,
+-    ReadDirectoryNotifyExtendedInformation,
++    FindClose, FindFirstFileW, GetFileInformationByHandleEx, OPEN_EXISTING, ReadDirectoryChangesW,
++    ReadDirectoryNotifyExtendedInformation, WIN32_FIND_DATAW,
+ };
+ use windows_sys::Win32::System::IO::{CancelIo, LPOVERLAPPED_COMPLETION_ROUTINE, OVERLAPPED};
+ use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+@@ -183,8 +183,36 @@ fn normalize_path_separators(path: PathBuf, separator_style: SeparatorStyle) ->
+     PathBuf::from(OsString::from_wide(&encoded_path))
+ }
+ 
++/// The name that the directory of `path` has for it.
++fn real_name(path: &Path) -> Option<OsString> {
++    // These would be patterns to `FindFirstFileW`, and cannot be in a file name.
++    let file_name = path.file_name()?;
++    if file_name
++        .encode_wide()
++        .any(|ch| ch == '*' as u16 || ch == '?' as u16)
++    {
++        return None;
++    }
++    let encoded: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
++    let mut found = WIN32_FIND_DATAW::default();
++    // SAFETY: `encoded` ends with a NUL, and `found` is valid for writes.
++    let search = unsafe { FindFirstFileW(encoded.as_ptr(), &mut found) };
++    if search == INVALID_HANDLE_VALUE {
++        return None;
++    }
++    // SAFETY: the search was just opened, and is not used again.
++    unsafe { FindClose(search) };
++    let end = found.cFileName.iter().position(|&ch| ch == 0);
++    Some(OsString::from_wide(
++        &found.cFileName[..end.unwrap_or(found.cFileName.len())],
++    ))
++}
++
+ struct WatchTarget {
+     watch_path: PathBuf,
++    // The name of a watched file in its directory, if it is not the last part of `watch_path`.
++    // Notifications have this name, but a path can also have it in another case or shortened.
++    real_name: Option<OsString>,
+     // Normalized once at registration; WatchState retains the original requested path.
+     reported_path: PathBuf,
+     separator_style: SeparatorStyle,
+@@ -197,6 +225,18 @@ enum WatchTargets {
+ }
+ 
+ impl WatchTargets {
++    /// The target of a notification with this name.
++    fn get(&self, name: &OsStr) -> Option<&WatchTarget> {
++        match self {
++            Self::Directory(target) => Some(target),
++            Self::Files(files) => files.get(name).or_else(|| {
++                files
++                    .values()
++                    .find(|target| target.real_name.as_deref() == Some(name))
++            }),
++        }
++    }
++
+     fn for_each(&self, mut f: impl FnMut(&WatchTarget)) {
+         match self {
+             Self::Directory(target) => f(target),
+@@ -449,6 +489,10 @@ impl ReadDirectoryChangesServer {
+         let user_data = path.user_data;
+         let target = WatchTarget {
+             watch_path: watched_path.clone(),
++            real_name: watching_file
++                .then(|| real_name(&watched_path))
++                .flatten()
++                .filter(|name| watched_path.file_name() != Some(name.as_os_str())),
+             reported_path: normalize_path_separators(path.requested, separator_style),
+             separator_style,
+             user_data,
+@@ -867,14 +911,8 @@ fn collect_notifications<'a>(
+         {
+             continue;
+         }
+-        let target = match targets {
+-            WatchTargets::Directory(target) => target,
+-            WatchTargets::Files(files) => {
+-                let Some(target) = files.get(&notification.name) else {
+-                    continue;
+-                };
+-                target
+-            }
++        let Some(target) = targets.get(&notification.name) else {
++            continue;
+         };
+         pending.push(Ok(PendingNotification {
+             target,
+@@ -1283,6 +1321,28 @@ mod tests {
+         assert!(matches!(style, SeparatorStyle::Slash));
+     }
+ 
++    #[test]
++    fn a_file_is_watched_in_another_case() {
++        let dir = tempdir().unwrap();
++        std::fs::write(dir.path().join("Some File.txt"), "1").unwrap();
++        std::fs::write(dir.path().join("other"), "1").unwrap();
++        let asked = dir.path().join("SOME file.TXT");
++        let (tx, rx) = mpsc::channel();
++        let mut watcher = ReadDirectoryChangesWatcher::new(tx, Config::default()).unwrap();
++        watcher.watch(&asked, RecursiveMode::NonRecursive).unwrap();
++
++        std::fs::write(dir.path().join("other"), "two").unwrap();
++        std::fs::write(dir.path().join("Some File.txt"), "two").unwrap();
++        let event = rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
++        // It has the path as it was asked for.
++        assert_eq!(event.paths, [asked.clone()]);
++
++        watcher.unwatch(&asked).unwrap();
++        while rx.recv_timeout(Duration::from_millis(200)).is_ok() {}
++        std::fs::write(dir.path().join("Some File.txt"), "three").unwrap();
++        assert!(rx.recv_timeout(Duration::from_millis(500)).is_err());
++    }
++
+     #[test]
+     fn explicit_separator_style_overrides_watch_path_style() {
+         let style = SeparatorStyle::resolve(
+diff --git a/notify/src/windows/extended_information_tests.rs b/notify/src/windows/extended_information_tests.rs
+index 3145513..8dab902 100644
+--- a/notify/src/windows/extended_information_tests.rs
++++ b/notify/src/windows/extended_information_tests.rs
+@@ -238,6 +238,7 @@ pub(super) fn request(
+             dir: root.clone(),
+             handle: INVALID_HANDLE_VALUE,
+             targets: RefCell::new(WatchTargets::Directory(WatchTarget {
++                real_name: None,
+                 watch_path: root.clone(),
+                 reported_path: root,
+                 separator_style: SeparatorStyle::Backslash,
+diff --git a/notify/src/windows/shared_watch_tests.rs b/notify/src/windows/shared_watch_tests.rs
+index 06e12d3..77dc8ff 100644
+--- a/notify/src/windows/shared_watch_tests.rs
++++ b/notify/src/windows/shared_watch_tests.rs
+@@ -261,6 +261,7 @@ fn shared_read_reports_loss_and_errors_for_each_subscription() {
+                             name,
+                             WatchTarget {
+                                 watch_path: path.clone(),
++                                real_name: None,
+                                 reported_path: path,
+                                 user_data: Some(id),
+                                 separator_style: SeparatorStyle::Backslash,
+-- 
+2.43.0
+
