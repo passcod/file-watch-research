@@ -8,7 +8,6 @@ create a directory and a file in it, 0 ms apart
     Create(Folder) d
     Create(File) d\f
     Modify(Any) d\f
-    Modify(Any) d\f
 
 create a directory and a file in it, 300 ms apart
     Create(Folder) d

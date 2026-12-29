@@ -6,71 +6,71 @@ warn: this might cause rustup commands to take longer time to finish than expect
 info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
     Updating crates.io index
  Downloading crates ...
-  Downloaded console v0.16.8
+  Downloaded insta v1.49.0
   Downloaded tokio-macros v2.7.2
-  Downloaded similar v2.7.0
   Downloaded zmij v1.0.23
-  Downloaded once_cell v1.21.4
-  Downloaded serde_core v1.0.230
+  Downloaded pin-project-lite v0.2.19
   Downloaded yansi v1.0.1
   Downloaded pretty_assertions v1.4.1
+  Downloaded similar v2.7.0
   Downloaded memchr v2.8.4
-  Downloaded insta v1.49.0
-  Downloaded proc-macro2 v1.0.107
   Downloaded serde_json v1.0.157
-  Downloaded unicode-ident v1.0.27
-  Downloaded nix v0.32.0
-  Downloaded tempfile v3.27.0
-  Downloaded quote v1.0.47
-  Downloaded pin-project-lite v0.2.19
+  Downloaded serde_core v1.0.230
+  Downloaded proc-macro2 v1.0.107
   Downloaded getrandom v0.4.4
+  Downloaded console v0.16.8
   Downloaded fastrand v2.5.0
   Downloaded diff v0.1.13
+  Downloaded unicode-ident v1.0.27
+  Downloaded tempfile v3.27.0
+  Downloaded quote v1.0.47
   Downloaded syn v3.0.10
-  Downloaded cfg_aliases v0.2.2
-  Downloaded cfg-if v1.0.5
-  Downloaded rustix v1.1.6
+  Downloaded once_cell v1.21.4
   Downloaded itoa v1.0.19
+  Downloaded cfg-if v1.0.5
+  Downloaded cfg_aliases v0.2.2
+  Downloaded nix v0.32.0
+  Downloaded rustix v1.1.6
   Downloaded libc v0.2.191
   Downloaded tokio v1.54.2
    Compiling libc v0.2.191
    Compiling bitflags v2.13.2
    Compiling proc-macro2 v1.0.107
-   Compiling quote v1.0.47
    Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
    Compiling cfg-if v1.0.5
-   Compiling rustix v1.1.6
    Compiling getrandom v0.4.4
+   Compiling rustix v1.1.6
    Compiling serde_core v1.0.230
    Compiling zmij v1.0.23
    Compiling cfg_aliases v0.2.2
    Compiling nix v0.32.0
    Compiling syn v3.0.10
-   Compiling errno v0.3.15
-   Compiling serde_json v1.0.157
    Compiling once_cell v1.21.4
+   Compiling errno v0.3.15
    Compiling fastrand v2.5.0
+   Compiling serde_json v1.0.157
    Compiling console v0.16.8
    Compiling tempfile v3.27.0
    Compiling objc2-core-foundation v0.3.2
-   Compiling itoa v1.0.19
-   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
    Compiling memchr v2.8.4
-   Compiling tokio-macros v2.7.2
-   Compiling yansi v1.0.1
-   Compiling same-file v1.0.6
    Compiling similar v2.7.0
-   Compiling pin-project-lite v0.2.19
+   Compiling tokio-macros v2.7.2
    Compiling diff v0.1.13
+   Compiling yansi v1.0.1
+   Compiling itoa v1.0.19
+   Compiling same-file v1.0.6
+   Compiling pin-project-lite v0.2.19
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
    Compiling tokio v1.54.2
+   Compiling walkdir v2.5.1
    Compiling pretty_assertions v1.4.1
    Compiling insta v1.49.0
-   Compiling walkdir v2.5.1
    Compiling objc2-core-services v0.3.2
    Compiling notify-types v2.3.1 (/Users/runner/work/_temp/notify/notify-types)
-   Compiling log v0.4.35
    Compiling xxhash-rust v0.8.21
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.15s
+   Compiling log v0.4.35
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.73s
      Running unittests src/lib.rs (target/debug/deps/notify-d7bf27424b314bfc)
 
 running 75 tests
@@ -82,11 +82,11 @@ test fsevent::tests::callback_impl_delivers_rescan_for_ancestor_recovery_paths .
 test fsevent::tests::callback_impl_handles_non_utf8_paths_without_panicking ... ok
 test fsevent::tests::callback_impl_ignores_unknown_flag_bits_without_panicking ... ok
 test fsevent::tests::callback_user_data_identifies_events_and_watch_specific_rescans ... ok
-test fsevent::tests::a_callback_stops_the_runloop_once_a_stop_was_requested ... ok
 test fsevent::tests::chmod_dir ... ok
 test fsevent::tests::chmod_file ... ok
-test fsevent::tests::covering_watch_keeps_receiving_outside_the_nested_watch ... ok
+test fsevent::tests::a_callback_stops_the_runloop_once_a_stop_was_requested ... ok
 test fsevent::tests::covered_watch_updates_callback_without_restarting_stream ... ok
+test fsevent::tests::covering_watch_keeps_receiving_outside_the_nested_watch ... ok
 test fsevent::tests::create_file ... ok
 test fsevent::tests::create_dir ... ok
 test fsevent::tests::create_write_write_rename_write_remove ... ignored, https://github.com/notify-rs/notify/issues/729
@@ -104,9 +104,9 @@ test fsevent::tests::move_out_of_watched_dir ... ok
 test fsevent::tests::nested_watch_keeps_receiving_after_unwatching_its_parent ... ok
 test fsevent::tests::fsevent_watcher_respects_event_kind_mask ... ok
 test fsevent::tests::only_a_replacement_stream_starts_from_an_event_id ... ok
-test fsevent::tests::only_recursive_ancestors_cover_nested_watches ... ok
-test fsevent::tests::path_budget_is_shared_across_live_streams ... ok
 test fsevent::tests::non_recursive_parent_does_not_skip_stream_restart ... ok
+test fsevent::tests::path_budget_is_shared_across_live_streams ... ok
+test fsevent::tests::only_recursive_ancestors_cover_nested_watches ... ok
 test fsevent::tests::recursive_creation ... ok
 test fsevent::tests::removals_that_need_no_check_are_left_alone ... ok
 test fsevent::tests::rename_dir ... ok
@@ -150,5 +150,5 @@ test fsevent::tests::write_to_a_hardlink_pointed_to_the_watched_file_triggers_an
 test fsevent::tests::unlinking_and_linking_the_same_file_again_ends_with_its_creation ... ok
 test fsevent::tests::test_fsevent_watcher_drop ... ok
 
-test result: ok. 62 passed; 0 failed; 13 ignored; 0 measured; 49 filtered out; finished in 4.97s
+test result: ok. 62 passed; 0 failed; 13 ignored; 0 measured; 49 filtered out; finished in 4.90s
 

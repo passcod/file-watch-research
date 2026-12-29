@@ -7,25 +7,26 @@ replay write:a write:b watch mv:a:b gap mv:b:a gap
 
 replay mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
     Modify(Name(Any)) a/b
+    Create(File) a/a
     Modify(Name(Any)) a/a
-    Modify(Name(Both)) a -> b
-  WRONG: missing ["b/a"], phantom []
+    Create(Folder) b
+  WRONG: missing ["b/a"], phantom ["a"]
 
 replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
-    Create(Folder) b
-    Modify(Name(Both)) a -> b/a
-    Create(Folder) a
     Create(Folder) a/a
-  WRONG: missing ["a/a/a"], phantom ["b", "b/a"]
+    Create(File) b/a
+    Create(Folder) a
+  WRONG: missing ["a/a/a"], phantom ["b/a"]
 
 replay write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
+    Create(Folder) b
     Create(File) b/a
-    Modify(Name(Both)) a -> b/b
+    Create(File) b/b
     Create(Folder) a
-  WRONG: missing ["a/a", "a/b"], phantom ["b/a", "b/b"]
+  WRONG: missing ["a/a", "a/b"], phantom ["b", "b/a", "b/b"]
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mkdir:a gap rm:a gap
-    Modify(Name(Both)) a -> b
+    Create(Folder) b
     Remove(Folder) a
   WRONG: missing ["b/a"], phantom []
 
@@ -33,7 +34,6 @@ replay mkdir:a watch write:a/a gap mv:a:b gap mkdir:a gap write:a/a gap
     Create(File) a/a
     Create(Folder) b
     Create(Folder) a
-    Create(File) a/a
   WRONG: missing ["b/a"], phantom []
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
@@ -53,19 +53,19 @@ replay mkdir:a write:a/a watch rm:a gap mkdir:a gap mv:a:b gap
   right
 
 replay mkdir:a watch mv:a:b gap write:b/a gap mv:b:a gap
-    Create(Folder) a
+    Modify(Name(Both)) a -> a
     Create(File) b/a
   WRONG: missing ["a/a"], phantom ["b/a"]
 
 replay mkdir:a write:a/a watch mv:a:b gap rm:b/a gap mv:b:a gap
-    Create(Folder) a
+    Modify(Name(Both)) a -> a
     Remove(File) b/a
   WRONG: missing [], phantom ["a/a"]
 
 replay mkdir:a write:a/a watch mkdir:b gap mv:a:b/a gap mv:b:a gap
+    Modify(Name(Both)) a -> b/a
     Create(Folder) a
-    Create(Folder) b/a
-  WRONG: missing ["a/a/a"], phantom ["b/a"]
+  WRONG: missing ["a/a", "a/a/a"], phantom ["b/a", "b/a/a"]
 
 replay mkdir:a write:a/a watch mv:a/a:a/b gap mkdir:a/a gap mv:a:b gap
     Create(File) a/b
