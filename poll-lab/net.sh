@@ -15,8 +15,8 @@ for kind in "nfs-cached:-t nfs -o vers=4.2 127.0.0.1:$s /tmp/pl-nfs" \
   at=$(echo "$kind" | grep -o '/tmp/pl-[ns][a-z]*' | tail -1); [[ $kind == smb* ]] && at=/tmp/pl-smb || at=/tmp/pl-nfs
   $lab cost $at/tree 500 20
   $lab wrong $at/wrong 2>&1 | grep "right after\|different"
-  timeout 300 $lab check $at/check 20
-  timeout 300 $lab check $at/check 0
+  timeout 60 $lab check $at/check 20
+  timeout 60 $lab check $at/check 0
   umount $at
 done
 tc qdisc del dev lo root
