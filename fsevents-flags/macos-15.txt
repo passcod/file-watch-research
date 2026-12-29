@@ -1,0 +1,247 @@
+macOS 15.8.3 arm64
+
+2. Edit one file again and again, 2 seconds apart.
+  ['created+modified']
+  ['created+modified']
+  ['created+modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+  ['modified']
+
+3. Files made before the watch started. Does the first edit say "created"?
+  before any change
+      created+modified                   age-0  (file 78477)
+  after an edit of each
+      modified                           age-60  (file 76358)
+      modified                           age-35  (file 76676)
+      modified                           age-10  (file 78310)
+      modified                           age-2  (file 78475)
+      created+modified                   age-0  (file 78477)
+  after sync, and another edit of each
+      modified                           age-60  (file 76358)
+      modified                           age-35  (file 76676)
+      modified                           age-10  (file 78310)
+      modified                           age-2  (file 78475)
+      created+modified                   age-0  (file 78477)
+
+4. A file that was there before this machine started.
+  first edit
+      modified                           .bash_profile  (file 51815)
+  second edit
+      modified                           .bash_profile  (file 51815)
+
+6. Create a file, do something to it, and then edit it.
+  nothing: [], edit ['created+modified'], delete ['created+removed+modified']
+  chmod: ['created+modified+owner'], edit ['created+modified+owner'], delete ['created+removed+modified+owner']
+  read it: [], edit ['created+modified'], delete ['created+removed+modified']
+  fsync: [], edit ['created+modified'], delete ['created+removed+modified']
+  rename it there and back: ['created+renamed+modified'], edit ['modified'], delete ['removed+modified']
+  write while it stays open: ['created+modified'], edit ['created+modified'], delete ['created+removed+modified']
+  utimes: ['created+modified+inode'], edit ['created+modified+inode'], delete ['created+removed+modified+inode']
+  link and unlink: [], edit ['created+modified+hardlink'], delete []
+
+7. Ways for a file to appear.
+  move in from outside, made just before
+      renamed                            moved  (file 78536)
+  edit that
+      renamed+modified                   moved  (file 78536)
+  copy (cp)
+      created+modified+inode+owner       copy  (file 78538)
+  clone (cp -c)
+      cloned                             clone  (file 78537)
+      created+cloned                     clone  (file 78539)
+  copy with its times (cp -p)
+      created+modified+inode+owner       kept  (file 78540)
+  hard link
+      created+hardlink                   link  (file 78538)
+      created+inode                      .  (file 78534)
+  edit the hard link
+      created+modified+inode+owner+hardlink copy  (file 78538)
+      created+modified+hardlink          link  (file 78538)
+  write target
+      created+modified                   target  (file 78558)
+  replace target, as editors do
+      created+renamed+modified           new  (file 78559)
+      renamed                            target  (file 78559)
+      created+renamed+modified           target  (file 78558)
+  edit target
+      renamed+modified                   target  (file 78559)
+  truncate and write target
+      renamed+modified+inode             target  (file 78559)
+  copy: born 1798530964, modified 1798530968, now 1798530974
+  kept: born 1798530790, modified 1798530790, now 1798530974
+
+8. Remove a file and make it again at once. Is it one notification or two?
+  0 s in between:
+       99 x A:created+modified | A:created+removed+modified | B:created+modified
+        1 x A:created | A:created+modified | A:created+removed+modified | B:created+modified
+  0.001 s in between:
+      100 x A:created+modified | A:created+removed+modified | B:created+modified
+  0.02 s in between:
+       99 x A:created+modified | A:created+removed+modified | B:created+modified
+        1 x A:created+modified | A:created+removed+modified | B:created | B:created+modified
+  0.2 s in between:
+       99 x A:created+modified | A:created+removed+modified | B:created+modified
+        1 x A:created+modified | A:created+removed+modified | B:created | B:created+modified
+
+9. A file made while one program watches. What does a second one hear, that starts later?
+  first: ['created+modified'], second: ['created+modified']
+
+10. The watched folder goes away, or one above it.
+  with WatchRoot, remove it
+      ROOT                               a/b  (file 0)
+      created+removed                    a/b  (file 80901)
+  then make a new folder there
+      ROOT                               a/b  (file 0)
+      created                            a/b  (file 80907)
+  then write a file in it
+      created+modified                   a/b/later  (file 80908)
+  with WatchRoot, rename it
+      ROOT                               a/b  (file 0)
+      created+renamed                    a/b  (file 80911)
+  then edit the file where it is now
+      nothing
+  then make a new folder there
+      ROOT                               a/b  (file 0)
+      created                            a/b  (file 80914)
+  then write a file in it
+      created+modified                   a/b/later  (file 80917)
+  with WatchRoot, move it far away
+      ROOT                               a/b  (file 0)
+      created+renamed                    a/b  (file 80920)
+  then edit the file where it is now
+      nothing
+  then make a new folder there
+      ROOT                               a/b  (file 0)
+      created                            a/b  (file 80988)
+  then write a file in it
+      created+modified                   a/b/later  (file 81028)
+  with WatchRoot, replace it by another
+      ROOT                               a/b  (file 0)
+      created+renamed                    a/b  (file 81062)
+      created                            a/b  (file 81105)
+  then edit the file where it is now
+      nothing
+  then write a file in it
+      created+modified                   a/b/later  (file 81146)
+  with WatchRoot, rename the one above
+      ROOT                               a/b  (file 0)
+  then edit the file where it is now
+      nothing
+  then rename it back
+      ROOT                               a/b  (file 0)
+  then write a file in it
+      created+modified                   a/b/later  (file 81264)
+  with WatchRoot, remove the one above
+      ROOT                               a/b  (file 0)
+  then make a new folder there
+      ROOT                               a/b  (file 0)
+      created                            a/b  (file 81276)
+  then write a file in it
+      created+modified                   a/b/later  (file 81277)
+  without WatchRoot, remove it
+      created+removed                    a/b  (file 81280)
+  then make a new folder there
+      created                            a/b  (file 81468)
+  then write a file in it
+      created+modified                   a/b/later  (file 81495)
+  without WatchRoot, rename it
+      created+renamed                    a/b  (file 81499)
+  then edit the file where it is now
+      nothing
+  then make a new folder there
+      created                            a/b  (file 81520)
+  then write a file in it
+      created+modified                   a/b/later  (file 81522)
+  without WatchRoot, move it far away
+      created+renamed                    a/b  (file 81525)
+  then edit the file where it is now
+      nothing
+  then make a new folder there
+      created                            a/b  (file 81537)
+  then write a file in it
+      created+modified                   a/b/later  (file 81550)
+  without WatchRoot, replace it by another
+      created+renamed                    a/b  (file 81553)
+      created                            a/b  (file 81555)
+  then edit the file where it is now
+      nothing
+  then write a file in it
+      created+modified                   a/b/later  (file 81558)
+  without WatchRoot, rename the one above
+      nothing
+  then edit the file where it is now
+      nothing
+  then rename it back
+      nothing
+  then write a file in it
+      created+modified                   a/b/later  (file 81568)
+  without WatchRoot, remove the one above
+      nothing
+  then make a new folder there
+      created                            a/b  (file 81623)
+  then write a file in it
+      created+modified                   a/b/later  (file 81632)
+
+11. The same for a watched file.
+  remove it
+      ROOT                               a/file  (file 0)
+      created+removed+modified           a/file  (file 81635)
+  then write one there
+      ROOT                               a/file  (file 0)
+      created+modified                   a/file  (file 81636)
+  rename it
+      ROOT                               a/file  (file 0)
+      created+renamed+modified           a/file  (file 81639)
+  then write one there
+      ROOT                               a/file  (file 0)
+      created+modified                   a/file  (file 81640)
+  replace it
+      ROOT                               a/file  (file 0)
+      renamed                            a/file  (file 81659)
+      created+renamed+modified           a/file  (file 81643)
+  then write one there
+      renamed+modified+inode             a/file  (file 81659)
+  rename the folder above
+      ROOT                               a/file  (file 0)
+  then write one there
+      ROOT                               a/file  (file 0)
+      created+modified                   a/file  (file 81667)
+
+1. Create files, then edit each once, after a while.
+  after   1 s: ['created+modified']
+  after   3 s: ['created+modified']
+  after  10 s: ['modified']
+  after  20 s: ['modified']
+  after  31 s: ['modified']
+  after  45 s: ['modified']
+  after  61 s: []
+  after  90 s: []
+  after 121 s: []
+  after 301 s: []
+  after 601 s: []
+
+5. Edit a file after many others were created.
+  after 100 others: ['created+modified']
+  after 1000 others: ['created+modified']
+  after 5000 others: ['modified']
+  after 20000 others: ['modified']
