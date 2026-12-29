@@ -1,6 +1,7 @@
 // Prints what FSEvents says, without Notify in between.
 //
-// Usage: flags [--no-root] PATH...
+// Usage: flags [--no-root] [--plain] PATH...
+// With --plain, the paths come as C strings, as in Notify, and there are no file IDs.
 // Each line has: seconds, event ID, file ID, flags, path.
 
 #include <CoreServices/CoreServices.h>
@@ -30,19 +31,25 @@ static const struct {
     {kFSEventStreamEventFlagItemIsLastHardlink, "last-hardlink"},
 };
 
+static int plain = 0;
+
 static void receive(ConstFSEventStreamRef stream, void *info, size_t count, void *paths,
                     const FSEventStreamEventFlags flags[], const FSEventStreamEventId ids[]) {
     (void)stream, (void)info;
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
     for (size_t index = 0; index < count; index++) {
-        CFDictionaryRef event = CFArrayGetValueAtIndex(paths, index);
-        CFStringRef name = CFDictionaryGetValue(event, kFSEventStreamEventExtendedDataPathKey);
-        CFNumberRef number = CFDictionaryGetValue(event, kFSEventStreamEventExtendedFileIDKey);
         char path[4096] = "?";
         long long file = 0;
-        CFStringGetCString(name, path, sizeof path, kCFStringEncodingUTF8);
-        if (number) CFNumberGetValue(number, kCFNumberLongLongType, &file);
+        if (plain) {
+            strlcpy(path, ((char **)paths)[index], sizeof path);
+        } else {
+            CFDictionaryRef event = CFArrayGetValueAtIndex(paths, index);
+            CFStringRef name = CFDictionaryGetValue(event, kFSEventStreamEventExtendedDataPathKey);
+            CFNumberRef number = CFDictionaryGetValue(event, kFSEventStreamEventExtendedFileIDKey);
+            if (name) CFStringGetCString(name, path, sizeof path, kCFStringEncodingUTF8);
+            if (number) CFNumberGetValue(number, kCFNumberLongLongType, &file);
+        }
         char list[512] = "";
         for (size_t each = 0; each < sizeof NAMES / sizeof *NAMES; each++) {
             if (flags[index] & NAMES[each].flag) {
@@ -66,6 +73,11 @@ int main(int argc, char **argv) {
     for (int index = 1; index < argc; index++) {
         if (!strcmp(argv[index], "--no-root")) {
             flags &= ~kFSEventStreamCreateFlagWatchRoot;
+            continue;
+        }
+        if (!strcmp(argv[index], "--plain")) {
+            plain = 1;
+            flags &= ~(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagUseExtendedData);
             continue;
         }
         CFArrayAppendValue(paths,
