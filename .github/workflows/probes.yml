@@ -3,7 +3,7 @@ name: probes
 on:
   push:
     branches: [main]
-    paths: [probes/**, '!probes/**.md', .github/workflows/probes.yml]
+    paths: [probes/**, '!probes/**.md', poll-lab/**, '!poll-lab/**.md', .github/workflows/probes.yml]
   workflow_dispatch:
 
 permissions:
@@ -83,8 +83,31 @@ jobs:
         if: always()
         with: { name: macos, path: out }
 
+  polling:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          mkdir out; cd poll-lab
+          cargo build --release
+          lab=target/release/poll-lab; o=../out/polling-${{ runner.os }}.txt
+          { $lab cost /tmp/pl/tree; $lab wrong /tmp/pl/wrong; $lab check /tmp/pl/check 20; $lab check /tmp/pl/check 0; } 2>&1 | tee $o
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update -q >/dev/null; sudo apt-get install -yq nfs-kernel-server cifs-utils samba "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
+            sudo ./net.sh $lab 2>&1 | tee -a $o
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "polling-${{ matrix.os }}", path: out }
+
   save:
-    needs: [linux, windows, macos]
+    needs: [linux, windows, macos, polling]
     if: always()
     runs-on: ubuntu-latest
     permissions:
