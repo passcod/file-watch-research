@@ -1,4 +1,4 @@
-From ef8003313ab5d86c29b125e5ac92528c66954c86 Mon Sep 17 00:00:00 2001
+From 1594815eaa591b15212948362bdb6453141b58ef Mon Sep 17 00:00:00 2001
 From: Research agent <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 18:05:08 +1300
 Subject: [PATCH] fix(fsevents): don't report a root that is back as removed
@@ -10,8 +10,8 @@ removal, so that was the last thing to be reported about a path that is there.
 Assisted-by: Claude Opus 5.6
 ---
  notify/CHANGELOG.md   |  1 +
- notify/src/fsevent.rs | 54 +++++++++++++++++++++++++++++++++++++++++++
- 2 files changed, 55 insertions(+)
+ notify/src/fsevent.rs | 56 +++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 57 insertions(+)
 
 diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
 index dbc1972..17ba05f 100644
@@ -26,7 +26,7 @@ index dbc1972..17ba05f 100644
  [#1143]: https://github.com/notify-rs/notify/issues/1143
  
 diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
-index 3343a4a..847e560 100644
+index 3343a4a..5031a4b 100644
 --- a/notify/src/fsevent.rs
 +++ b/notify/src/fsevent.rs
 @@ -429,6 +429,27 @@ fn translate_flags_with(flags: StreamFlags, precise: bool, mut emit: impl FnMut(
@@ -72,7 +72,7 @@ index 3343a4a..847e560 100644
              // Filter events based on EventKindMask before adding the path.
              if !event_kinds.matches(&ev.kind) {
                  return;
-@@ -1726,6 +1753,33 @@ mod tests {
+@@ -1726,6 +1753,35 @@ mod tests {
          });
      }
  
@@ -99,6 +99,8 @@ index 3343a4a..847e560 100644
 +        let away = tmp.path().join("away");
 +        std::fs::rename(&above, &away).unwrap();
 +        assert!(next("the removal").is_remove());
++        // FSEvents says nothing about a return that follows at once.
++        thread::sleep(Duration::from_secs(1));
 +        std::fs::rename(&away, &above).unwrap();
 +        assert_eq!(next("the return"), EventKind::Create(CreateKind::Folder));
 +    }
