@@ -1,6 +1,6 @@
-From 0195084c583b1b3f3ccd7d556f25189d2d90ebe4 Mon Sep 17 00:00:00 2001
+From 6feea4f7e1f15db0394afc9c0ca6f3256a224450 Mon Sep 17 00:00:00 2001
 From: Research agent <noreply@anthropic.com>
-Date: Wed, 30 Dec 2026 12:16:00 +1300
+Date: Wed, 30 Dec 2026 12:20:46 +1300
 Subject: [PATCH 2/2] fix(poll): report another kind of entry at a path as a
  new one
 
@@ -25,7 +25,7 @@ index f71ceb0..12b375b 100644
  - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
  - FIX: [macOS] return `MaxFilesWatch` before FSEvents runs out of file descriptors and closes fd 0
 diff --git a/notify/src/poll.rs b/notify/src/poll.rs
-index 24155c2..8a7dfb1 100644
+index 4ba9742..f89ba96 100644
 --- a/notify/src/poll.rs
 +++ b/notify/src/poll.rs
 @@ -273,15 +273,22 @@ mod data {
@@ -93,7 +93,7 @@ index 24155c2..8a7dfb1 100644
          fn compare_to_kind(old: Option<&PathData>, new: Option<&PathData>) -> Option<EventKind> {
              match (old, new) {
                  (Some(old), Some(new)) => {
-@@ -1442,6 +1468,30 @@ mod tests {
+@@ -1441,6 +1467,30 @@ mod tests {
          assert_eq!(scan(&watcher, &rx, root).0, ["remove file"]);
      }
  
@@ -121,9 +121,9 @@ index 24155c2..8a7dfb1 100644
 +        );
 +    }
 +
+     #[cfg(unix)]
      #[test]
      fn classifies_symlinks_according_to_follow_symlinks() {
-         use std::os::unix::fs::symlink;
 @@ -1582,12 +1632,15 @@ mod tests {
              .watch(tmpdir.path(), RecursiveMode::NonRecursive)
              .expect("watch directory");

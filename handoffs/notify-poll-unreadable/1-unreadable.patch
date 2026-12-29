@@ -1,4 +1,4 @@
-From 9b1b7d7a92f928a249086b1fb8f4faf94e4be23a Mon Sep 17 00:00:00 2001
+From 4a10a32ad51c7a26a1b95da866f62447988e1367 Mon Sep 17 00:00:00 2001
 From: Research agent <noreply@anthropic.com>
 Date: Wed, 30 Dec 2026 12:15:50 +1300
 Subject: [PATCH 1/2] fix(poll): keep what is in a directory that can't be read
@@ -24,7 +24,7 @@ index dbc1972..f71ceb0 100644
  - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
  - FIX: [macOS] return `MaxFilesWatch` before FSEvents runs out of file descriptors and closes fd 0
 diff --git a/notify/src/poll.rs b/notify/src/poll.rs
-index 20fc1a6..24155c2 100644
+index 20fc1a6..4ba9742 100644
 --- a/notify/src/poll.rs
 +++ b/notify/src/poll.rs
 @@ -79,7 +79,7 @@ mod data {
@@ -243,10 +243,10 @@ index 20fc1a6..24155c2 100644
      /// Stored data for a one path locations.
      ///
      /// See [`WatchData`] for more detail.
-@@ -1287,6 +1343,105 @@ mod tests {
+@@ -1286,6 +1342,105 @@ mod tests {
+         ]);
      }
  
-     #[cfg(unix)]
 +    /// The events of the next scan, as kinds and paths below `root`, and the number of errors.
 +    fn scan(watcher: &PollWatcher, rx: &TestEvents, root: &Path) -> (Vec<String>, usize) {
 +        watcher.poll_blocking().expect("poll");
@@ -346,9 +346,9 @@ index 20fc1a6..24155c2 100644
 +        assert_eq!(scan(&watcher, &rx, root).0, ["remove file"]);
 +    }
 +
+     #[cfg(unix)]
      #[test]
      fn classifies_symlinks_according_to_follow_symlinks() {
-         use std::os::unix::fs::symlink;
 -- 
 2.43.0
 
