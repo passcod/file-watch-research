@@ -34,9 +34,9 @@ P2   poll every 100 ms for 1.5 s, with a folder that can't be read
 I7   3000 files, 0 ms for each event (F6, W6)
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"
 I7   3000 files, 5 ms for each event (F6, W6)
-       "516 of 3000 files reported, 1 rescan notices, 0 errors"
+       "507 of 3000 files reported, 1 rescan notices, 0 errors"
 I7   30000 files, 1 ms for each event (F6, W6)
-       "966 of 30000 files reported, 2 rescan notices, 0 errors"
+       "1005 of 30000 files reported, 3 rescan notices, 0 errors"
 I9   read a file, with default
        []
 I9   read a file, with EventKindMask::CORE
@@ -60,11 +60,11 @@ D2   debounced: remove folder a with 3 files
 D1   debounced: watch a with update_paths, and rename a file that was there
        ["Create(Folder) a", "Create(File) a/old", "Modify(Name(Both)) a/old > a/new", "Modify(Name(Any)) a/new"]
 W2   watch a and other, and remove a: Ok(())
-       ["Remove(Any) a", "Remove(Folder) a"]
+       ["Remove(Any) a", "Create(Folder) a", "Remove(Folder) a"]
 W2   then create a/file again
        ["Remove(Any) a", "Create(Folder) a", "Create(File) a/file", "Modify(Data(Content)) a/file"]
 W2   then edit other/file
-       ["Modify(Metadata(Any)) other/file", "Modify(Data(Content)) other/file"]
+       ["Create(File) other/file", "Modify(Metadata(Any)) other/file", "Modify(Data(Content)) other/file"]
 W2   then watch a again (ok), and edit a/file
        ["Modify(Metadata(Any)) a/file", "Modify(Data(Content)) a/file"]
 W3   watch a, b, and c in one batch, where b is missing
@@ -90,7 +90,7 @@ W12  make a file read-only
 P1   poll: replace a file with an older one of the same size
        ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll: replace it with an older one of another size
-       ["Modify(Data(Any)) file", "Remove(File) other"]
+       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace a file with an older one of the same size
        ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace it with an older one of another size

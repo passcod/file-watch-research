@@ -6,42 +6,42 @@ warn: this might cause rustup commands to take longer time to finish than expect
 info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
     Updating crates.io index
  Downloading crates ...
-  Downloaded cfg_aliases v0.2.2
-  Downloaded zmij v1.0.23
-  Downloaded windows-future v0.3.2
-  Downloaded pin-project-lite v0.2.19
-  Downloaded windows-core v0.62.2
-  Downloaded yansi v1.0.1
-  Downloaded similar v2.7.0
-  Downloaded trash v5.4.2
-  Downloaded pretty_assertions v1.4.1
-  Downloaded insta v1.49.0
-  Downloaded memchr v2.8.4
-  Downloaded serde_json v1.0.157
-  Downloaded diff v0.1.13
-  Downloaded syn v2.0.119
-  Downloaded bitflags v2.13.2
-  Downloaded serde_core v1.0.230
-  Downloaded proc-macro2 v1.0.107
-  Downloaded encode_unicode v1.0.0
-  Downloaded unicode-ident v1.0.27
-  Downloaded syn v3.0.10
-  Downloaded nix v0.32.0
-  Downloaded quote v1.0.47
-  Downloaded console v0.16.8
-  Downloaded itoa v1.0.19
   Downloaded windows-threading v0.2.1
+  Downloaded tokio-macros v2.7.2
   Downloaded windows-strings v0.5.1
+  Downloaded windows-future v0.3.2
+  Downloaded zmij v1.0.23
+  Downloaded quote v1.0.47
+  Downloaded similar v2.7.0
+  Downloaded yansi v1.0.1
+  Downloaded insta v1.49.0
+  Downloaded serde_core v1.0.230
+  Downloaded trash v5.4.2
+  Downloaded memchr v2.8.4
+  Downloaded pretty_assertions v1.4.1
+  Downloaded serde_json v1.0.157
+  Downloaded encode_unicode v1.0.0
+  Downloaded pin-project-lite v0.2.19
+  Downloaded unicode-ident v1.0.27
+  Downloaded diff v0.1.13
+  Downloaded console v0.16.8
+  Downloaded cfg_aliases v0.2.2
+  Downloaded syn v3.0.10
+  Downloaded syn v2.0.119
+  Downloaded nix v0.32.0
+  Downloaded windows-collections v0.3.2
+  Downloaded itoa v1.0.19
   Downloaded windows-result v0.4.1
   Downloaded windows-numerics v0.3.1
   Downloaded windows-interface v0.59.3
   Downloaded windows-implement v0.60.2
-  Downloaded windows-collections v0.3.2
-  Downloaded tokio-macros v2.7.2
+  Downloaded windows-core v0.62.2
+  Downloaded bitflags v2.13.2
+  Downloaded proc-macro2 v1.0.107
   Downloaded tokio v1.54.2
   Downloaded windows v0.62.2
-   Compiling proc-macro2 v1.0.107
    Compiling windows-link v0.2.1
+   Compiling proc-macro2 v1.0.107
    Compiling unicode-ident v1.0.27
    Compiling quote v1.0.47
    Compiling windows-result v0.4.1
@@ -53,45 +53,45 @@ info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install d
    Compiling windows-threading v0.2.1
    Compiling serde_core v1.0.230
    Compiling windows-link v0.101.0
-   Compiling zmij v1.0.23
    Compiling cfg_aliases v0.2.2
+   Compiling zmij v1.0.23
    Compiling nix v0.32.0
    Compiling winapi-util v0.1.11
-   Compiling encode_unicode v1.0.0
+   Compiling once_cell v1.21.4
    Compiling fastrand v2.5.0
+   Compiling encode_unicode v1.0.0
    Compiling syn v2.0.119
    Compiling syn v3.0.10
-   Compiling once_cell v1.21.4
-   Compiling serde_json v1.0.157
    Compiling bitflags v2.13.2
-   Compiling tempfile v3.27.0
+   Compiling serde_json v1.0.157
    Compiling console v0.16.8
+   Compiling tempfile v3.27.0
    Compiling same-file v1.0.6
-   Compiling diff v0.1.13
-   Compiling yansi v1.0.1
-   Compiling log v0.4.35
    Compiling pin-project-lite v0.2.19
    Compiling notify v9.0.1 (D:\a\file-watch-research\file-watch-research\notify-src\notify)
+   Compiling log v0.4.35
    Compiling memchr v2.8.4
-   Compiling itoa v1.0.19
+   Compiling diff v0.1.13
    Compiling similar v2.7.0
+   Compiling itoa v1.0.19
+   Compiling yansi v1.0.1
+   Compiling pretty_assertions v1.4.1
    Compiling windows-implement v0.60.2
    Compiling windows-interface v0.59.3
    Compiling tokio-macros v2.7.2
-   Compiling windows-core v0.62.2
    Compiling insta v1.49.0
+   Compiling windows-core v0.62.2
+   Compiling tokio v1.54.2
    Compiling windows-collections v0.3.2
    Compiling windows-numerics v0.3.1
    Compiling windows-future v0.3.2
-   Compiling tokio v1.54.2
-   Compiling pretty_assertions v1.4.1
-   Compiling windows v0.62.2
    Compiling walkdir v2.5.1
+   Compiling windows v0.62.2
    Compiling notify-types v2.3.1 (D:\a\file-watch-research\file-watch-research\notify-src\notify-types)
    Compiling windows-sys v0.101.0
    Compiling xxhash-rust v0.8.21
    Compiling trash v5.4.2
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.44s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.49s
      Running unittests src\lib.rs (target\debug\deps\notify-12acf8af1bf14191.exe)
 
 running 66 tests
@@ -110,8 +110,8 @@ test windows::extended_information_tests::rearming_can_overwrite_the_buffer_befo
 test windows::extended_information_tests::received_length_bounds_decoding_in_both_formats ... ok
 test windows::extended_information_tests::masks_filter_mixed_notification_batches_in_both_formats ... ok
 test windows::extended_information_tests::unavailable_api_is_an_error_only_when_requested ... ok
-test windows::shared_watch_tests::completed_reads_reuse_the_request_and_buffer ... ok
 test windows::extended_information_tests::standard_create_classification_waits_until_dispatch ... ok
+test windows::shared_watch_tests::completed_reads_reuse_the_request_and_buffer ... ok
 test tests::test_windows_trash_dir ... ok
 test windows::extended_information_tests::extended_single_file_filter_and_unwatch ... ok
 test windows::shared_watch_tests::shared_read_reports_loss_and_errors_for_each_subscription ... ok
@@ -158,9 +158,9 @@ test windows::tests::watcher_is_send_and_sync ... ok
 test windows::tests::write_file ... ok
 test windows::tests::write_file_non_recursive_watch ... ok
 test windows::tests::a_file_is_watched_in_another_case ... ok
-test windows::tests::unwatch_waits_for_pending_callback_before_returning ... ok
 test windows::tests::configure_and_drop_do_not_need_a_timed_wakeup ... ok
+test windows::tests::unwatch_waits_for_pending_callback_before_returning ... ok
 test windows::tests::write_to_a_hardlink_pointed_to_the_file_in_the_watched_dir_doesnt_trigger_an_event ... ok
 
-test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 46 filtered out; finished in 1.74s
+test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 46 filtered out; finished in 1.76s
 

@@ -1,8 +1,8 @@
 Inotify on linux, linux true, windows false
 I1   copy 30 folders with 3 files each (worst of 5)
-       "23 of 90 files reported, 0 rescan notices, 0 errors"
+       "32 of 90 files reported, 0 rescan notices, 0 errors"
 I1   copy 30 folders with 3 files each, debounced (worst of 5)
-       "46 of 90 files reported"
+       "62 of 90 files reported"
 I2   watch a/file, and remove a
        ["Modify(Metadata(Any)) a/file", "Remove(File) a/file"]
 I2   then create a/file again, and edit it
@@ -36,7 +36,7 @@ I7   3000 files, 0 ms for each event (F6, W6)
 I7   3000 files, 5 ms for each event (F6, W6)
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"
 I7   30000 files, 1 ms for each event (F6, W6)
-       "8385 of 30000 files reported, 1 rescan notices, 0 errors"
+       "8384 of 30000 files reported, 1 rescan notices, 0 errors"
 I8   200 folders with a limit of 100 watches
        "skipped: needs root"
 I9   read a file, with default
@@ -92,9 +92,9 @@ P1   poll: replace a file with an older one of the same size
 P1   poll: replace it with an older one of another size
        ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace a file with an older one of the same size
-       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+       ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace it with an older one of another size
-       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+       ["Modify(Data(Any)) file", "Remove(File) other"]
 K    3000 new files, without a pause
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"
 
