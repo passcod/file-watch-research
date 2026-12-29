@@ -1,13 +1,13 @@
 5000 directories with 20 files each:
-Notify's PollWatcher                             904.9 ms     709.4 ms CPU  
-read each directory, 1 threads                   427.3 ms     410.6 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
-read each directory, 4 threads                   251.3 ms     687.2 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
-read each directory, 16 threads                  240.2 ms     667.0 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
-skip unchanged directories, 1 threads            267.9 ms     237.3 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-skip unchanged directories, 4 threads            114.0 ms     338.3 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-skip unchanged directories, 16 threads           138.4 ms     397.1 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-skip unchanged directories, 64 threads           125.2 ms     358.9 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
-the 102 directories that changed last             11.5 ms      11.5 ms CPU  Counts { reads: 0, stats: 5222, changes: 0 }
+Notify's PollWatcher                             677.3 ms     485.0 ms CPU  
+read each directory, 1 threads                   411.5 ms     402.7 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+read each directory, 4 threads                   161.1 ms     443.2 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+read each directory, 16 threads                  168.4 ms     493.0 ms CPU  Counts { reads: 5101, stats: 110201, changes: 0 }
+skip unchanged directories, 1 threads            286.1 ms     232.5 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 4 threads            104.5 ms     294.6 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 16 threads            93.8 ms     269.6 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+skip unchanged directories, 64 threads           106.6 ms     306.9 ms CPU  Counts { reads: 0, stats: 110201, changes: 0 }
+the 102 directories that changed last             12.1 ms      12.1 ms CPU  Counts { reads: 0, stats: 5222, changes: 0 }
 written with the same size, and its time put back:
     NOTHING
 another file of the same size and time renamed over `a`:
@@ -21,10 +21,10 @@ a directory removed and made again, empty both times:
     NOTHING
 a directory that can't be read for a moment, its files are still there:
     error Io(Custom { kind: PermissionDenied, error: "IO error for operation on /private/tmp/pl/wrong/unreadable/a: Permission denied (os error 13)" })
-    Remove(File) a/0
-    Remove(File) a/1
     Remove(File) a/2
+    Remove(File) a/1
+    Remove(File) a/0
 a write of the same size right after a scan: 0 of 2000 never reported, 0 have the same time as before
-one file moving about while 500 scans run: seen in no place or in two after 264 of them
-skipping unchanged directories, unless changed in the 20 ms before: 0 of 3000 scans wrong, 1919 of 9925 directories read
+one file moving about while 500 scans run: seen in no place or in two after 304 of them
+skipping unchanged directories, unless changed in the 20 ms before: 0 of 3000 scans wrong, 1923 of 9925 directories read
 skipping unchanged directories, unless changed in the 0 ms before: 0 of 3000 scans wrong, 854 of 9925 directories read
