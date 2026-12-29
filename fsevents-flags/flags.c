@@ -47,7 +47,18 @@ static void receive(ConstFSEventStreamRef stream, void *info, size_t count, void
             CFDictionaryRef event = CFArrayGetValueAtIndex(paths, index);
             CFStringRef name = CFDictionaryGetValue(event, kFSEventStreamEventExtendedDataPathKey);
             CFNumberRef number = CFDictionaryGetValue(event, kFSEventStreamEventExtendedFileIDKey);
-            if (name) CFStringGetCString(name, path, sizeof path, kCFStringEncodingUTF8);
+            if (!name || !CFStringGetCString(name, path, sizeof path, kCFStringEncodingUTF8)) {
+                // The name isn't UTF-8. What is there instead?
+                CFStringRef text = CFCopyDescription(event);
+                fprintf(stderr, "  no path (%s): ", name ? "a string" : "missing");
+                CFShow(text);
+                if (name) {
+                    char other[4096] = "";
+                    Boolean representable = CFStringGetFileSystemRepresentation(name, other, sizeof other);
+                    fprintf(stderr, "  %ld characters, file system representation: %d %s\n",
+                            (long)CFStringGetLength(name), representable, other);
+                }
+            }
             if (number) CFNumberGetValue(number, kCFNumberLongLongType, &file);
         }
         char list[512] = "";

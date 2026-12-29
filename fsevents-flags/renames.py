@@ -64,7 +64,7 @@ def case(base, name, setup, act):
     out = Path(base) / "outside"
     for each in (root, out):
         shutil.rmtree(each, ignore_errors=True)
-        each.mkdir()
+        each.mkdir(exist_ok=True)
     try:
         setup(root, out)
     except OSError as error:
@@ -76,7 +76,7 @@ def case(base, name, setup, act):
     ids, plain = Watch(real), Watch(real, "--plain")
     time.sleep(1.5)
     ids.lines.clear(), plain.lines.clear()
-    print(f"\n{name}:")
+    print(f"\n{name}:", flush=True)
     try:
         act(root, out)
     except OSError as error:
@@ -193,9 +193,10 @@ def cases(base):
     run("one of two links removed, and linked again", links,
         lambda root, out: (os.unlink(root / "a"), os.link(root / "b", root / "a")))
     composed, split = "é".encode(), "e\u0301".encode()
-    run("an accent in one piece", bytes_name(composed), bytes_rename(composed, b"x\xc3\xa9"))
+    run("an accent in one piece", bytes_name(composed), bytes_rename(composed, b"y\xc3\xa9"))
     run("an accent in two pieces", bytes_name(split), bytes_rename(split, b"xe\xcc\x81"))
     run("an accent, from one piece to two", bytes_name(composed), bytes_rename(composed, split))
+    print("", flush=True)
     run("not UTF-8", bytes_name(b"\xff\xfe"), bytes_rename(b"\xff\xfe", b"x\xff"))
     run("a symbolic link", lambda root, out: os.symlink("nowhere", root / "a"), steps(mv("a", "b")))
 
@@ -204,7 +205,7 @@ def busy(base, count=200):
     """Whether the source of a rename always has its notice before the destination."""
     root = Path(base) / "case"
     shutil.rmtree(root, ignore_errors=True)
-    root.mkdir()
+    root.mkdir(exist_ok=True)
     for index in range(count):
         write(root / f"a{index}")
     time.sleep(3)
