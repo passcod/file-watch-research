@@ -53,6 +53,49 @@ Notify's kqueue tests pass there, with 6 new ones.
    directory unwatched, but that isn't confirmed. Comparing the inode from before it's opened with
    the one after registration would find it.
 
+## Wanted: a run on the BSDs
+
+All of the results above are from macOS on ARM. kqueue is an option there, but it's the default on
+OpenBSD, NetBSD, DragonFly, and FreeBSD before 14.5, and none of those have been tried.
+
+**On FreeBSD, use 14.4 or older.** From 14.5, Notify picks inotify when it's built there, and none of
+this code runs. `probe` and `real` don't say which one they use, so check the version first.
+
+For Notify at `8b60b15`, without and then with the patch:
+
+    ulimit -n 10000     # kqueue needs a descriptor for each file
+    cargo test -p notify --lib kqueue
+
+Then the fuzzer, in `notify-fuzz` here. No feature is needed, as kqueue is the default. For the patched
+one, add this to its `Cargo.toml`, with `path` for each of `notify`, `notify-types`,
+`notify-debouncer-full`, and `file-id`:
+
+    [patch."https://github.com/notify-rs/notify"]
+    notify = { path = "…/notify/notify" }
+
+    cargo build --release
+    target/release/probe
+    target/release/real --runs 150 --no-renames --show 3
+    target/release/real --runs 150 --show 3
+    target/release/real --runs 100 --pace 3000 --show 3
+    target/release/real --runs 300 --debounce 50 --show 6
+    target/release/real --runs 150 --outside --debounce 50 --show 3
+
+Without the patch it can take half an hour, as it waits for events that never come. `--runs 30` is
+enough to see the problem. Please put the outputs in a folder `bsd/` beside this file, with the system
+and its version in their names.
+
+What could differ from macOS:
+
+- **Order and merging.** macOS sends a directory's write before the event of the entry itself. The fix
+  shouldn't depend on that, but has only been seen with it.
+- **Opening files.** FIFOs, sockets, and unreadable files are remembered as unwatched, which relies on
+  what fails there and how. `entries_without_a_watch_are_reported_once` tests FIFOs.
+- **Flags.** The systems don't agree on when a directory gets `NOTE_WRITE`, `NOTE_LINK`, and
+  `NOTE_EXTEND`. If one only gets `NOTE_EXTEND` for a new entry, it isn't read at all, with or without
+  the patch.
+- **The file system.** UFS, ZFS, FFS, HAMMER2, and tmpfs may differ too, so please note which it was.
+
 ## Without a Mac
 
 [`fake-kqueue`](fake-kqueue) stands in for the `kqueue` crate on Linux: it compares files whenever it's
