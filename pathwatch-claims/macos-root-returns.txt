@@ -34,9 +34,9 @@ P2   poll every 100 ms for 1.5 s, with a folder that can't be read
 I7   3000 files, 0 ms for each event (F6, W6)
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"
 I7   3000 files, 5 ms for each event (F6, W6)
-       "506 of 3000 files reported, 1 rescan notices, 0 errors"
+       "508 of 3000 files reported, 1 rescan notices, 0 errors"
 I7   30000 files, 1 ms for each event (F6, W6)
-       "1284 of 30000 files reported, 3 rescan notices, 0 errors"
+       "963 of 30000 files reported, 2 rescan notices, 0 errors"
 I9   read a file, with default
        []
 I9   read a file, with EventKindMask::CORE
@@ -88,12 +88,12 @@ W7   watch SRC, which is src (ok), and edit src/file
 W12  make a file read-only
        ["Create(File) file", "Modify(Metadata(Ownership)) file", "Modify(Data(Content)) file"]
 P1   poll: replace a file with an older one of the same size
-       ["Modify(Data(Any)) file", "Remove(File) other"]
-P1   poll: replace it with an older one of another size
        ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+P1   poll: replace it with an older one of another size
+       ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace a file with an older one of the same size
        ["Modify(Data(Any)) file", "Remove(File) other"]
 P1   poll, comparing contents: replace it with an older one of another size
-       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+       ["Modify(Data(Any)) file", "Remove(File) other"]
 K    3000 new files, without a pause
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"

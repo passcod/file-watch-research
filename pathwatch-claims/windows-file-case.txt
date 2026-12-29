@@ -22,9 +22,9 @@ I5   then edit b/one
 I7   3000 files, 0 ms for each event (F6, W6)
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"
 I7   3000 files, 5 ms for each event (F6, W6)
-       "1201 of 3000 files reported, 1 rescan notices, 0 errors"
+       "1269 of 3000 files reported, 1 rescan notices, 0 errors"
 I7   30000 files, 1 ms for each event (F6, W6)
-       "3896 of 30000 files reported, 5 rescan notices, 0 errors"
+       "3092 of 30000 files reported, 4 rescan notices, 0 errors"
 I9   read a file, with default
        []
 I9   read a file, with EventKindMask::CORE
