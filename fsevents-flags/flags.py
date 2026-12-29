@@ -327,14 +327,15 @@ def root_files():
         watch.stop()
 
 
-print("macOS", platform.mac_ver()[0], platform.machine())
-SCENES = [
-    many_edits, older_than_the_watch, very_old, what_clears_it, arrivals, made_again,
-    second_stream, roots, root_files, one_edit_later, among_others,
-]
-for each in SCENES:
-    try:
-        scene(each)
-    except Exception as error:
-        print(f"  failed: {error!r}")
-shutil.rmtree(BASE, ignore_errors=True)
+if __name__ == "__main__":
+    print("macOS", platform.mac_ver()[0], platform.machine())
+    scenes = [
+        many_edits, older_than_the_watch, very_old, what_clears_it, arrivals, made_again,
+        second_stream, roots, root_files, one_edit_later, among_others,
+    ]
+    for each in scenes:
+        try:
+            scene(each)
+        except Exception as error:
+            print(f"  failed: {error!r}")
+    shutil.rmtree(BASE, ignore_errors=True)

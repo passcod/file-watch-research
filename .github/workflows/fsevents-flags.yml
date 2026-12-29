@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-26]
+        os: [macos-15, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     defaults:
@@ -33,7 +33,8 @@ jobs:
       - name: Run
         run: |
           mkdir -p ../out
-          python3 -u flags.py ./flags --long 2>&1 | tee ../out/${{ matrix.os }}.txt
+          python3 -u flags.py ./flags 2>&1 | tee ../out/${{ matrix.os }}.txt
+          python3 -u clearing.py ./flags 2>&1 | tee ../out/${{ matrix.os }}-clearing.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:

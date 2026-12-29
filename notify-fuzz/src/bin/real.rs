@@ -97,6 +97,8 @@ fn main() {
     let quiet = args.value("--quiet", default_quiet) + 5 * debounce;
     let quiet = Duration::from_millis(quiet);
     let examples: usize = args.value("--show", 0);
+    // Also show runs where a path was created twice, although it wasn't removed.
+    let show_repeated = args.flag("--show-repeated");
     args.finish();
 
     let directory = std::env::temp_dir().join(format!("notify-fuzz-{}", std::process::id()));
@@ -140,7 +142,9 @@ fn main() {
                 received.errors.clone(),
             )
         };
+        let before = totals.repeated_creates;
         count_creates(&root, &events, &mut totals);
+        let repeated = show_repeated && totals.repeated_creates > before;
         let missing = disk.difference(&followed).next().is_some();
         let phantom = followed.difference(&disk).next().is_some();
         totals.missing += u64::from(missing);
@@ -161,7 +165,9 @@ fn main() {
             .collect();
         totals.blind += u64::from(!blind.is_empty());
 
-        if (missing || phantom || !blind.is_empty() || !errors.is_empty()) && shown < examples {
+        if (missing || phantom || !blind.is_empty() || !errors.is_empty() || repeated)
+            && shown < examples
+        {
             shown += 1;
             println!("\nseed {seed}: {done:?}");
             for event in &events {
