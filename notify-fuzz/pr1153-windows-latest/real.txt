@@ -81,9 +81,6 @@ windows x86_64, 100 runs of up to 24 operations, up to 3000 us apart, with renam
   creations reported again:              0 of 415
 
 seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\c")]
-    Create(Folder) a
-    Create(File) a\c
-    Create(File) a\a
     Create(Folder) b
     Remove(Any) a
     Create(Folder) b\c
@@ -92,6 +89,8 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
 
 seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), Rename("b", "c\\c"), Mkdir("c\\c\\a"), Mkdir("c\\a")]
     Create(Folder) c
+    Create(Folder) a
+    Modify(Name(From)) a
     Remove(Any) b
     Create(Folder) c\c
     Create(Folder) c\c\a
@@ -115,7 +114,7 @@ windows x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames,
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1032
+  creations reported again:              0 of 1028
 
 seed 104: [Mkdir("a"), Mkdir("c"), Write("c\\b"), MoveIn("a\\b"), Rename("c", "a\\a"), Mkdir("c"), Mkdir("a\\c"), Rename("c", "a\\c")]
     Create(Folder) a

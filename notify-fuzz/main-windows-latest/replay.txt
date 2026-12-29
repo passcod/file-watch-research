@@ -46,8 +46,8 @@ replay mkdir:a watch write:a/a gap mv:a:b gap mkdir:a gap write:a/a gap
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mv:b/a:b/b gap mv:b:a gap
     Create(Folder) a\a
-    Modify(Name(Both)) b\a -> b\b
     Modify(Name(Both)) a -> a
+    Modify(Name(Both)) b\a -> b\b
     Modify(Any) a
   WRONG: missing ["a\\b"], phantom ["a\\a", "b\\b"]
 

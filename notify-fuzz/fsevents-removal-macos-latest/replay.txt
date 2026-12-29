@@ -2,21 +2,23 @@ notify = { git = "https://github.com/notify-rs/notify", rev = "8b60b15" }
 notify = { path = "/Users/runner/work/_temp/notify/notify" }
 
 replay write:a write:b watch mv:a:b gap mv:b:a gap
-    Modify(Name(Both)) a -> a
+    Create(File) a
     Modify(Name(Any)) a
   WRONG: missing [], phantom ["b"]
 
 replay mkdir:a write:a/a watch mv:a/a:a/b mv:a/b:a/a mv:a:b
     Modify(Name(Any)) a/b
+    Create(File) a/a
     Modify(Name(Any)) a/a
-    Modify(Name(Both)) a -> b
-  WRONG: missing ["b/a"], phantom []
+    Create(Folder) b
+  WRONG: missing ["b/a"], phantom ["a"]
 
 replay write:a watch mkdir:b gap mv:a:b/a gap mkdir:a gap mv:b:a/a gap
-    Create(Folder) a/a
+    Create(Folder) b
     Create(File) b/a
     Create(Folder) a
-  WRONG: missing ["a/a/a"], phantom ["b/a"]
+    Create(Folder) a/a
+  WRONG: missing ["a/a/a"], phantom ["b", "b/a"]
 
 replay write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
     Create(Folder) a
@@ -25,6 +27,7 @@ replay write:a watch mkdir:b gap write:b/a gap mv:a:b/b gap mv:b:a gap
   WRONG: missing ["a/a", "a/b"], phantom ["b/a", "b/b"]
 
 replay mkdir:a watch mkdir:a/a gap mv:a:b gap mkdir:a gap rm:a gap
+    Create(Folder) a/a
     Create(Folder) b
     Remove(Folder) a
   WRONG: missing ["b/a"], phantom []
