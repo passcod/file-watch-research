@@ -6,39 +6,39 @@ warn: this might cause rustup commands to take longer time to finish than expect
 info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
     Updating crates.io index
  Downloading crates ...
-  Downloaded zmij v1.0.23
-  Downloaded bitflags v2.13.2
-  Downloaded errno v0.3.15
-  Downloaded tokio-macros v2.7.2
-  Downloaded itoa v1.0.19
-  Downloaded cfg-if v1.0.5
-  Downloaded xxhash-rust v0.8.21
-  Downloaded similar v2.7.0
-  Downloaded yansi v1.0.1
-  Downloaded insta v1.49.0
-  Downloaded getrandom v0.4.4
+  Downloaded pin-project-lite v0.2.19
   Downloaded objc2-core-services v0.3.2
-  Downloaded memchr v2.8.4
-  Downloaded serde_core v1.0.230
-  Downloaded serde_json v1.0.157
-  Downloaded proc-macro2 v1.0.107
-  Downloaded objc2-core-foundation v0.3.2
-  Downloaded pretty_assertions v1.4.1
+  Downloaded tempfile v3.27.0
+  Downloaded tokio-macros v2.7.2
+  Downloaded zmij v1.0.23
   Downloaded log v0.4.35
+  Downloaded xxhash-rust v0.8.21
+  Downloaded yansi v1.0.1
+  Downloaded serde_core v1.0.230
+  Downloaded rustix v1.1.6
+  Downloaded walkdir v2.5.1
+  Downloaded memchr v2.8.4
+  Downloaded objc2-core-foundation v0.3.2
+  Downloaded serde_json v1.0.157
+  Downloaded unicode-ident v1.0.27
+  Downloaded similar v2.7.0
+  Downloaded itoa v1.0.19
+  Downloaded errno v0.3.15
+  Downloaded bitflags v2.13.2
+  Downloaded syn v3.0.10
+  Downloaded same-file v1.0.6
+  Downloaded getrandom v0.4.4
+  Downloaded nix v0.32.0
+  Downloaded fastrand v2.5.0
   Downloaded diff v0.1.13
   Downloaded quote v1.0.47
-  Downloaded pin-project-lite v0.2.19
-  Downloaded syn v3.0.10
+  Downloaded proc-macro2 v1.0.107
+  Downloaded pretty_assertions v1.4.1
   Downloaded once_cell v1.21.4
+  Downloaded insta v1.49.0
   Downloaded console v0.16.8
-  Downloaded nix v0.32.0
-  Downloaded walkdir v2.5.1
-  Downloaded unicode-ident v1.0.27
-  Downloaded tempfile v3.27.0
-  Downloaded rustix v1.1.6
-  Downloaded fastrand v2.5.0
-  Downloaded same-file v1.0.6
   Downloaded cfg_aliases v0.2.2
+  Downloaded cfg-if v1.0.5
   Downloaded libc v0.2.191
   Downloaded tokio v1.54.2
    Compiling libc v0.2.191
@@ -46,90 +46,91 @@ info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install d
    Compiling proc-macro2 v1.0.107
    Compiling unicode-ident v1.0.27
    Compiling quote v1.0.47
+   Compiling rustix v1.1.6
     Checking cfg-if v1.0.5
    Compiling getrandom v0.4.4
-   Compiling rustix v1.1.6
-   Compiling zmij v1.0.23
-   Compiling cfg_aliases v0.2.2
    Compiling serde_core v1.0.230
+   Compiling cfg_aliases v0.2.2
+   Compiling zmij v1.0.23
     Checking errno v0.3.15
    Compiling nix v0.32.0
    Compiling syn v3.0.10
     Checking objc2-core-foundation v0.3.2
-    Checking fastrand v2.5.0
     Checking once_cell v1.21.4
-   Compiling serde_json v1.0.157
-   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
     Checking same-file v1.0.6
-    Checking walkdir v2.5.1
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+   Compiling serde_json v1.0.157
+    Checking fastrand v2.5.0
     Checking tempfile v3.27.0
+    Checking walkdir v2.5.1
     Checking objc2-core-services v0.3.2
     Checking console v0.16.8
     Checking notify-types v2.3.1 (/Users/runner/work/_temp/notify/notify-types)
+    Checking memchr v2.8.4
     Checking similar v2.7.0
+    Checking itoa v1.0.19
+    Checking pin-project-lite v0.2.19
     Checking log v0.4.35
     Checking diff v0.1.13
-    Checking pin-project-lite v0.2.19
-    Checking memchr v2.8.4
-    Checking yansi v1.0.1
-    Checking itoa v1.0.19
     Checking xxhash-rust v0.8.21
+    Checking yansi v1.0.1
     Checking pretty_assertions v1.4.1
    Compiling tokio-macros v2.7.2
     Checking insta v1.49.0
     Checking tokio v1.54.2
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 16.83s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.64s
    Compiling bitflags v2.13.2
    Compiling libc v0.2.191
    Compiling cfg-if v1.0.5
-   Compiling once_cell v1.21.4
    Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
    Compiling objc2-core-foundation v0.3.2
-   Compiling zmij v1.0.23
    Compiling serde_core v1.0.230
-   Compiling same-file v1.0.6
+   Compiling zmij v1.0.23
    Compiling errno v0.3.15
    Compiling rustix v1.1.6
    Compiling getrandom v0.4.4
    Compiling console v0.16.8
+   Compiling itoa v1.0.19
    Compiling similar v2.7.0
    Compiling tempfile v3.27.0
-   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
-   Compiling itoa v1.0.19
-   Compiling diff v0.1.13
    Compiling memchr v2.8.4
-   Compiling pin-project-lite v0.2.19
    Compiling yansi v1.0.1
+   Compiling diff v0.1.13
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+   Compiling pin-project-lite v0.2.19
+   Compiling same-file v1.0.6
    Compiling tokio v1.54.2
+   Compiling walkdir v2.5.1
    Compiling pretty_assertions v1.4.1
    Compiling serde_json v1.0.157
    Compiling insta v1.49.0
-   Compiling nix v0.32.0
    Compiling objc2-core-services v0.3.2
-   Compiling walkdir v2.5.1
+   Compiling nix v0.32.0
    Compiling notify-types v2.3.1 (/Users/runner/work/_temp/notify/notify-types)
-   Compiling log v0.4.35
    Compiling xxhash-rust v0.8.21
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.92s
+   Compiling log v0.4.35
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 10.88s
      Running unittests src/lib.rs (target/debug/deps/notify-0ed877b730269f2d)
 
-running 139 tests
+running 140 tests
 test config::tests::config_default_fsevent_latency_is_zero ... ok
-test config::tests::config_default_event_kinds_excludes_close_nowrite ... ok
 test config::tests::config_default_windows_separator_style_is_auto ... ok
+test config::tests::config_default_event_kinds_excludes_close_nowrite ... ok
 test config::tests::config_with_all_events_includes_access ... ok
 test config::tests::config_with_empty_mask ... ok
 test config::tests::config_with_event_kinds ... ok
 test config::tests::config_with_fsevent_latency ... ok
 test config::tests::config_with_windows_separator_style ... ok
+test error::tests::batch_errors_use_the_failed_watch_configuration ... ok
 test error::tests::default_watch_with_replaces_the_inner_error_value ... ok
 test error::tests::batch_errors_without_a_watch_operation_preserve_the_source ... ok
-test error::tests::batch_errors_use_the_failed_watch_configuration ... ok
 test error::tests::display_formatted_errors ... ok
 test error::tests::display_update_paths ... ok
 test error::tests::user_data_preserves_error_details ... ok
 test fsevent::tests::a_creation_is_reported_to_those_who_do_not_get_renames ... ok
 test fsevent::tests::a_callback_stops_the_runloop_once_a_stop_was_requested ... ok
+test fsevent::tests::a_file_can_go_with_the_directory_it_was_moved_into ... ok
 test fsevent::tests::a_hard_link_can_bring_a_file_back ... ok
 test fsevent::tests::a_new_file_at_an_old_path_is_reported ... ok
 test fsevent::tests::a_path_that_is_not_utf8_asks_for_a_scan ... ok
@@ -254,68 +255,68 @@ test tests::watched_paths_reflect_watch_and_unwatch ... ok
 test fsevent::tests::unlinking_and_linking_the_same_file_again_ends_with_its_creation ... ok
 test fsevent::tests::test_fsevent_watcher_drop ... ok
 
-test result: ok. 126 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 6.80s
+test result: ok. 127 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; finished in 6.90s
 
  Downloading crates ...
-  Downloaded futures-task v0.3.34
-  Downloaded deser-hjson v2.2.6
-  Downloaded rustc_version v0.4.1
-  Downloaded proc-macro-crate v3.5.0
-  Downloaded futures-core v0.3.34
   Downloaded equivalent v1.0.3
-  Downloaded rustc-hash v2.1.5
-  Downloaded toml_datetime v1.1.3+spec-1.1.0
-  Downloaded relative-path v1.9.3
-  Downloaded glob v0.3.4
-  Downloaded toml_parser v1.1.7+spec-1.1.0
-  Downloaded serde_derive v1.0.230
+  Downloaded rstest v0.28.0
   Downloaded toml_edit v0.25.22+spec-1.1.0
+  Downloaded rustc-hash v2.1.5
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded semver v1.0.28
+  Downloaded glob v0.3.4
+  Downloaded rstest_macros v0.28.0
   Downloaded serde v1.0.230
   Downloaded indexmap v2.15.0
-  Downloaded rstest_macros v0.28.0
-  Downloaded futures-util v0.3.34
+  Downloaded hashbrown v0.17.2
   Downloaded regex v1.13.2
   Downloaded winnow v1.0.5
   Downloaded aho-corasick v1.1.5
-  Downloaded hashbrown v0.17.2
-  Downloaded rstest v0.28.0
-  Downloaded semver v1.0.28
-  Downloaded futures-timer v3.0.4
+  Downloaded futures-util v0.3.34
+  Downloaded proc-macro-crate v3.5.0
+  Downloaded deser-hjson v2.2.6
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
   Downloaded syn v2.0.119
+  Downloaded relative-path v1.9.3
+  Downloaded futures-timer v3.0.4
+  Downloaded futures-task v0.3.34
   Downloaded regex-syntax v0.8.12
+  Downloaded futures-core v0.3.34
+  Downloaded serde_derive v1.0.230
+  Downloaded rustc_version v0.4.1
   Downloaded regex-automata v0.4.19
    Compiling libc v0.2.191
-   Compiling semver v1.0.28
-   Compiling winnow v1.0.5
    Compiling hashbrown v0.17.2
    Compiling equivalent v1.0.3
+   Compiling winnow v1.0.5
    Compiling memchr v2.8.4
-   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling semver v1.0.28
    Compiling objc2-core-services v0.3.2
-   Compiling aho-corasick v1.1.5
-   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
    Compiling errno v0.3.15
-   Compiling indexmap v2.15.0
    Compiling rustc_version v0.4.1
+   Compiling notify v9.0.1 (/Users/runner/work/_temp/notify/notify)
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling aho-corasick v1.1.5
+   Compiling indexmap v2.15.0
+   Compiling regex-syntax v0.8.12
    Compiling toml_datetime v1.1.3+spec-1.1.0
    Compiling serde_core v1.0.230
-   Compiling regex-syntax v0.8.12
    Compiling toml_edit v0.25.22+spec-1.1.0
-   Compiling rstest_macros v0.28.0
-   Compiling rustix v1.1.6
    Compiling regex-automata v0.4.19
+   Compiling rustix v1.1.6
    Compiling getrandom v0.4.4
+   Compiling rstest_macros v0.28.0
    Compiling serde v1.0.230
    Compiling once_cell v1.21.4
    Compiling tempfile v3.27.0
    Compiling proc-macro-crate v3.5.0
-   Compiling serde_derive v1.0.230
    Compiling regex v1.13.2
+   Compiling serde_derive v1.0.230
    Compiling syn v2.0.119
-   Compiling glob v0.3.4
+   Compiling relative-path v1.9.3
    Compiling futures-core v0.3.34
    Compiling futures-task v0.3.34
-   Compiling relative-path v1.9.3
+   Compiling glob v0.3.4
    Compiling futures-util v0.3.34
    Compiling futures-timer v3.0.4
    Compiling file-id v0.2.3 (/Users/runner/work/_temp/notify/file-id)
@@ -324,46 +325,61 @@ test result: ok. 126 passed; 0 failed; 13 ignored; 0 measured; 0 filtered out; f
    Compiling notify-debouncer-full v0.8.0 (/Users/runner/work/_temp/notify/notify-debouncer-full)
    Compiling notify-debouncer-mini v0.8.0 (/Users/runner/work/_temp/notify/notify-debouncer-mini)
    Compiling rstest v0.28.0
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.74s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.45s
      Running unittests src/lib.rs (target/debug/deps/notify_debouncer_full-8bf924cdb970c604)
 
-running 156 tests
+running 181 tests
 test file_id_map::tests::equivalent_spellings_update_one_entry_and_can_be_removed ... ok
-test file_id_map::tests::add_path_walks_as_deep_as_the_recursive_mode ... ok
 test file_id_map::tests::equivalent_path_spellings_use_the_same_cache_entry ... ok
-test file_id_map::tests::removals_match_component_prefixes ... ok
+test file_id_map::tests::add_path_walks_as_deep_as_the_recursive_mode ... ok
+test file_id_map::tests::mixed_insertions_and_removals_match_a_flat_cache ... ok
 test file_id_map::tests::removing_children_preserves_a_later_cached_parent ... ok
-test file_id_map::tests::updating_a_file_id_and_removing_it_leave_a_clone_unchanged ... ok
-test file_id_map::tests::remove_subtree_without_cached_root_keeps_siblings ... ok
+test file_id_map::tests::removals_match_component_prefixes ... ok
 test tests::a_create_waits_for_the_rename_that_vacated_its_path ... ok
 test tests::a_file_created_at_the_first_source_of_two_renames_follows_them ... ok
+test file_id_map::tests::updating_a_file_id_and_removing_it_leave_a_clone_unchanged ... ok
 test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_1____a_____b___::step_1_0 ... ok
 test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_1____a_____b___::step_2_1 ... ok
 test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_2____b_____a___::step_1_0 ... ok
-test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_1_0::backup_exists_1_false ... ok
 test tests::a_file_created_at_the_source_of_a_rename_follows_the_rename::names_2____b_____a___::step_2_1 ... ok
+test tests::a_file_moved_into_a_new_directory_follows_the_rename_of_the_directory ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_1_0::backup_exists_1_false ... ok
 test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_1_0::backup_exists_2_true ... ok
-test file_id_map::tests::mixed_insertions_and_removals_match_a_flat_cache ... ok
 test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_2_1::backup_exists_1_false ... ok
 test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_1____test_blend_____test_blend1___::step_2_1::backup_exists_2_true ... ok
 test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_1_0::backup_exists_1_false ... ok
-test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_1_0::backup_exists_2_true ... ok
 test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_2_1::backup_exists_1_false ... ok
+test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_1_0::backup_exists_2_true ... ok
 test tests::a_file_replaced_through_a_backup_is_created_after_the_backup_rename::names_2____b_blend_____a_blend___::step_2_1::backup_exists_2_true ... ok
+test file_id_map::tests::remove_subtree_without_cached_root_keeps_siblings ... ok
 test tests::a_file_saved_twice_through_a_backup_replaces_the_file_and_the_backup ... ok
-test tests::a_new_tracker_finishes_a_pending_rename_between_roots ... ok
 test tests::a_file_that_is_renamed_back_is_delivered ... ok
+test tests::a_file_that_moves_into_a_new_directory_follows_its_creation::case_2_new_file_in_a_recreated_directory ... ok
+test tests::a_file_that_moves_into_a_new_directory_follows_its_creation::case_1_new_file ... ok
+test tests::a_file_that_moves_into_a_new_directory_follows_its_creation::case_3_renamed_file ... ok
+test tests::a_file_that_moves_into_a_new_directory_follows_its_creation::case_4_renamed_file_in_a_recreated_directory ... ok
+test tests::a_path_that_is_created_again_after_an_unpaired_rename_is_reported ... ok
+test tests::a_new_tracker_finishes_a_pending_rename_between_roots ... ok
 test tests::a_pending_rename_preserves_earlier_events::case_1_created_source ... ok
-test tests::a_pending_rename_preserves_earlier_events::case_2_modified_source ... ok
+test tests::a_new_directory_takes_what_was_reported_before_it ... ok
 test tests::a_pending_rename_preserves_earlier_events::case_3_created_destination ... ok
-test tests::a_pending_rename_preserves_earlier_events::case_5_removed_destination ... ok
+test tests::a_pending_rename_preserves_earlier_events::case_2_modified_source ... ok
 test tests::a_pending_rename_preserves_earlier_events::case_4_modified_destination ... ok
-test tests::a_removal_at_the_source_of_a_rename_follows_the_rename ... ok
+test tests::a_pending_rename_preserves_earlier_events::case_5_removed_destination ... ok
 test tests::a_pending_rename_preserves_the_original_path_and_time ... ok
-test tests::a_rename_reported_for_two_roots_pairs_the_paths_of_each_root ... ok
+test tests::a_recreated_source_waits_for_a_rename_into_a_new_directory ... ok
+test tests::a_rename_below_a_directory_that_is_renamed_twice_has_both_paths_below_the_new_path ... ok
+test tests::a_removal_at_the_source_of_a_rename_follows_the_rename ... ok
 test tests::a_rename_between_two_roots_is_paired ... ok
+test tests::a_rename_into_the_directory_that_replaces_its_source_keeps_its_source ... ok
+test tests::a_rename_below_a_moved_directory_does_not_join_another_rename ... ok
+test tests::a_rename_reported_for_two_roots_pairs_the_paths_of_each_root ... ok
+test tests::a_renamed_directory_is_not_mixed_with_the_one_that_replaces_it ... ok
+test tests::a_source_that_is_created_again_before_the_destination_is_known_is_reported::existed_1_false ... ok
+test tests::a_source_that_is_created_again_before_the_destination_is_known_is_reported::existed_2_true ... ok
 test tests::a_vacated_path_is_small ... ok
 test tests::an_alias_destination_does_not_take_a_later_same_root_source ... ok
+test tests::an_unpaired_rename_stays_at_its_path_when_the_next_file_there_is_renamed ... ok
 test tests::creating_a_renamed_file_again_reports_the_removal_of_its_source ... ok
 test tests::child_of_a_non_recursive_root_is_cached_without_its_entries ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_01_backup_save ... ok
@@ -371,26 +387,31 @@ test tests::delivered_events_lead_to_the_existing_files::case_02_first_backup_sa
 test tests::delivered_events_lead_to_the_existing_files::case_04_atomic_save ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_05_rename_and_remove ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_06_rename_and_remove_reversed ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_03_two_backup_saves ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_07_renames_and_remove ... ok
-test tests::delivered_events_lead_to_the_existing_files::case_08_recreated_source ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_09_recreated_source_reversed ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_10_recreated_source_and_remove ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_08_recreated_source ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_11_recreated_and_removed_source ... ok
-test tests::delivered_events_lead_to_the_existing_files::case_03_two_backup_saves ... ok
-test tests::delivered_events_lead_to_the_existing_files::case_12_recreated_and_removed_source_and_remove ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_13_recreated_and_renamed_source ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_14_replaced_destination ... ok
+test tests::delivered_events_lead_to_the_existing_files::case_12_recreated_and_removed_source_and_remove ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_15_reused_source_and_remove ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_17_renamed_back ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_18_removed_directory ... ok
 test tests::delivered_events_lead_to_the_existing_files::case_16_rotation ... ok
+test tests::events_below_a_directory_that_is_renamed_once_keep_their_paths ... ok
+test tests::events_below_a_directory_that_is_renamed_twice_follow_the_second_rename ... ok
+test tests::events_below_a_new_directory_follow_its_rename ... ok
+test tests::events_below_a_new_directory_follow_the_removal_of_what_it_replaces ... ok
+test tests::events_below_a_replaced_directory_do_not_follow_its_replacement ... FAILED
 test tests::events_that_returned_to_their_queue_are_delivered_with_their_rename ... ok
 test tests::events_that_returned_to_their_queue_stay_there ... ok
 test tests::events_that_wait_for_an_unexpired_rename_stay_in_their_queue ... ok
 test tests::events_wait_for_a_rename_that_waits_itself ... ok
 test tests::events_wait_until_their_rename_expires ... ok
-test tests::errors_keep_user_data_when_delivered ... ok
 test tests::a_pending_destination_is_delivered_without_a_normal_queue ... ok
+test tests::errors_keep_user_data_when_delivered ... ok
 test tests::nested_root_keeps_the_ids_its_recursive_parent_covers::case_1_unwatched ... ok
 test tests::nested_root_keeps_the_ids_its_recursive_parent_covers::case_2_made_non_recursive ... ok
 test tests::push_remove_after_flushed_create ... ok
@@ -414,6 +435,11 @@ test tests::removing_a_renamed_file_reports_the_removal_of_its_source::names_1__
 test tests::removing_a_renamed_file_reports_the_removal_of_its_source::names_2____b_____a___ ... ok
 test tests::renames_that_come_to_wait_for_each_other_are_delivered ... ok
 test tests::renames_that_wait_for_each_other_are_delivered ... ok
+test tests::renames_without_a_direction::a_broken_symlink_that_moves_in_is_not_gone ... ok
+test tests::renames_without_a_direction::a_modification_after_an_unpaired_rename_is_reported_before_it ... ok
+test tests::renames_without_a_direction::a_modification_of_a_new_file_stays_after_a_rename ... ok
+test tests::renames_without_a_direction::a_rename_without_a_direction_is_reported_once ... ok
+test tests::renames_without_a_direction::a_repeated_creation_does_not_hide_a_rename_or_a_removal ... ok
 test tests::replacing_a_renamed_file_reports_the_removal_of_its_source ... ok
 test tests::rotated_files_are_renamed_from_the_last_to_the_first::step_1_0 ... ok
 test tests::rotated_files_are_renamed_from_the_last_to_the_first::step_2_1 ... ok
@@ -485,36 +511,81 @@ test tests::watching_a_root_again_replaces_its_mode::case_2_to_non_recursive ...
 test tests::idle_worker_delivers_events_errors_and_rescans ... ok
 test tests::remove_event_not_swallowed_after_create ... ok
 
-test result: ok. 156 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+failures:
 
-     Running unittests src/lib.rs (target/debug/deps/notify_debouncer_mini-21d40f18012a8fe9)
+---- tests::events_below_a_replaced_directory_do_not_follow_its_replacement stdout ----
 
-running 5 tests
-test tests::debouncing_retains_pending_events_and_finishes_continuous_events ... ok
-test tests::errors_are_delivered_without_debouncing ... ok
-test tests::rescans_are_delivered_without_debouncing ... ok
-test tests::rescan_preserves_pending_and_subsequent_path_changes ... ok
-test tests::integration ... ok
+thread 'tests::events_below_a_replaced_directory_do_not_follow_its_replacement' (16009) panicked at notify-debouncer-full/src/lib.rs:3087:9:
+assertion failed: `(left == right)`
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+[1mDiff[0m [31m< left[0m / [32mright >[0m :
+ [
+     Event {
+[32m>        kind: Remove([0m
+[32m>            File,[0m
+[32m>        ),[0m
+[32m>        paths: [[0m
+[32m>            "/watch/a/file",[0m
+[32m>        ],[0m
+[32m>        attr:tracker: None,[0m
+[32m>        attr:flag: None,[0m
+[32m>        attr:info: None,[0m
+[32m>        attr:source: None,[0m
+[32m>        attr:user_data: None,[0m
+[32m>    },[0m
+[32m>    Event {[0m
+         kind: Modify(
+             Name(
+                 Both,
+             ),
+         ),
+         paths: [
+             "/watch/a",
+             "/watch/b",
+         ],
+         attr:tracker: Some(
+             1,
+         ),
+         attr:flag: None,
+         attr:info: None,
+         attr:source: None,
+         attr:user_data: None,
+     },
+     Event {
+         kind: Create(
+             File,
+         ),
+         paths: [
+             "/watch/c",
+[31m<        ],[0m
+[31m<        attr:tracker: None,[0m
+[31m<        attr:flag: None,[0m
+[31m<        attr:info: None,[0m
+[31m<        attr:source: None,[0m
+[31m<        attr:user_data: None,[0m
+[31m<    },[0m
+[31m<    Event {[0m
+[31m<        kind: Remove([0m
+[31m<            File,[0m
+[31m<        ),[0m
+[31m<        paths: [[0m
+[31m<            "/watch/c/file",[0m
+         ],
+         attr:tracker: None,
+         attr:flag: None,
+         attr:info: None,
+         attr:source: None,
+         attr:user_data: None,
+     },
+ ]
 
-   Doc-tests notify_debouncer_full
 
-running 5 tests
-test notify-debouncer-full/src/lib.rs - (line 32) - compile ... ok
-test notify-debouncer-full/src/lib.rs - DebounceEventHandler (line 115) - compile ... ok
-test notify-debouncer-full/src/cache.rs - cache::WatchRoot::new (line 21) ... ok
-test notify-debouncer-full/src/lib.rs - Config (line 187) ... ok
-test notify-debouncer-full/src/lib.rs - Debouncer<T,C>::update_paths (line 1182) ... ok
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
 
-   Doc-tests notify_debouncer_mini
+failures:
+    tests::events_below_a_replaced_directory_do_not_follow_its_replacement
 
-running 3 tests
-test notify-debouncer-mini/src/lib.rs - (line 22) - compile ... ok
-test notify-debouncer-mini/src/lib.rs - DebounceEventHandler (line 92) - compile ... ok
-test notify-debouncer-mini/src/lib.rs - Config (line 127) ... ok
+test result: FAILED. 180 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
-
+error: test failed, to rerun pass `-p notify-debouncer-full --lib`
