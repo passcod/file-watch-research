@@ -33,6 +33,14 @@ jobs:
           printf 'x\nx\n' | sudo smbpasswd -s -a root; sudo systemctl restart smbd || true
           cc -O1 fan.c -o fan; cc -O1 ino.c -o ino
           sudo python3 -u linux.py ./fan ./ino 2>&1 | tee ../out/${{ matrix.os }}.txt
+          {
+            u=/tmp/unprivileged; sudo mkdir -p $u/{t,l,u,w,o}; sudo mount -t tmpfs none $u/t; sudo mount -t overlay overlay -o lowerdir=$u/l,upperdir=$u/u,workdir=$u/w $u/o
+            sudo btrfs subvolume create /tmp/probes/btrfs/mine; sudo chmod 777 $u/t $u/o /tmp/probes/btrfs/mine
+            timeout 200 python3 -u unprivileged.py $(mktemp -d) $u/t $u/o /tmp/probes/btrfs/mine
+            sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0
+            echo; echo "in a user namespace of its own:"
+            unshare -Urm bash -c 'mount -t tmpfs none /mnt; id -u; { sleep 1; mkdir -p /mnt/x/y; touch /mnt/x/y/file /mnt/end; } & timeout 5 ./fan /mnt'
+          } 2>&1 | tee ../out/${{ matrix.os }}-unprivileged.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "${{ matrix.os }}", path: out }
@@ -99,8 +107,8 @@ jobs:
           lab=target/release/poll-lab; o=../out/polling-${{ runner.os }}.txt
           { $lab cost /tmp/pl/tree; $lab wrong /tmp/pl/wrong; $lab check /tmp/pl/check 20; $lab check /tmp/pl/check 0; } 2>&1 | tee $o
           if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get update -q >/dev/null; sudo apt-get install -yq nfs-kernel-server cifs-utils samba "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
-            sudo ./net.sh $lab 2>&1 | tee -a $o
+            sudo apt-get update -q >/dev/null; for p in nfs-kernel-server cifs-utils samba "linux-modules-extra-$(uname -r)"; do sudo apt-get install -yq $p >/dev/null 2>&1 || echo "no $p"; done
+            sudo ./net.sh $lab ../probes/relay.py 2>&1 | tee -a $o
           fi
       - uses: actions/upload-artifact@v7
         if: always()
