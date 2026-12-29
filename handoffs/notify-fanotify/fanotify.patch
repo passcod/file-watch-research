@@ -1,0 +1,1111 @@
+diff --git a/notify/src/fanotify.rs b/notify/src/fanotify.rs
+new file mode 100644
+index 0000000..60daa4c
+--- /dev/null
++++ b/notify/src/fanotify.rs
+@@ -0,0 +1,1074 @@
++//! Prototype of a Watcher for Linux that uses fanotify, one directory at a time.
++//!
++//! This needs no privileges from Linux 5.17. Compared with inotify:
++//!
++//! - Each event has the identity of the directory (its file handle), and of what changed in it. A rename
++//!   is one event with both names.
++//! - So the directories are a tree by identity, and a rename moves one node. No paths are stored.
++//! - A directory is opened once, and everything is done with that descriptor: check that it's the
++//!   expected one, watch it, and list it. It can't be mixed up with another one at the same path.
++//! - The kernel merges what happens to one entry into the first event for it that is still waiting. Their
++//!   order is lost, see `sort_merged`.
++//!
++//! Not done: links are never followed, files can't be watched by themselves, and watches must not overlap.
++
++use crate::{
++    Config, Error, ErrorKind, EventHandler, RecursiveMode, Result, WatchedPath, Watcher,
++    WatcherKind, bounded, event::*, paths::absolute_path,
++};
++use std::{
++    collections::{HashMap, HashSet},
++    ffi::{CStr, CString, OsStr, OsString},
++    io,
++    os::{
++        fd::{AsRawFd, FromRawFd, OwnedFd},
++        unix::ffi::OsStrExt,
++    },
++    path::{Path, PathBuf},
++    sync::{Arc, mpsc},
++};
++
++const EVENTS: mio::Token = mio::Token(0);
++const MESSAGES: mio::Token = mio::Token(1);
++
++const MASK: u64 = libc::FAN_CREATE
++    | libc::FAN_DELETE
++    | libc::FAN_RENAME
++    | libc::FAN_MODIFY
++    | libc::FAN_CLOSE_WRITE
++    | libc::FAN_ATTRIB
++    | libc::FAN_DELETE_SELF
++    | libc::FAN_MOVE_SELF
++    | libc::FAN_ONDIR
++    | libc::FAN_EVENT_ON_CHILD;
++
++/// The filesystem and the file handle. It stays the same for as long as the file exists.
++#[derive(Clone, Debug, PartialEq, Eq, Hash)]
++struct Id(Box<[u8]>);
++
++impl Id {
++    fn new(filesystem: [u8; 8], kind: i32, handle: &[u8]) -> Self {
++        let kind = kind.to_ne_bytes();
++        Self([&filesystem[..], &kind, handle].concat().into())
++    }
++
++    /// The identity of what is called `name` in the directory `at`, or of `at` itself without a name.
++    fn of(at: &OwnedFd, name: &CStr) -> io::Result<Self> {
++        #[repr(C)]
++        struct Handle {
++            head: libc::file_handle,
++            bytes: [u8; 128],
++        }
++        let mut handle: Handle = unsafe { std::mem::zeroed() };
++        handle.head.handle_bytes = 128;
++        let flags = libc::AT_HANDLE_FID
++            | if name.is_empty() {
++                libc::AT_EMPTY_PATH
++            } else {
++                0
++            };
++        // SAFETY: There is room for as many bytes as `handle_bytes` says.
++        let result = unsafe {
++            libc::name_to_handle_at(
++                at.as_raw_fd(),
++                name.as_ptr(),
++                (&raw mut handle).cast(),
++                &mut 0,
++                flags,
++            )
++        };
++        if result != 0 {
++            return Err(io::Error::last_os_error());
++        }
++        let size = handle.head.handle_bytes as usize;
++        // SAFETY: The kernel filled `size` bytes, which begin right after the head.
++        let bytes =
++            unsafe { std::slice::from_raw_parts((&raw const handle).cast::<u8>().add(8), size) };
++        Ok(Self::new(filesystem(at)?, handle.head.handle_type, bytes))
++    }
++}
++
++fn filesystem(at: &OwnedFd) -> io::Result<[u8; 8]> {
++    // SAFETY: It's only used if the kernel filled it, and `fsid_t` has 8 bytes.
++    unsafe {
++        let mut stat: libc::statfs = std::mem::zeroed();
++        if libc::fstatfs(at.as_raw_fd(), &mut stat) != 0 {
++            return Err(io::Error::last_os_error());
++        }
++        Ok(std::mem::transmute::<libc::fsid_t, [u8; 8]>(stat.f_fsid))
++    }
++}
++
++/// An entry of a directory.
++type Place = (Id, OsString);
++
++/// An event, as the kernel has it.
++#[derive(Clone, Debug)]
++struct Raw {
++    mask: u64,
++    item: Option<Id>,
++    /// Where it happened, or the new name in a rename.
++    at: Option<Place>,
++    from: Option<Place>,
++}
++
++impl Raw {
++    fn is(&self, mask: u64) -> bool {
++        self.mask & mask != 0
++    }
++
++    /// Puts `item` at a place.
++    fn arrives(&self, place: &Place, item: &Id) -> bool {
++        self.is(libc::FAN_CREATE | libc::FAN_RENAME)
++            && self.at.as_ref() == Some(place)
++            && self.item.as_ref() == Some(item)
++    }
++}
++
++fn parse(mut data: &[u8], events: &mut Vec<Raw>) {
++    let u32_at = |data: &[u8], at: usize| u32::from_ne_bytes(data[at..at + 4].try_into().unwrap());
++    while data.len() >= 24 {
++        let length = u32_at(data, 0) as usize;
++        let head = usize::from(u16::from_ne_bytes([data[6], data[7]]));
++        let mut raw = Raw {
++            mask: u64::from_ne_bytes(data[8..16].try_into().unwrap()),
++            item: None,
++            at: None,
++            from: None,
++        };
++        let mut infos = &data[head..length];
++        while infos.len() >= 20 {
++            let size = usize::from(u16::from_ne_bytes([infos[2], infos[3]]));
++            let count = u32_at(infos, 12) as usize;
++            let id = Id::new(
++                infos[4..12].try_into().unwrap(),
++                u32_at(infos, 16) as i32,
++                &infos[20..20 + count],
++            );
++            let name = infos[20 + count..size].split(|byte| *byte == 0).next();
++            let place = (
++                id.clone(),
++                OsStr::from_bytes(name.unwrap_or_default()).to_owned(),
++            );
++            match infos[0] {
++                libc::FAN_EVENT_INFO_TYPE_FID => raw.item = Some(id),
++                libc::FAN_EVENT_INFO_TYPE_OLD_DFID_NAME => raw.from = Some(place),
++                libc::FAN_EVENT_INFO_TYPE_DFID_NAME
++                | libc::FAN_EVENT_INFO_TYPE_NEW_DFID_NAME
++                | libc::FAN_EVENT_INFO_TYPE_DFID => raw.at = Some(place),
++                _ => {}
++            }
++            infos = &infos[size..];
++        }
++        events.push(raw);
++        data = &data[length..];
++    }
++}
++
++/// Undoes what merging does to the order.
++///
++/// A deletion can be merged into an earlier event for the same entry, though the file went away and
++/// came back in between. But nothing can happen to a file after its last link is gone.
++fn sort_merged(events: Vec<Raw>) -> Vec<Raw> {
++    let last: HashMap<_, _> = (events.iter().enumerate())
++        .filter_map(|(index, event)| Some((event.item.clone()?, index)))
++        .collect();
++    let mut sorted = Vec::with_capacity(events.len());
++    let mut later: HashMap<usize, Vec<Raw>> = HashMap::new();
++    for (index, mut event) in events.into_iter().enumerate() {
++        let end = event.item.as_ref().and_then(|item| last.get(item).copied());
++        if let Some(end) = end.filter(|end| *end > index && event.is(libc::FAN_DELETE)) {
++            later.entry(end).or_default().push(Raw {
++                mask: event.mask & (libc::FAN_DELETE | libc::FAN_ONDIR),
++                ..event.clone()
++            });
++            event.mask &= !libc::FAN_DELETE;
++        }
++        sorted.push(event);
++        sorted.extend(later.remove(&index).unwrap_or_default());
++    }
++    sorted
++}
++
++#[derive(Debug)]
++struct Root {
++    path: PathBuf,
++    requested: PathBuf,
++    recursive: bool,
++    user_data: Option<u64>,
++}
++
++#[derive(Debug, Default)]
++struct Dir {
++    parent: Option<Place>,
++    /// Only the directories.
++    children: HashMap<OsString, Id>,
++    root: Option<Root>,
++    /// Not if it wasn't where it was said to be. Then there are more events to come.
++    watched: bool,
++    /// The error was reported.
++    refused: bool,
++    /// What was found by listing, while events for the same can still be waiting.
++    listed: HashMap<OsString, Id>,
++}
++
++#[derive(Clone, Copy, PartialEq, Eq)]
++enum Content {
++    Silent,
++    Created,
++}
++
++enum Message {
++    Watch(Root, mpsc::SyncSender<Result<()>>),
++    Unwatch(PathBuf, mpsc::SyncSender<Result<()>>),
++    Paths(mpsc::SyncSender<Vec<WatchedPath>>),
++    Stop,
++}
++
++struct EventLoop {
++    fan: OwnedFd,
++    poll: mio::Poll,
++    messages: mpsc::Receiver<Message>,
++    handler: Box<dyn EventHandler>,
++    kinds: EventKindMask,
++    dirs: HashMap<Id, Dir>,
++    unwatched: HashSet<Id>,
++    /// The directories with something in `listed`.
++    listed: HashSet<Id>,
++    /// What to report, once everything new is watched.
++    report: Vec<Result<Event>>,
++    tracker: usize,
++    /// Begin again after these events.
++    is_mixed_up: bool,
++}
++
++impl EventLoop {
++    fn run(mut self) {
++        let mut events = mio::Events::with_capacity(4);
++        loop {
++            match self.poll.poll(&mut events, None) {
++                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
++                Err(error) => {
++                    self.handler.handle_event(Err(Error::io(error)));
++                    return;
++                }
++                Ok(()) => {}
++            }
++            for event in &events {
++                match event.token() {
++                    EVENTS => self.read_events(),
++                    _ => {
++                        while let Ok(message) = self.messages.try_recv() {
++                            match message {
++                                Message::Stop => return,
++                                Message::Watch(root, tx) => _ = tx.send(self.watch(root)),
++                                Message::Unwatch(path, tx) => _ = tx.send(self.unwatch(&path)),
++                                Message::Paths(tx) => {
++                                    let roots = self.dirs.values().filter_map(|d| d.root.as_ref());
++                                    let paths = roots.map(|root| {
++                                        WatchedPath::new(
++                                            root.requested.clone(),
++                                            if root.recursive {
++                                                RecursiveMode::Recursive
++                                            } else {
++                                                RecursiveMode::NonRecursive
++                                            },
++                                        )
++                                    });
++                                    _ = tx.send(paths.collect());
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    // ---- The tree
++
++    fn root(&self, id: &Id) -> Option<&Root> {
++        let mut dir = self.dirs.get(id)?;
++        while dir.root.is_none() {
++            dir = self.dirs.get(&dir.parent.as_ref()?.0)?;
++        }
++        dir.root.as_ref()
++    }
++
++    /// The path of an entry, on the disk or as it is reported.
++    fn path(&self, id: &Id, name: &OsStr, requested: bool) -> Option<PathBuf> {
++        let mut names = vec![name];
++        let mut dir = self.dirs.get(id)?;
++        let mut path = loop {
++            if let Some(root) = &dir.root {
++                break if requested {
++                    &root.requested
++                } else {
++                    &root.path
++                }
++                .clone();
++            }
++            let (parent, name) = dir.parent.as_ref()?;
++            names.push(name);
++            dir = self.dirs.get(parent)?;
++        };
++        path.extend(names.iter().rev().filter(|name| !name.is_empty()));
++        Some(path)
++    }
++
++    fn is_recursive(&self, id: &Id) -> bool {
++        self.root(id).is_some_and(|root| root.recursive)
++    }
++
++    /// Whether `id` is `above`, or in it.
++    fn is_in(&self, id: &Id, above: &Id) -> bool {
++        let mut id = id;
++        while id != above {
++            match self.dirs.get(id).and_then(|dir| dir.parent.as_ref()) {
++                Some((parent, _)) => id = parent,
++                None => return false,
++            }
++        }
++        true
++    }
++
++    fn insert(&mut self, id: &Id, place: &Place) {
++        if self.is_in(&place.0, id) {
++            // What was found on the disk doesn't fit with the events until now.
++            self.is_mixed_up = true;
++            return;
++        }
++        self.detach(id);
++        let parent = self.dirs.get_mut(&place.0).expect("a known directory");
++        let old = parent.children.insert(place.1.clone(), id.clone());
++        if let Some(old) = old.filter(|old| old != id) {
++            self.forget(&old);
++        }
++        let dir = self.dirs.entry(id.clone()).or_default();
++        dir.parent = Some(place.clone());
++        if !dir.watched && !dir.refused {
++            self.unwatched.insert(id.clone());
++        }
++    }
++
++    fn detach(&mut self, id: &Id) {
++        let place = self.dirs.get_mut(id).and_then(|dir| dir.parent.take());
++        if let Some((parent, name)) = place
++            && let Some(parent) = self.dirs.get_mut(&parent)
++            && parent.children.get(&name) == Some(id)
++        {
++            parent.children.remove(&name);
++        }
++    }
++
++    /// Forgets a directory and what is in it.
++    ///
++    /// The kernel stops watching it if it was deleted. If it went elsewhere, it can't be reached to stop
++    /// that, so its events are ignored.
++    fn forget(&mut self, id: &Id) {
++        self.detach(id);
++        let mut todo = vec![id.clone()];
++        while let Some(id) = todo.pop() {
++            self.unwatched.remove(&id);
++            self.listed.remove(&id);
++            if let Some(dir) = self.dirs.remove(&id) {
++                todo.extend(dir.children.into_values());
++            }
++        }
++    }
++
++    // ---- The disk
++
++    /// Watches a directory of the tree and lists it, in this order, so there's no gap. False if it isn't
++    /// where the tree has it: then more events are waiting that say where it went.
++    fn enter(&mut self, id: &Id, content: Content) -> bool {
++        let Some(path) = self.path(id, OsStr::new(""), false) else {
++            return false;
++        };
++        let refuse = |this: &mut Self, error: Error| {
++            let path = this.path(id, OsStr::new(""), true).unwrap_or_default();
++            let error = error.add_path(path);
++            this.report.push(Err(error));
++            this.unwatched.remove(id);
++            this.dirs.get_mut(id).unwrap().refused = true;
++            true
++        };
++        let fd = match open_directory(&path) {
++            Ok(fd) => fd,
++            Err(error) if is_gone(&error) => return false,
++            Err(error) => return refuse(self, Error::io(error)),
++        };
++        match Id::of(&fd, c"") {
++            Ok(found) if found == *id => {}
++            Ok(_) => return false,
++            Err(error) => return refuse(self, Error::io(error)),
++        }
++        if let Err(error) = self.mark(&fd) {
++            return refuse(self, mark_error(error));
++        }
++        let recursive = self.is_recursive(id);
++        let found = list(&fd);
++        if (found.iter()).any(|(_, item, is_dir)| *is_dir && recursive && self.is_in(id, item)) {
++            // This was above. So this one has moved as well since it was opened.
++            return false;
++        }
++        self.unwatched.remove(id);
++        self.dirs.get_mut(id).unwrap().watched = true;
++        for (name, item, is_dir) in found {
++            let is_here = |fd: &OwnedFd| {
++                CString::new(name.as_bytes())
++                    .is_ok_and(|name| Id::of(fd, &name).is_ok_and(|found| found == item))
++            };
++            if is_dir && self.dirs.contains_key(&item) && !is_here(&fd) {
++                // It has been found elsewhere since.
++                continue;
++            }
++            self.listed.insert(id.clone());
++            let dir = self.dirs.get_mut(id).unwrap();
++            dir.listed.insert(name.clone(), item.clone());
++            let place = (id.clone(), name);
++            if is_dir && recursive {
++                self.insert(&item, &place);
++                let at = self.report.len();
++                if self.enter(&item, content) {
++                    // Before what is in it.
++                    if content == Content::Created {
++                        let event = self.event(EventKind::Create(CreateKind::Folder), &place);
++                        self.report.splice(at..at, event.map(Ok));
++                    }
++                } else {
++                    self.dirs.get_mut(id).unwrap().listed.remove(&place.1);
++                }
++            } else if content == Content::Created {
++                let kind = if is_dir {
++                    CreateKind::Folder
++                } else {
++                    CreateKind::File
++                };
++                self.tell(EventKind::Create(kind), &place);
++            }
++        }
++        true
++    }
++
++    fn mark(&self, fd: &OwnedFd) -> io::Result<()> {
++        // SAFETY: Without a path, it's about the open directory.
++        let result = unsafe {
++            libc::fanotify_mark(
++                self.fan.as_raw_fd(),
++                libc::FAN_MARK_ADD,
++                MASK,
++                fd.as_raw_fd(),
++                std::ptr::null(),
++            )
++        };
++        if result == 0 {
++            Ok(())
++        } else {
++            Err(io::Error::last_os_error())
++        }
++    }
++
++    // ---- What was asked for
++
++    fn watch(&mut self, root: Root) -> Result<()> {
++        let fail = |error: Error| Err(error.add_path(root.requested.clone()));
++        let fd = match open_directory(&root.path) {
++            Ok(fd) => fd,
++            Err(error) => return fail(Error::io_watch(error)),
++        };
++        let id = match Id::of(&fd, c"") {
++            Ok(id) => id,
++            Err(error) => return fail(Error::io_watch(error)),
++        };
++        if let Err(error) = self.mark(&fd) {
++            return fail(mark_error(error));
++        }
++        self.forget(&id);
++        self.dirs.insert(
++            id.clone(),
++            Dir {
++                root: Some(root),
++                ..Dir::default()
++            },
++        );
++        self.enter(&id, Content::Silent);
++        self.send();
++        Ok(())
++    }
++
++    fn unwatch(&mut self, path: &Path) -> Result<()> {
++        let is_root = |dir: &Dir| dir.root.as_ref().is_some_and(|root| root.path == path);
++        let id = self.dirs.iter().find(|(_, dir)| is_root(dir));
++        let Some(id) = id.map(|(id, _)| id.clone()) else {
++            return Err(Error::watch_not_found().add_path(path.to_owned()));
++        };
++        let mut todo = vec![id.clone()];
++        while let Some(id) = todo.pop() {
++            todo.extend(self.dirs[&id].children.values().cloned());
++            if let Some(path) = self.path(&id, OsStr::new(""), false)
++                && let Ok(fd) = open_directory(&path)
++                && Id::of(&fd, c"").is_ok_and(|found| found == id)
++            {
++                // SAFETY: As in `mark`.
++                unsafe {
++                    libc::fanotify_mark(
++                        self.fan.as_raw_fd(),
++                        libc::FAN_MARK_REMOVE,
++                        MASK,
++                        fd.as_raw_fd(),
++                        std::ptr::null(),
++                    )
++                };
++            }
++        }
++        self.forget(&id);
++        Ok(())
++    }
++
++    // ---- The events
++
++    fn read_events(&mut self) {
++        let mut buffer = vec![0_u8; 1 << 16];
++        loop {
++            // Everything that waits is needed together, as events get merged into earlier ones.
++            let mut events = vec![];
++            loop {
++                // SAFETY: The kernel writes at most as much as fits.
++                let count = unsafe {
++                    libc::read(
++                        self.fan.as_raw_fd(),
++                        buffer.as_mut_ptr().cast(),
++                        buffer.len(),
++                    )
++                };
++                match usize::try_from(count) {
++                    Ok(count) if count > 0 => parse(&buffer[..count], &mut events),
++                    _ => break,
++                }
++            }
++            if events.is_empty() {
++                // Nothing waits anymore for what was listed until now.
++                for id in std::mem::take(&mut self.listed) {
++                    if let Some(dir) = self.dirs.get_mut(&id) {
++                        dir.listed = HashMap::new();
++                    }
++                }
++                return;
++            }
++            if events.iter().any(|event| event.is(libc::FAN_Q_OVERFLOW)) {
++                self.begin_again();
++            } else {
++                let events = sort_merged(events);
++                for index in 0..events.len() {
++                    self.handle(&events, index);
++                }
++                self.check_renames(&events);
++                self.enter_unwatched();
++                if std::mem::take(&mut self.is_mixed_up) {
++                    log::debug!("fanotify: the tree doesn't fit with the events");
++                    self.begin_again();
++                }
++            }
++            self.send();
++        }
++    }
++
++    /// Events were lost.
++    fn begin_again(&mut self) {
++        let old = std::mem::take(&mut self.dirs);
++        self.unwatched.clear();
++        self.listed.clear();
++        for root in old.into_values().filter_map(|dir| dir.root) {
++            let path = root.requested.clone();
++            if let Err(error) = self.watch(root) {
++                self.report.push(Err(error.add_path(path)));
++            }
++        }
++        self.report
++            .push(Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)));
++    }
++
++    /// Those that weren't where they should have been, after everything is known that happened so far.
++    fn enter_unwatched(&mut self) {
++        for id in self.unwatched.clone() {
++            let Some(place) = self.dirs.get(&id).and_then(|dir| dir.parent.clone()) else {
++                continue;
++            };
++            if self.dirs[&id].watched {
++                continue;
++            }
++            self.enter_and_tell(&id, &place);
++        }
++    }
++
++    fn enter_and_tell(&mut self, id: &Id, place: &Place) -> bool {
++        let at = self.report.len();
++        let entered = self.enter(id, Content::Created);
++        if entered {
++            let event = self.event(EventKind::Create(CreateKind::Folder), place);
++            self.report.splice(at..at, event.map(Ok));
++        }
++        entered
++    }
++
++    /// The same rename twice is one event, if both are waiting. So a file can be where another event had it.
++    fn check_renames(&mut self, events: &[Raw]) {
++        let mut renames: HashMap<&Id, Vec<&Raw>> = HashMap::new();
++        for event in events.iter().filter(|event| event.is(libc::FAN_RENAME)) {
++            if let Some(item) = &event.item {
++                renames.entry(item).or_default().push(event);
++            }
++        }
++        for (item, events) in renames.into_iter().filter(|(_, events)| events.len() > 1) {
++            let Some(last) = events.iter().rev().find_map(|event| event.at.clone()) else {
++                continue;
++            };
++            let places = events.iter().flat_map(|event| [&event.from, &event.at]);
++            let is_at = |this: &Self, place: &Place| {
++                let path = this.path(&place.0, OsStr::new(""), false);
++                let name = CString::new(place.1.as_bytes());
++                path.and_then(|path| Id::of(&open_directory(&path).ok()?, &name.ok()?).ok())
++                    .is_some_and(|found| found == *item)
++            };
++            if is_at(self, &last) {
++                continue;
++            }
++            if let Some(place) = places.flatten().find(|place| is_at(self, place)).cloned() {
++                self.rename(
++                    item,
++                    Some(&last),
++                    Some(&place),
++                    events[0].is(libc::FAN_ONDIR),
++                );
++            }
++        }
++    }
++
++    /// Whether the event is from before the directory was listed, and about something else that was at this
++    /// place then. What was found came with a later event.
++    fn is_outdated(&self, place: &Place, item: &Id, later: &[Raw]) -> bool {
++        let listed = self
++            .dirs
++            .get(&place.0)
++            .and_then(|dir| dir.listed.get(&place.1));
++        listed.is_some_and(|listed| {
++            listed != item && later.iter().any(|event| event.arrives(place, listed))
++        })
++    }
++
++    fn handle(&mut self, events: &[Raw], index: usize) {
++        let event = &events[index];
++        let later = &events[index + 1..];
++        let Some(item) = &event.item else {
++            return self.handle_self(event);
++        };
++        let is_dir = event.is(libc::FAN_ONDIR);
++        let known = |this: &Self, place: &Option<Place>| {
++            let place = place.as_ref()?;
++            (this.dirs.contains_key(&place.0) && !this.is_outdated(place, item, later))
++                .then(|| place.clone())
++        };
++        if event.is(libc::FAN_RENAME) {
++            let (from, to) = (known(self, &event.from), known(self, &event.at));
++            return self.rename(item, from.as_ref(), to.as_ref(), is_dir);
++        }
++        let Some(place) = known(self, &event.at) else {
++            return;
++        };
++        if place.1.is_empty() || place.1 == "." {
++            return self.handle_self(event);
++        }
++        if event.is(libc::FAN_CREATE) {
++            self.arrive(item, &place, is_dir);
++        }
++        if event.is(libc::FAN_MODIFY) {
++            self.tell(EventKind::Modify(ModifyKind::Data(DataChange::Any)), &place);
++        }
++        if event.is(libc::FAN_ATTRIB) {
++            let kind = ModifyKind::Metadata(MetadataKind::Any);
++            self.tell(EventKind::Modify(kind), &place);
++        }
++        if event.is(libc::FAN_CLOSE_WRITE) {
++            let kind = AccessKind::Close(AccessMode::Write);
++            self.tell(EventKind::Access(kind), &place);
++        }
++        if event.is(libc::FAN_DELETE) {
++            let kind = if is_dir {
++                RemoveKind::Folder
++            } else {
++                RemoveKind::File
++            };
++            self.tell(EventKind::Remove(kind), &place);
++            self.leave(item, &place);
++            if is_dir {
++                self.forget(item);
++            }
++        }
++    }
++
++    fn handle_self(&mut self, event: &Raw) {
++        let Some(id) = event.at.as_ref().map(|place| &place.0) else {
++            return;
++        };
++        if self.dirs.get(id).is_none_or(|dir| dir.root.is_none()) {
++            return;
++        }
++        let place = (id.clone(), OsString::new());
++        if event.is(libc::FAN_ATTRIB) {
++            let kind = ModifyKind::Metadata(MetadataKind::Any);
++            self.tell(EventKind::Modify(kind), &place);
++        }
++        if event.is(libc::FAN_MOVE_SELF) {
++            let kind = ModifyKind::Name(RenameMode::From);
++            self.tell(EventKind::Modify(kind), &place);
++        }
++        if event.is(libc::FAN_DELETE_SELF) {
++            self.tell(EventKind::Remove(RemoveKind::Folder), &place);
++            self.forget(id);
++        }
++    }
++
++    fn is_listed(&self, item: &Id, place: &Place) -> bool {
++        let dir = self.dirs.get(&place.0);
++        dir.is_some_and(|dir| dir.listed.get(&place.1) == Some(item))
++    }
++
++    /// Something is at `place` now that wasn't known.
++    fn arrive(&mut self, item: &Id, place: &Place, is_dir: bool) {
++        let is_followed = is_dir && self.is_recursive(&place.0);
++        let is_entered = |this: &Self| {
++            let dir = this.dirs.get(item);
++            dir.is_some_and(|dir| dir.watched || dir.refused)
++        };
++        if self.is_listed(item, place) && (!is_followed || is_entered(self)) {
++            // It was found by listing, and reported.
++            return;
++        }
++        if !is_followed {
++            let kind = if is_dir {
++                CreateKind::Folder
++            } else {
++                CreateKind::File
++            };
++            return self.tell(EventKind::Create(kind), place);
++        }
++        self.insert(item, place);
++        // If it isn't there, a later event says where it went, and then it's reported.
++        self.enter_and_tell(item, place);
++    }
++
++    fn leave(&mut self, item: &Id, place: &Place) {
++        if self.is_listed(item, place) {
++            self.dirs.get_mut(&place.0).unwrap().listed.remove(&place.1);
++        }
++    }
++
++    fn rename(&mut self, item: &Id, from: Option<&Place>, to: Option<&Place>, is_dir: bool) {
++        if let Some(from) = from {
++            self.leave(item, from);
++        }
++        self.tracker = self.tracker.wrapping_add(1);
++        let tracker = self.tracker;
++        let name = |mode| EventKind::Modify(ModifyKind::Name(mode));
++        // Before the tree changes.
++        let from_event = from.and_then(|from| self.event(name(RenameMode::From), from));
++        let from_path = from_event.as_ref().map(|event| event.paths[0].clone());
++        let is_listed = to.is_some_and(|to| self.is_listed(item, to));
++        if let Some(to) = to.filter(|_| !is_listed)
++            && let Some(dir) = self.dirs.get_mut(&to.0)
++        {
++            // What was there is replaced.
++            dir.listed.remove(&to.1);
++        }
++
++        // Whether another directory was there, which the program knows.
++        let is_replacing = to
++            .and_then(|to| self.dirs.get(&to.0)?.children.get(&to.1))
++            .is_some_and(|old| old != item);
++        let is_known = self
++            .dirs
++            .get(item)
++            .is_some_and(|dir| dir.watched || dir.refused);
++        let mut is_new = false;
++        let mut content = vec![];
++        if is_dir {
++            match to.filter(|to| self.is_recursive(&to.0)) {
++                Some(to) => {
++                    let known_place = self.dirs.get(item).map(|dir| dir.parent.clone());
++                    self.insert(item, to);
++                    let start = self.report.len();
++                    if is_known {
++                        // Perhaps it's possible now.
++                        if std::mem::take(&mut self.dirs.get_mut(item).unwrap().refused) {
++                            self.unwatched.insert(item.clone());
++                            self.enter(item, Content::Silent);
++                        }
++                        self.enter_below(item);
++                    } else if known_place.is_some() || from.is_some() {
++                        // It was made and renamed before it could be watched, so nobody knows it.
++                        is_new = self.enter(item, Content::Created);
++                    } else if !self.enter(item, Content::Silent) {
++                        return self.report.extend(from_event.map(Ok));
++                    }
++                    content = self.report.split_off(start);
++                }
++                // Without a new place, it went where nothing is watched. But if that was a new directory
++                // which was listed since, it has been found there.
++                None if self
++                    .dirs
++                    .get(item)
++                    .is_some_and(|dir| dir.parent.as_ref() == from) =>
++                {
++                    self.forget(item);
++                }
++                None => {}
++            }
++        }
++
++        self.report
++            .extend(from_event.map(|event| Ok(event.set_tracker(tracker))));
++        if let Some(to) = to
++            && !is_listed
++        {
++            if is_new && !is_replacing {
++                self.tell(EventKind::Create(CreateKind::Folder), to);
++            } else if let Some(event) = self.event(name(RenameMode::To), to) {
++                let to_path = event.paths[0].clone();
++                self.report.push(Ok(event.set_tracker(tracker)));
++                if let Some(from_path) = from_path {
++                    let event = Event::new(name(RenameMode::Both))
++                        .add_path(from_path)
++                        .add_path(to_path)
++                        .set_tracker(tracker);
++                    self.report.push(Ok(event));
++                }
++            }
++        }
++        self.report.append(&mut content);
++    }
++
++    /// The directories in `id` that couldn't be reached so far.
++    fn enter_below(&mut self, id: &Id) {
++        for item in self.unwatched.clone() {
++            let mut above = self.dirs.get(&item).and_then(|dir| dir.parent.as_ref());
++            while let Some((parent, _)) = above {
++                if parent == id {
++                    let place = self.dirs[&item].parent.clone().unwrap();
++                    self.enter_and_tell(&item, &place);
++                    break;
++                }
++                above = self.dirs.get(parent).and_then(|dir| dir.parent.as_ref());
++            }
++        }
++    }
++
++    // ---- What is reported
++
++    fn event(&self, kind: EventKind, place: &Place) -> Option<Event> {
++        let path = self.path(&place.0, &place.1, true)?;
++        let event = Event::new(kind).add_path(path);
++        Some(match self.root(&place.0)?.user_data {
++            Some(data) => event.set_user_data(data),
++            None => event,
++        })
++    }
++
++    fn tell(&mut self, kind: EventKind, place: &Place) {
++        self.report.extend(self.event(kind, place).map(Ok));
++    }
++
++    fn send(&mut self) {
++        for event in std::mem::take(&mut self.report) {
++            if event
++                .as_ref()
++                .is_ok_and(|event| !self.kinds.matches(&event.kind))
++            {
++                continue;
++            }
++            self.handler.handle_event(event);
++        }
++    }
++}
++
++fn is_gone(error: &io::Error) -> bool {
++    matches!(
++        error.raw_os_error(),
++        Some(libc::ENOENT | libc::ENOTDIR | libc::ELOOP | libc::ESTALE)
++    )
++}
++
++fn mark_error(error: io::Error) -> Error {
++    if error.raw_os_error() == Some(libc::ENOSPC) {
++        Error::new(ErrorKind::MaxFilesWatch)
++    } else {
++        Error::io_watch(error)
++    }
++}
++
++fn open_directory(path: &Path) -> io::Result<OwnedFd> {
++    let path = CString::new(path.as_os_str().as_bytes())?;
++    let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
++    // SAFETY: The path ends with NUL, and the descriptor is new.
++    unsafe {
++        let fd = libc::open(path.as_ptr(), flags);
++        if fd < 0 {
++            return Err(io::Error::last_os_error());
++        }
++        Ok(OwnedFd::from_raw_fd(fd))
++    }
++}
++
++/// The name and the identity of each entry, and whether it's a directory.
++fn list(fd: &OwnedFd) -> Vec<(OsString, Id, bool)> {
++    let mut found = vec![];
++    // SAFETY: The stream has a descriptor of its own, and an entry is only used until the next one.
++    unsafe {
++        let stream = libc::fdopendir(libc::fcntl(fd.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0));
++        if stream.is_null() {
++            return found;
++        }
++        loop {
++            let entry = libc::readdir(stream);
++            if entry.is_null() {
++                break;
++            }
++            let name = CStr::from_ptr((*entry).d_name.as_ptr());
++            if name == c"." || name == c".." {
++                continue;
++            }
++            // Gone already, if that fails. There's an event for it.
++            if let Ok(id) = Id::of(fd, name) {
++                let is_dir = match (*entry).d_type {
++                    libc::DT_UNKNOWN => {
++                        let mut stat: libc::stat = std::mem::zeroed();
++                        let flags = libc::AT_SYMLINK_NOFOLLOW;
++                        libc::fstatat(fd.as_raw_fd(), name.as_ptr(), &mut stat, flags) == 0
++                            && stat.st_mode & libc::S_IFMT == libc::S_IFDIR
++                    }
++                    kind => kind == libc::DT_DIR,
++                };
++                found.push((OsStr::from_bytes(name.to_bytes()).to_owned(), id, is_dir));
++            }
++        }
++        libc::closedir(stream);
++    }
++    found
++}
++
++/// Prototype of a [`Watcher`] that uses fanotify.
++#[derive(Debug)]
++pub struct FanotifyWatcher {
++    messages: mpsc::Sender<Message>,
++    waker: Arc<mio::Waker>,
++    thread: Option<std::thread::JoinHandle<()>>,
++}
++
++impl FanotifyWatcher {
++    fn ask<T>(&self, message: impl FnOnce(mpsc::SyncSender<T>) -> Message) -> Result<T> {
++        let (tx, rx) = bounded(1);
++        let stopped = || Error::generic("the watcher has stopped");
++        self.messages.send(message(tx)).map_err(|_| stopped())?;
++        self.waker.wake().map_err(Error::io)?;
++        rx.recv().map_err(|_| stopped())
++    }
++}
++
++impl std::fmt::Debug for Message {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.write_str("Message")
++    }
++}
++
++impl Watcher for FanotifyWatcher {
++    fn new<F: EventHandler>(event_handler: F, config: Config) -> Result<Self> {
++        // SAFETY: The descriptor is new.
++        let fan = unsafe {
++            let fd = libc::fanotify_init(
++                libc::FAN_CLASS_NOTIF
++                    | libc::FAN_CLOEXEC
++                    | libc::FAN_NONBLOCK
++                    | libc::FAN_REPORT_DFID_NAME
++                    | libc::FAN_REPORT_FID
++                    | libc::FAN_REPORT_TARGET_FID,
++                libc::O_RDONLY as u32,
++            );
++            if fd < 0 {
++                return Err(Error::io(io::Error::last_os_error()));
++            }
++            OwnedFd::from_raw_fd(fd)
++        };
++        let poll = mio::Poll::new().map_err(Error::io)?;
++        let waker = Arc::new(mio::Waker::new(poll.registry(), MESSAGES).map_err(Error::io)?);
++        poll.registry()
++            .register(
++                &mut mio::unix::SourceFd(&fan.as_raw_fd()),
++                EVENTS,
++                mio::Interest::READABLE,
++            )
++            .map_err(Error::io)?;
++        let (tx, rx) = mpsc::channel();
++        let event_loop = EventLoop {
++            fan,
++            poll,
++            messages: rx,
++            handler: Box::new(event_handler),
++            kinds: config.event_kinds(),
++            dirs: HashMap::new(),
++            unwatched: HashSet::new(),
++            listed: HashSet::new(),
++            report: vec![],
++            tracker: 0,
++            is_mixed_up: false,
++        };
++        let thread = std::thread::Builder::new()
++            .name("notify-rs fanotify loop".to_owned())
++            .spawn(|| event_loop.run())
++            .map_err(Error::io)?;
++        Ok(Self {
++            messages: tx,
++            waker,
++            thread: Some(thread),
++        })
++    }
++
++    fn watch(&mut self, path: &Path, recursive_mode: RecursiveMode) -> Result<()> {
++        self.watch_with(path, crate::WatchPathConfig::new(recursive_mode))
++    }
++
++    fn watch_with(&mut self, path: &Path, config: crate::WatchPathConfig) -> Result<()> {
++        let root = Root {
++            path: absolute_path(path)?,
++            requested: path.to_owned(),
++            recursive: config.recursive_mode() == RecursiveMode::Recursive,
++            user_data: config.user_data(),
++        };
++        self.ask(|tx| Message::Watch(root, tx))?
++    }
++
++    fn unwatch(&mut self, path: &Path) -> Result<()> {
++        let path = absolute_path(path)?;
++        self.ask(|tx| Message::Unwatch(path, tx))?
++    }
++
++    fn watched_paths(&self) -> Result<Vec<WatchedPath>> {
++        self.ask(Message::Paths)
++    }
++
++    fn kind() -> WatcherKind {
++        WatcherKind::Fanotify
++    }
++}
++
++impl Drop for FanotifyWatcher {
++    fn drop(&mut self) {
++        let _ = self.messages.send(Message::Stop);
++        let _ = self.waker.wake();
++        // So that nothing is reported after this. The handler can also be what drops it.
++        if let Some(thread) = self.thread.take()
++            && thread.thread().id() != std::thread::current().id()
++        {
++            let _ = thread.join();
++        }
++    }
++}
+diff --git a/notify/src/lib.rs b/notify/src/lib.rs
+index 4b63345..c327ca0 100644
+--- a/notify/src/lib.rs
++++ b/notify/src/lib.rs
+@@ -351,6 +351,8 @@ pub use crate::inotify::INotifyWatcher;
+     all(target_os = "macos", feature = "macos_kqueue")
+ ))]
+ pub use crate::kqueue::KqueueWatcher;
++#[cfg(target_os = "linux")]
++pub use fanotify::FanotifyWatcher;
+ pub use null::NullWatcher;
+ pub use poll::PollWatcher;
+ #[cfg(target_os = "windows")]
+@@ -376,6 +378,8 @@ pub mod kqueue;
+ #[cfg(target_os = "windows")]
+ pub mod windows;
+ 
++#[cfg(target_os = "linux")]
++pub mod fanotify;
+ pub mod null;
+ pub mod poll;
+ 
+@@ -469,6 +473,8 @@ impl EventHandler for std::sync::mpsc::Sender<Result<Event>> {
+ pub enum WatcherKind {
+     /// Inotify backend (Linux, Android, and FreeBSD 14.5+)
+     Inotify,
++    /// Fanotify backend (Linux), a prototype
++    Fanotify,
+     /// FS-Event backend (mac)
+     Fsevent,
+     /// KQueue backend (bsd,optionally mac)

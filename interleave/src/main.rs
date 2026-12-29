@@ -4,7 +4,9 @@ mod plans;
 mod schedule;
 mod world;
 
-#[cfg(not(feature = "kqueue"))]
+#[cfg(feature = "fanotify")]
+use notify::FanotifyWatcher as Backend;
+#[cfg(not(any(feature = "kqueue", feature = "fanotify")))]
 use notify::INotifyWatcher as Backend;
 #[cfg(feature = "kqueue")]
 use notify::KqueueWatcher as Backend;
@@ -49,14 +51,17 @@ fn join(base: &Path, path: &Path) -> PathBuf {
     base.components().chain(path.components()).collect()
 }
 
-/// What inotify watches in this process, by inode.
+/// What inotify or fanotify watches in this process, by inode.
 fn watched_inodes() -> Vec<u64> {
     let mut all = vec![];
     for entry in fs::read_dir("/proc/self/fdinfo").unwrap().flatten() {
         for line in fs::read_to_string(entry.path()).unwrap_or_default().lines() {
-            if let Some(rest) = line.strip_prefix("inotify ") {
-                let inode = rest.split(' ').find_map(|part| part.strip_prefix("ino:"));
-                all.push(u64::from_str_radix(inode.unwrap(), 16).unwrap());
+            if let Some(rest) = line
+                .strip_prefix("inotify ")
+                .or_else(|| line.strip_prefix("fanotify "))
+                && let Some(inode) = rest.split(' ').find_map(|part| part.strip_prefix("ino:"))
+            {
+                all.push(u64::from_str_radix(inode, 16).unwrap());
             }
         }
     }
@@ -65,6 +70,9 @@ fn watched_inodes() -> Vec<u64> {
 
 fn run(plan: &Plan, choices: Vec<bool>) -> Outcome {
     let base = plan.base;
+    // For when it doesn't come back from this.
+    let now = format!("{:?} {:?} {choices:?}\n", plan.start, plan.actions);
+    let _ = fs::write(base.with_extension("now"), now);
     world::clear(base);
     for path in plan.start {
         let full = base.join(path);
@@ -425,5 +433,6 @@ fn main() {
     }
     let _ = fs::remove_dir_all(&base);
     let _ = fs::remove_dir_all(notify_fuzz::ops::outside(&base));
+    let _ = fs::remove_file(base.with_extension("now"));
     let _ = Op::Pause(0);
 }

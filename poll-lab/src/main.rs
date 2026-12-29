@@ -273,7 +273,7 @@ fn outage(base: &Path, cut: &str, restore: &str) {
         for event in rx.try_iter() {
             let kind = match event {
                 Ok(event) => format!("{:?}", event.kind).split('(').next().unwrap().to_owned(),
-                Err(error) => format!("error {:?}", error.kind),
+                Err(_) => "error".to_owned(),
             };
             *counts.entry(kind).or_insert(0) += 1;
         }

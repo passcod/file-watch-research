@@ -16,6 +16,8 @@ kqueue = { path = "fake-kqueue", optional = true }
 # `run.sh NAME CHECKOUT kqueue` turns this on, with a Notify that uses the fake.
 [features]
 kqueue = ["dep:kqueue"]
+# For a Notify with the `fanotify` prototype.
+fanotify = []
 
 [profile.release]
 debug = 1

@@ -213,7 +213,72 @@ pub extern "C" fn opendir(path: *const libc::c_char) -> *mut libc::DIR {
 }
 
 /// `struct inotify_event` for a full queue.
+#[cfg(not(feature = "fanotify"))]
 const OVERFLOW: [u32; 4] = [u32::MAX, libc::IN_Q_OVERFLOW, 0, 0];
+/// `struct fanotify_event_metadata` for the same, without a file.
+#[cfg(feature = "fanotify")]
+const OVERFLOW: [u32; 6] = [24, 3 | 24 << 16, 0x4000, 0, u32::MAX, 0];
+
+/// The calls that only the fanotify backend makes.
+#[cfg(feature = "fanotify")]
+// `open` takes its last argument like any other, on the systems this runs on.
+#[allow(unknown_lints, invalid_runtime_symbol_definitions)]
+mod fanotify {
+    use super::*;
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn fanotify_mark(
+        fan: i32,
+        flags: u32,
+        mask: u64,
+        fd: i32,
+        path: *const libc::c_char,
+    ) -> i32 {
+        step(Point::AddWatch);
+        if let Some(fault) = fails(&[Fault::Limit, Fault::Refused]) {
+            let path = std::fs::read_link(format!("/proc/self/fd/{fd}")).unwrap();
+            outside_of_steps(|| {
+                let mut guard = lock();
+                let world = guard.as_mut().unwrap().world.as_mut().unwrap();
+                world.refused(path);
+            });
+            return errno(match fault {
+                Fault::Limit => libc::ENOSPC,
+                _ => libc::EACCES,
+            });
+        }
+        unsafe { libc::syscall(libc::SYS_fanotify_mark, fan, flags, mask, fd, path) as i32 }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn name_to_handle_at(
+        fd: i32,
+        path: *const libc::c_char,
+        handle: *mut libc::file_handle,
+        mount: *mut i32,
+        flags: i32,
+    ) -> i32 {
+        // Not for the open directories themselves, which can't change.
+        if flags & libc::AT_EMPTY_PATH == 0 {
+            step(Point::Stat);
+        }
+        unsafe { libc::syscall(libc::SYS_name_to_handle_at, fd, path, handle, mount, flags) as i32 }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn open(path: *const libc::c_char, flags: i32, mode: u32) -> i32 {
+        if flags & libc::O_DIRECTORY != 0 {
+            step(Point::OpenDirectory);
+        }
+        unsafe { libc::syscall(libc::SYS_openat, libc::AT_FDCWD, path, flags, mode) as i32 }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn fdopendir(fd: i32) -> *mut libc::DIR {
+        step(Point::ReadDirectory);
+        next!(c"fdopendir", extern "C" fn(i32) -> *mut libc::DIR)(fd)
+    }
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn read(fd: i32, buffer: *mut libc::c_void, count: usize) -> isize {
@@ -228,8 +293,9 @@ pub extern "C" fn read(fd: i32, buffer: *mut libc::c_void, count: usize) -> isiz
     let read = real(buffer);
     if read > 0 && fails(&[Fault::Overflow]).is_some() {
         while real(buffer) > 0 {}
-        unsafe { std::ptr::copy_nonoverlapping(OVERFLOW.as_ptr().cast(), buffer, 16) };
-        return 16;
+        let size = std::mem::size_of_val(&OVERFLOW);
+        unsafe { std::ptr::copy_nonoverlapping(OVERFLOW.as_ptr().cast(), buffer, size) };
+        return size as isize;
     }
     read
 }

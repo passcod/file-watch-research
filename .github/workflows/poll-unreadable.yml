@@ -31,7 +31,7 @@ jobs:
 
   outage:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -46,5 +46,8 @@ jobs:
           for version in main patched; do
             [ $version = main ] || (cd "$RUNNER_TEMP/notify"; git am -q "$GITHUB_WORKSPACE"/handoffs/notify-poll-unreadable/*.patch)
             cargo build -q --release; echo "$version:"
-            timeout 400 target/release/poll-lab outage /mnt/lab "sudo iptables -I INPUT -p tcp --dport 2049 -j DROP" "sudo iptables -D INPUT 1"
+            # A new mount, so that nothing is cached.
+            sudo umount /mnt/lab; sudo rm -rf /srv/lab/*
+            sudo mount -t nfs -o vers=4.2,soft,timeo=5,retrans=1,actimeo=0 127.0.0.1:/srv/lab /mnt/lab
+            timeout 900 target/release/poll-lab outage /mnt/lab "sudo iptables -I INPUT -p tcp --dport 2049 -j DROP" "sudo iptables -D INPUT 1"
           done

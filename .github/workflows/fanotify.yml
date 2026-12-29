@@ -1,0 +1,38 @@
+name: fanotify
+
+on:
+  push:
+    branches: [main]
+    paths: [handoffs/notify-fanotify/*.patch, .github/workflows/fanotify.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fanotify
+  cancel-in-progress: true
+
+jobs:
+  explore:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          sudo sysctl -w fs.fanotify.max_user_groups=100000 fs.fanotify.max_user_marks=1000000 >/dev/null
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
+          (cd "$RUNNER_TEMP/notify"; git checkout -q 69fda31; git apply "$GITHUB_WORKSPACE"/handoffs/notify-fanotify/fanotify.patch)
+          cd interleave; export TMPDIR=/dev/shm
+          ./run.sh fan "$RUNNER_TEMP/notify" fanotify >/dev/null 2>&1
+          ulimit -v 4000000
+          for part in $((${{ matrix.part }} * 4)) $((${{ matrix.part }} * 4 + 1)) $((${{ matrix.part }} * 4 + 2)) $((${{ matrix.part }} * 4 + 3)); do
+            (timeout 2400 /dev/shm/interleave-fan --ops 3 --parts 64 --part $part >out-$part.txt 2>&1; echo "part $part: exit $?" >>out-$part.txt) &
+          done
+          wait
+          cat out-*.txt; cat /dev/shm/*.now 2>/dev/null || true
