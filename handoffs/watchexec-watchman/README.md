@@ -1,5 +1,10 @@
 # Watchexec: get changes from Watchman
 
+**Decided against, on 29 December 2026.** It reacts more slowly than Watchexec's own watching (23 ms
+against 2.6 ms), doesn't report renames, and needs a separate server. Its reports are more accurate
+than those of Notify's main branch, but fixing Notify is the better way to get that. The rest is kept
+for reference.
+
 A prototype, to decide whether this is worth having.
 
 - **Patch:** [`watchman.patch`](watchman.patch), for `git am`. It's also the branch
