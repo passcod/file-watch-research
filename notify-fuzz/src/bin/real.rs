@@ -5,7 +5,7 @@ use notify_debouncer_full::{DebounceEventResult, new_debouncer};
 use notify_fuzz::{
     args::Args,
     follow::{Follower, Tree, describe, difference, list},
-    ops::{Mix, Op, generate, outside},
+    ops::{Change, Mix, Op, generate, outside},
     rng::Rng,
 };
 use std::{
@@ -113,8 +113,10 @@ fn main() {
 
         let mut rng = Rng::new(seed);
         let mut done: Vec<Op> = vec![];
+        let mut moved: Vec<PathBuf> = vec![];
         for op in generate(&mut rng, count, mix) {
-            if op.apply(&root).is_ok() {
+            if let Ok(changes) = op.apply(&root) {
+                moved.extend(changes.iter().filter_map(Change::moved_directory).cloned());
                 done.push(op);
             }
             if pace > 0 {
@@ -133,7 +135,7 @@ fn main() {
             totals.rescans += u64::from(received.follower.rescans > 0);
             totals.errors += u64::from(!received.errors.is_empty());
             (
-                received.follower.tree.clone(),
+                received.follower.told(&moved),
                 received.events.clone(),
                 received.errors.clone(),
             )

@@ -7,7 +7,7 @@ use notify_debouncer_full::{
 use notify_fuzz::{
     args::Args,
     follow::{Follower, Tree, describe, difference, list},
-    ops::{Mix, Op, generate, outside},
+    ops::{Change, Mix, Op, generate, outside},
     rng::Rng,
     shape::{Faults, Platform, Shape},
 };
@@ -147,6 +147,7 @@ fn run_with_cache<C: FileIdCache + Send + 'static>(
     let mut raw_events = vec![];
     let mut ops = vec![];
     let mut pending = vec![];
+    let mut moved: Vec<PathBuf> = vec![];
     let mut deliver = |pending: &mut Vec<_>| {
         for event in shape.deliver(pending) {
             raw.follow(&event);
@@ -161,6 +162,7 @@ fn run_with_cache<C: FileIdCache + Send + 'static>(
             sleep(Duration::from_millis(*milliseconds));
             ops.push(op.clone());
         } else if let Ok(changes) = op.apply(&root) {
+            moved.extend(changes.iter().filter_map(Change::moved_directory).cloned());
             pending.extend(changes);
             ops.push(op.clone());
             if setup.faults.late == 0 || lateness.one_in(setup.faults.late) {
@@ -180,10 +182,10 @@ fn run_with_cache<C: FileIdCache + Send + 'static>(
         disk: list(&root),
         root,
         raw_early: raw.early,
-        raw: raw.tree,
+        raw: raw.told(&moved),
         raw_events,
         debounced_early: follower.early,
-        debounced: follower.tree,
+        debounced: follower.told(&moved),
         debounced_events,
         ops,
     }

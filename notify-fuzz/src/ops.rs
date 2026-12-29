@@ -62,6 +62,21 @@ pub struct Mix {
     pub pause: u64,
 }
 
+impl Change {
+    /// Where a directory arrived together with its contents.
+    pub fn moved_directory(&self) -> Option<&PathBuf> {
+        match self {
+            Self::Renamed {
+                to, is_dir: true, ..
+            } => Some(to),
+            Self::MovedIn {
+                path, is_dir: true, ..
+            } => Some(path),
+            _ => None,
+        }
+    }
+}
+
 pub fn generate(rng: &mut Rng, count: usize, mix: Mix) -> Vec<Op> {
     // Without `outside`, a seed gives the same operations as before that was added.
     let kinds = if mix.outside { 15 } else { 12 };

@@ -8,7 +8,7 @@ use notify::{Event, RecursiveMode};
 use notify_debouncer_full::{DebounceEventResult, new_debouncer};
 use notify_fuzz::{
     follow::{Follower, describe, difference, list},
-    ops::Op,
+    ops::{Change, Op},
 };
 use std::{
     fs,
@@ -31,6 +31,7 @@ fn main() {
         println!("\nreplay {}", words.join(" "));
         let received = Arc::new(Mutex::new((Follower::new(&root), Vec::<Event>::new())));
         let mut debouncer = None;
+        let mut moved = vec![];
         for word in words {
             let parts: Vec<&str> = word.split(':').collect();
             let op = match parts[..] {
@@ -71,7 +72,8 @@ fn main() {
                 ["mv", from, to] => Op::Rename(from.into(), to.into()),
                 _ => panic!("unknown word {word}"),
             };
-            op.apply(&root).unwrap();
+            let changes = op.apply(&root).unwrap();
+            moved.extend(changes.iter().filter_map(Change::moved_directory).cloned());
         }
         sleep(TIMEOUT * 4);
         drop(debouncer);
@@ -80,10 +82,11 @@ fn main() {
             println!("    {}", describe(&root, event));
         }
         let disk = list(&root);
-        if received.0.tree == disk {
+        let told = received.0.told(&moved);
+        if told == disk {
             println!("  right");
         } else {
-            println!("  WRONG: {}", difference(&root, &received.0.tree, &disk));
+            println!("  WRONG: {}", difference(&root, &told, &disk));
         }
     }
     let _ = fs::remove_dir_all(&base);

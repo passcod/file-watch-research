@@ -9,7 +9,7 @@ use debouncer_check::{
 use notify_fuzz::{
     args::Args,
     follow::{Tree, describe, difference},
-    ops::Op,
+    ops::{Change, Op},
     shape::{Faults, Platform, Shape},
 };
 use std::{
@@ -48,6 +48,8 @@ struct Setup {
 
 struct Outcome {
     disk: Tree,
+    /// Where directories arrived with their contents.
+    moved: Vec<PathBuf>,
     raw: Follower,
     debounced: Follower,
     /// The debouncer still had something after it was given plenty of time.
@@ -70,9 +72,9 @@ impl Outcome {
     fn verdict(&self) -> Verdict {
         if self.stuck {
             Verdict::Stuck
-        } else if self.raw.tree != self.disk {
+        } else if self.raw.told(&self.moved) != self.disk {
             Verdict::Raw
-        } else if self.debounced.tree != self.disk {
+        } else if self.debounced.told(&self.moved) != self.disk {
             Verdict::Wrong
         } else if self.debounced.early > self.raw.early {
             Verdict::Early
@@ -108,6 +110,7 @@ fn run_with<C: FileIdCache>(
     let mut shape = Shape::new(platform, root, Faults::default(), 0);
     let (mut raw, mut debounced) = (Follower::new(), Follower::new());
     let mut held = vec![];
+    let mut moved = vec![];
     let mut log = vec![];
     let mut wait = |machine: &mut Machine<C>, time: Duration, log: &mut Vec<String>| {
         clock::advance(time);
@@ -119,7 +122,9 @@ fn run_with<C: FileIdCache>(
         }
     };
     for (index, (op, then)) in steps.iter().enumerate() {
-        held.extend(disk::apply(op)?);
+        let changes = disk::apply(op)?;
+        moved.extend(changes.iter().filter_map(Change::moved_directory).cloned());
+        held.extend(changes);
         if logging {
             log.push(format!("{op:?}"));
         }
@@ -146,6 +151,7 @@ fn run_with<C: FileIdCache>(
     }
     Some(Outcome {
         disk: disk::list(root),
+        moved,
         raw,
         stuck: !machine.is_idle(),
         debounced,
@@ -468,7 +474,7 @@ fn main() {
             "  {}",
             difference(
                 Path::new(disk::ROOT),
-                &outcome.debounced.tree,
+                &outcome.debounced.told(&outcome.moved),
                 &outcome.disk
             )
         );

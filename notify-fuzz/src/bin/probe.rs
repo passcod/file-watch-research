@@ -3,6 +3,7 @@
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use notify_fuzz::{
     follow::{Follower, describe, difference, list},
+    ops::{Change, Op},
     probe::cases,
 };
 use std::{
@@ -13,7 +14,17 @@ use std::{
 };
 
 fn main() {
-    let cases = cases();
+    let mut cases = cases();
+    // The model of FSEvents has nothing outside of the watched directory, so this is only here.
+    cases.push((
+        "move a directory in from outside",
+        vec![
+            Op::Mkdir("d".into()),
+            Op::Write("d/f".into()),
+            Op::MoveOut("d".into()),
+        ],
+        vec![Op::MoveIn("d".into())],
+    ));
     let base = std::env::temp_dir().join(format!("notify-probe-{}", std::process::id()));
     fs::create_dir_all(&base).unwrap();
     let base = fs::canonicalize(base).unwrap();
@@ -45,8 +56,10 @@ fn main() {
             )
             .unwrap();
             watcher.watch(&root, RecursiveMode::Recursive).unwrap();
+            let mut moved = vec![];
             for op in then {
-                op.apply(&root).unwrap();
+                let changes = op.apply(&root).unwrap();
+                moved.extend(changes.iter().filter_map(Change::moved_directory).cloned());
                 sleep(Duration::from_millis(gap));
             }
             sleep(Duration::from_millis(500));
@@ -57,8 +70,9 @@ fn main() {
                 println!("    {}", describe(&root, event));
             }
             let disk = list(&root);
-            if received.0.tree != disk {
-                println!("  WRONG: {}", difference(&root, &received.0.tree, &disk));
+            let told = received.0.told(&moved);
+            if told != disk {
+                println!("  WRONG: {}", difference(&root, &told, &disk));
             }
         }
     }

@@ -13,6 +13,8 @@ pub struct Follower {
     /// Entries which were reported before their directory.
     pub early: usize,
     pub events: u64,
+    /// Only known because a new directory was read. See `told`.
+    read: Tree,
 }
 
 impl Follower {
@@ -21,7 +23,23 @@ impl Follower {
             tree: disk::list(Path::new(disk::ROOT)),
             early: 0,
             events: 0,
+            read: Tree::new(),
         }
+    }
+
+    /// The tree, without what was only found by reading a new directory. That's allowed below the directories in `moved`, which arrived with their
+    /// contents. In any other, Notify has to report them.
+    pub fn told(&self, moved: &[PathBuf]) -> Tree {
+        let excused = |path: &Path| {
+            moved
+                .iter()
+                .any(|moved| path != moved && path.starts_with(moved))
+        };
+        self.tree
+            .iter()
+            .filter(|path| !self.read.contains(*path) || excused(path))
+            .cloned()
+            .collect()
     }
 
     pub fn follow(&mut self, event: &Event) {
@@ -36,7 +54,7 @@ impl Follower {
             return;
         }
         match event.kind {
-            EventKind::Create(_) => self.insert(path),
+            EventKind::Create(_) => self.create(path),
             EventKind::Remove(_) => self.remove(path),
             EventKind::Modify(ModifyKind::Name(mode)) => match (mode, event.paths.get(1)) {
                 (RenameMode::Both, Some(to)) => self.rename(path, to),
@@ -49,7 +67,18 @@ impl Follower {
         }
     }
 
+    fn create(&mut self, path: &Path) {
+        self.insert(path);
+        // Nothing is below a file.
+        for path in disk::list(path) {
+            if self.tree.insert(path.clone()) {
+                self.read.insert(path);
+            }
+        }
+    }
+
     fn insert(&mut self, path: &Path) {
+        self.read.remove(path);
         let parent = path.parent().unwrap();
         self.early += usize::from(parent != Path::new(disk::ROOT) && !self.tree.contains(parent));
         self.tree.insert(path.to_owned());
@@ -57,6 +86,7 @@ impl Follower {
 
     fn remove(&mut self, path: &Path) {
         self.tree.retain(|known| !known.starts_with(path));
+        self.read.retain(|known| !known.starts_with(path));
     }
 
     fn arrive(&mut self, path: &Path) {

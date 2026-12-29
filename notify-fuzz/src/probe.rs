@@ -50,6 +50,11 @@ pub fn cases() -> Vec<Case> {
             vec![rename("a", "b"), rename("b", "a")],
         ),
         ("rename a directory", directory(), vec![rename("d", "e")]),
+        (
+            "move a directory into another",
+            vec![mkdir("d"), write("d/f"), mkdir("e")],
+            vec![rename("d", "e/d")],
+        ),
         ("delete a directory", directory(), vec![remove("d")]),
         (
             "create a directory and rename it",

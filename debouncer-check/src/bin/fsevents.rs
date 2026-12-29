@@ -63,6 +63,7 @@ fn run(
     let mut debounced = Follower::new();
     let mut machine = Machine::new(disk::Ids::default(), TIMEOUT, root);
     let mut log = vec![];
+    let mut moved = vec![];
     let mut receive = |events: Vec<Event>, log: &mut Vec<String>, machine: &mut Machine<_>| {
         for event in events {
             if logging {
@@ -76,6 +77,9 @@ fn run(
     for (op, then) in steps {
         if !daemon.apply(op) {
             return None;
+        }
+        if let Op::Rename(_, to) = op {
+            moved.push(root.join(to));
         }
         if logging {
             log.push(format!("{op:?}, {then:?}"));
@@ -98,12 +102,13 @@ fn run(
         }
     }
     let tree = disk::list(root);
+    let (raw, debounced) = (raw.told(&moved), debounced.told(&moved));
     if logging {
-        log.push(format!("raw: {}", difference(root, &raw.tree, &tree)));
+        log.push(format!("raw: {}", difference(root, &raw, &tree)));
     }
     Some(Outcome {
-        raw: raw.tree == tree,
-        debounced: debounced.tree == tree,
+        raw: raw == tree,
+        debounced: debounced == tree,
         log,
     })
 }
