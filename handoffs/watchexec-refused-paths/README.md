@@ -6,10 +6,12 @@
 - **Files:** `crates/lib/src/sources/fs.rs` and `fs/recursor.rs`, `crates/cli/src/config.rs`,
   `crates/cli/src/args/filtering.rs`
 
-## Partly submitted
+## Devices are what's left
 
-watchexec/watchexec#1258 has everything here except for devices, which are a separate decision. It's
-on top of #1254, and differs from the patch:
+The branch `warn-about-devices` has only those, on main after #1258 was merged. Its tests pass on
+Linux. The patch and the branch `refused-paths` are out of date.
+
+watchexec/watchexec#1258 has everything else, and differs from the patch:
 
 - What's in a directory that is opened isn't reported as created. #1254 would otherwise do that.
 - A path several levels inside a directory that can't be searched is found when that is opened.

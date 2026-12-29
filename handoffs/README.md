@@ -30,7 +30,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-fsevents-removal](notify-fsevents-removal) | Taken | Notify | main | `fsevents-removal-order`, on `main` | Reviewed and pushed, no pull request yet |
 | [watchexec-event-bursts](watchexec-event-bursts) | Taken | Watchexec | main | `keep-events-in-bursts`, on `faster-topology-changes` | Merged: watchexec/watchexec#1253 |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Taken | Watchexec | main | `walk-reports-changed-files`, on `keep-events-in-bursts` | Merged: watchexec/watchexec#1254 |
-| [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals: `carry-on-when-refused`, on `walk-reports-changed-files`. Devices: `refused-paths` | Refusals merged: watchexec/watchexec#1258. Devices not picked up yet |
+| [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals: `carry-on-when-refused`, on `walk-reports-changed-files`. Devices: `warn-about-devices`, on `main` | Refusals merged: watchexec/watchexec#1258. Devices not picked up yet |
 | [watchexec-queued-events](watchexec-queued-events) | Taken | Watchexec | main | `queued-runs-get-every-event`, on `main` | Merged: watchexec/watchexec#1257 |
 | [event-order](event-order) | **Yes**, the crate's patch. Not yet: Watchexec's, unless the crate doesn't take it | async-priority-channel, or Watchexec | main of either | None | Ready to review: two patches, only one is needed |
 | [watchexec-restarted-events](watchexec-restarted-events) | **Yes** | Watchexec | main | `restarted-runs-get-every-event`, on `main` | Ready to review |
