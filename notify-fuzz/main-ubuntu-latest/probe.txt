@@ -6,7 +6,6 @@ create a file, 0 ms apart
 
 create a directory and a file in it, 0 ms apart
     Create(Folder) d
-    Modify(Data(Any)) d/f
   WRONG: missing ["d/f"], phantom []
 
 create a directory and a file in it, 300 ms apart
@@ -127,7 +126,7 @@ create a directory and rename it, 300 ms apart
     Modify(Name(Both)) d -> e
 
 after a directory is renamed:
-0 us later: new path 0, old path 21, neither 79
+0 us later: new path 0, old path 96, neither 4
 1000 us later: new path 100, old path 0, neither 0
 20000 us later: new path 100, old path 0, neither 0
 

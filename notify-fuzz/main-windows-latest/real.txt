@@ -23,7 +23,6 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
     Modify(Any) b
     Create(File) last
     Modify(Any) last
-    Modify(Any) last
   missing ["b\\c\\a", "b\\c\\c"], phantom []
 
 seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), Rename("b", "c\\c"), Mkdir("c\\c\\a"), Mkdir("c\\a")]
@@ -70,7 +69,6 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
     Modify(Any) b
     Create(File) last
     Modify(Any) last
-    Modify(Any) last
   missing ["b\\c\\a", "b\\c\\c"], phantom []
 
 windows x86_64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
@@ -89,17 +87,6 @@ seed 10: [Mkdir("a"), Write("a\\c"), Write("a\\a"), Mkdir("b"), Rename("a", "b\\
     Create(File) last
   missing ["b\\c\\a", "b\\c\\c"], phantom []
 
-seed 16: [Mkdir("a"), Rename("a", "c"), Rename("c", "a"), Write("b"), Mkdir("c"), Write("b"), Remove("b"), Write("a\\b")]
-    Create(Folder) a
-    Modify(Name(From)) a
-    Modify(Name(To)) c
-    Modify(Name(From)) c
-    Modify(Name(To)) a
-    Remove(Any) b
-    Create(File) a\b
-    Create(File) last
-  missing ["c"], phantom []
-
 seed 93: [Mkdir("a"), Mkdir("c"), Write("a\\c"), Rename("a", "c"), Write("b"), Write("c\\c")]
     Create(File) a\c
     Remove(Any) c
@@ -108,15 +95,6 @@ seed 93: [Mkdir("a"), Mkdir("c"), Write("a\\c"), Rename("a", "c"), Write("b"), W
     Modify(Any) c\c
     Create(File) last
   missing ["c\\c"], phantom ["a\\c"]
-
-seed 94: [Write("b"), Write("c"), Write("a"), Rename("a", "c"), Mkdir("a")]
-    Create(File) b
-    Create(File) a
-    Remove(Any) c
-    Modify(Name(From)) a
-    Modify(Name(To)) c
-    Create(File) last
-  missing ["a"], phantom []
 
 seed 105: [Mkdir("c"), Mkdir("b"), Mkdir("a"), Rename("a", "b"), Write("b\\c"), Rename("b", "c\\c"), Mkdir("c\\c\\a"), Mkdir("c\\a")]
     Create(Folder) c
@@ -138,27 +116,34 @@ seed 121: [Write("a"), Mkdir("b"), Write("b\\b"), Mkdir("c"), Remove("b"), Remov
     Create(File) last
   missing ["c"], phantom []
 
+seed 218: [Mkdir("c"), Write("b"), Mkdir("a"), Remove("c"), Mkdir("a\\c"), Mkdir("a\\b"), Rename("a", "c")]
+    Create(File) b
+    Create(Any) a\c
+    Create(Any) a\b
+    Remove(Any) c
+    Create(Folder) c
+    Create(File) last
+  missing ["c\\b", "c\\c"], phantom ["a\\b", "a\\c"]
+
+seed 233: [Mkdir("c"), Mkdir("b"), Remove("c"), Mkdir("a"), Rename("a", "c"), Mkdir("a"), Remove("c")]
+    Create(Folder) b
+    Create(Folder) a
+    Modify(Name(From)) a
+    Remove(Any) c
+    Create(File) last
+  missing ["a"], phantom []
+
 windows x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
-  runs where something was missing:      10
+  runs where something was missing:      8
   runs where something was left over:    4
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1025
-
-seed 31: [MoveIn("c"), Write("c"), Write("b"), Mkdir("a"), Mkdir("a\\c"), Rename("a", "b"), Write("c"), Mkdir("b\\a"), MoveOut("c")]
-    Create(Any) a\c
-    Remove(Any) b
-    Create(Folder) b
-    Create(Folder) b\a
-    Modify(Any) b
-    Remove(Any) c
-    Create(File) last
-  missing ["b\\c"], phantom ["a\\c"]
+  creations reported again:              0 of 1024
 
 seed 93: [Mkdir("a"), Mkdir("c"), Mkdir("a\\a"), Write("a\\c"), Rename("c", "b"), MoveOut("a"), Mkdir("a"), Write("c"), MoveOut("b")]
-    Create(Any) c
+    Create(Folder) c
     Modify(Name(From)) c
     Remove(Any) a
     Create(Folder) a
@@ -175,9 +160,19 @@ seed 102: [Write("c"), Mkdir("b"), Rename("b", "a"), Write("c"), MoveIn("c"), Mk
     Create(File) last
   missing ["b"], phantom []
 
+seed 104: [Mkdir("a"), Mkdir("c"), Write("c\\b"), MoveIn("a\\b"), Rename("c", "a\\a"), Mkdir("c"), Mkdir("a\\c"), Rename("c", "a\\c")]
+    Create(Folder) a
+    Create(File) a\b
+    Create(Folder) a\a
+    Remove(Any) a\c
+    Remove(Any) c
+    Create(Folder) a\c
+    Create(File) last
+  missing ["a\\a\\b"], phantom []
+
 windows x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
-  runs where something was missing:      5
-  runs where something was left over:    2
+  runs where something was missing:      4
+  runs where something was left over:    1
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0

@@ -8,7 +8,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              188 of 902
+  creations reported again:              168 of 878
 
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -17,7 +17,7 @@ macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              36 of 638
+  creations reported again:              39 of 641
 
 macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -26,7 +26,7 @@ macos aarch64, 100 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              108 of 525
+  creations reported again:              111 of 527
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
@@ -37,19 +37,11 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs with an error:                    0
   creations reported again:              17 of 1055
 
-seed 146: [Mkdir("b"), MoveIn("b/b"), Mkdir("a"), Mkdir("c"), MoveOut("c"), Rename("b", "c")]
-    Create(Folder) 
-    Create(Folder) c
-    Modify(Name(Any)) b/b
-    Create(Folder) a
-    Create(File) last
-  missing ["c/b"], phantom []
-
 macos aarch64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
-  runs where something was missing:      1
+  runs where something was missing:      0
   runs where something was left over:    0
   runs which left a directory unwatched: 0
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              5 of 463
+  creations reported again:              5 of 464
