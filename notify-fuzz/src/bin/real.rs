@@ -128,11 +128,15 @@ fn main() {
         }
 
         let disk = list(&root);
-        let (followed, events) = {
+        let (followed, events, errors) = {
             let received = consumer.0.lock().unwrap();
             totals.rescans += u64::from(received.follower.rescans > 0);
             totals.errors += u64::from(!received.errors.is_empty());
-            (received.follower.tree.clone(), received.events.clone())
+            (
+                received.follower.tree.clone(),
+                received.events.clone(),
+                received.errors.clone(),
+            )
         };
         count_creates(&root, &events, &mut totals);
         let missing = disk.difference(&followed).next().is_some();
@@ -155,13 +159,16 @@ fn main() {
             .collect();
         totals.blind += u64::from(!blind.is_empty());
 
-        if (missing || phantom || !blind.is_empty()) && shown < examples {
+        if (missing || phantom || !blind.is_empty() || !errors.is_empty()) && shown < examples {
             shown += 1;
             println!("\nseed {seed}: {done:?}");
             for event in &events {
                 println!("    {}", describe(&root, event));
             }
             println!("  {}", difference(&root, &followed, &disk));
+            for error in errors {
+                println!("  error: {error}");
+            }
             for probe in blind {
                 println!(
                     "  not watched any more: {}",

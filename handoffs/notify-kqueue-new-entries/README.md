@@ -1,6 +1,7 @@
 # Notify: kqueue only reports the first new entry
 
-- **Patch:** [`new-entries.patch`](new-entries.patch), for `git am`
+- **Branch:** `kqueue-new-entries` in notify-rs/notify, on `main`. No pull request yet.
+- **Patch:** [`new-entries.patch`](new-entries.patch), the whole branch as one diff, for `git apply`
 - **Base:** notify main at `69fda31`. It also applies to `8b60b15`, and doesn't need #1152.
 - **Files:** `notify/src/kqueue.rs`, and the changelog
 
@@ -42,68 +43,55 @@ Notify's kqueue tests pass there, with 6 new ones.
 - **A directory that is moved in has all of its contents reported as created.** kqueue can't tell it
   from a new one, and otherwise nobody would know of them. It can be many events.
 
-## Still wrong, before and after
+## Changed in review
 
-1. **A change and then a rename of the same file or directory, before Notify wakes up, loses the
-   rename.** They're one kevent with two flags, and the `kqueue` crate only returns the first that it
-   checks for. The old name stays, and so does its watch. When reading a directory, looking for watched
-   entries that aren't in it anymore would find these.
-2. **An entry that's replaced by another of the same name between being opened and being registered.**
-   The watch is then on the old one. This is likely the 1 of 300 above, and 2 other runs which left a
-   directory unwatched, but that isn't confirmed. Comparing the inode from before it's opened with
-   the one after registration would find it.
+The BSDs found races that macOS hardly shows. Each is a commit on the branch:
 
-## Wanted: a run on the BSDs
+- **An entry replaced before its watch is registered** is added again. This was the second point under
+  "Still wrong" here. The device and inode from before opening it are compared with those after
+  registration. The inode can't be reused in between, as the descriptor holds it.
+- **An entry whose type changes during the walk** is added again. The walk had seen a file, so the
+  watch on what was now a directory wasn't recursive, and nothing in it was reported.
+- **An entry that is gone before it can be watched** isn't reported, even if the name exists again.
+- **A directory that can only be watched at a second attempt** is read again after registration too.
+- **The removal of entries that can't be watched**, such as FIFOs, is reported.
 
-All of the results above are from macOS on ARM. kqueue is an option there, but it's the default on
-OpenBSD, NetBSD, DragonFly, and FreeBSD before 14.5, and none of those have been tried.
+The first point under "Still wrong" was not the case: since 1.2.1, the `kqueue` crate returns every flag
+of a kevent. A change and then a rename reports both on all of the systems below, and has a test.
 
-Cross-compile, and run the binaries in the VMs. A cross-compiled Notify uses kqueue on any version of
-FreeBSD, unless the feature `freebsd_inotify` is on. Built on FreeBSD 14.5 or later itself, it would
-pick inotify, and none of this code would run.
+## Results on the BSDs
 
-`x86_64-unknown-freebsd` and `x86_64-unknown-netbsd` have a prebuilt standard library in rustup.
-`x86_64-unknown-openbsd` and `x86_64-unknown-dragonfly` don't, so they need nightly, `rust-src`, and
-`-Z build-std`. All need a linker and the system's libraries for the target.
+Notify was cross-compiled, and run in QEMU with 4 cores. All kqueue tests pass, 67 of them, also as an
+ordinary user, and on tmpfs or mfs (those two with an earlier version of the branch). The fuzzer's runs
+where something was missing / left over / not watched any more:
 
-For Notify at `8b60b15`, without and then with the patch, this prints the path of the test binary:
+| | main | First patch | Branch |
+| --- | --- | --- | --- |
+| FreeBSD 14.4, UFS | 121/13/8 of 170 | 3/0/8 of 850 | 0/0/0 of 2850 |
+| FreeBSD 15.2, ZFS | 118/18/10 of 170 | 2/4/4 of 850 | 0/0/0 of 2850 |
+| NetBSD 10.2, FFS | 133/17/3 of 170 | 0/1/2 of 850 | 0/0/0 of 2850 |
+| NetBSD 11.1, FFS | 133/11/4 of 170 | 0/1/6 of 850 | 0/0/0 of 2850 |
+| OpenBSD 8.0, FFS | 130/14/6 of 170 | 0/2/3 of 850 | 0/0/0 of 2850 |
+| DragonFly 6.4.2, HAMMER2 | 139/2/2 of 170 | 0/0/0 of 850 | 0/0/0 of 2850 |
 
-    cargo test -p notify --lib --no-run --target $TARGET
+The runs are those of the table above. The branch also had 2,000 more on each system, and its five kinds
+of runs went at the same time. [`bsd`](bsd) has the full outputs. The branch is as fast as main: on
+FreeBSD, 5,000 new files were all reported within 45 ms, where main reported 188 of them.
 
-Then the fuzzer, in `notify-fuzz` here. No feature is needed, as kqueue is the default. For the patched
-one, add this to its `Cargo.toml`, with `path` for each of `notify`, `notify-types`,
-`notify-debouncer-full`, and `file-id`:
+What differs between the systems:
 
-    [patch."https://github.com/notify-rs/notify"]
-    notify = { path = "…/notify/notify" }
+- **DragonFly's tmpfs has no event for a file or directory that is replaced by a rename**, so its watch
+  stays on the old one. HAMMER2 has it. The one test which needs it is skipped on DragonFly.
+- **`Remove` and `Name(Any)` of a rename over an entry** come in either order.
 
-    cargo build --release --target $TARGET
+## Still wrong
 
-In the VM, with the test binary, `probe`, and `real`:
-
-    ulimit -n 10000     # kqueue needs a descriptor for each file
-    ./notify-… kqueue
-    ./probe
-    ./real --runs 150 --no-renames --show 3
-    ./real --runs 150 --show 3
-    ./real --runs 100 --pace 3000 --show 3
-    ./real --runs 300 --debounce 50 --show 6
-    ./real --runs 150 --outside --debounce 50 --show 3
-
-Without the patch it can take half an hour, as it waits for events that never come. `--runs 30` is
-enough to see the problem. Please put the outputs in a folder `bsd/` beside this file, with the system
-and its version in their names.
-
-What could differ from macOS:
-
-- **Order and merging.** macOS sends a directory's write before the event of the entry itself. The fix
-  shouldn't depend on that, but has only been seen with it.
-- **Opening files.** FIFOs, sockets, and unreadable files are remembered as unwatched, which relies on
-  what fails there and how. `entries_without_a_watch_are_reported_once` tests FIFOs.
-- **Flags.** The systems don't agree on when a directory gets `NOTE_WRITE`, `NOTE_LINK`, and
-  `NOTE_EXTEND`. If one only gets `NOTE_EXTEND` for a new entry, it isn't read at all, with or without
-  the patch.
-- **The file system.** UFS, ZFS, FFS, HAMMER2, and tmpfs may differ too, so please note which it was.
+- **A directory that is replaced by a file just before it's read** gives a "Not a directory" error. The
+  events are right. It was 3 of 17,100 runs, and main has the same.
+- **`Name(Any)` doesn't say which side it is.** It's always the old name with kqueue, but a consumer
+  that checks whether the path exists can find another file there. `RenameMode::From` would be exact.
+- **Entries created while a new recursive watch is being added** are only found at the next change in
+  their directory.
 
 ## Without a Mac
 

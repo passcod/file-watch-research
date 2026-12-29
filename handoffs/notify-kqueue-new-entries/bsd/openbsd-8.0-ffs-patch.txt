@@ -1,0 +1,309 @@
+test kqueue::tests::chmod_dir ... ok
+test kqueue::tests::another_spelling_of_a_watched_path_removes_its_watches ... ok
+test kqueue::tests::a_replacement_is_created_after_the_removal ... ok
+test kqueue::tests::a_link_with_a_trailing_separator_stays_a_link_for_the_recursive_watch_above_it ... ok
+test kqueue::tests::chmod_file ... ok
+test kqueue::tests::create_write_overwrite ... ignored, non-recursive kqueue directory watches do not report individual child events
+test kqueue::tests::create_write_write_rename_write_remove ... ignored, expects inotify-style DataChange::Content and RemoveKind::File; kqueue emits Any
+test kqueue::tests::create_file ... ok
+test kqueue::tests::create_dir ... ok
+test kqueue::tests::create_file_in_non_recursive_directory_with_existing_child ... ok
+test kqueue::tests::delete_dir ... ok
+test kqueue::tests::delete_self_file ... ok
+test kqueue::tests::delete_file ... ok
+test kqueue::tests::delete_self_dir ... ok
+test kqueue::tests::entries_of_a_directory_that_became_a_file_are_gone ... ok
+test kqueue::tests::fd_limit_stops_watches ... ignored, changes the process FD limit; run alone with --ignored --exact --test-threads=1
+test kqueue::tests::failed_entries_are_retried_after_parent_writes ... ok
+test kqueue::tests::internal_recursive_refresh_preserves_explicit_child ... ok
+test kqueue::tests::link_change_keeps_non_recursive_watch ... ok
+test kqueue::tests::entries_without_a_watch_are_reported_once ... ok
+test kqueue::tests::missing_root_returns_path_not_found ... ok
+test kqueue::tests::dynamic_user_data_uses_recursive_owner_and_keeps_parent_spelling ... ok
+test kqueue::tests::recursive_creation ... ignored, kqueue does not emit create events for descendants found while adding child watches
+test kqueue::tests::move_out_of_watched_dir ... ok
+test kqueue::tests::nested_recursive_watch_keeps_its_spelling_under_an_outer_watch ... ok
+test kqueue::tests::recursive_remove_uses_tracked_watches ... ok
+test kqueue::tests::recursive_watch_is_installed_before_directory_create_event_is_delivered ... ok
+test kqueue::tests::recursive_watch_of_a_link_watches_new_entries_without_following_links ... ok
+test kqueue::tests::refresh_reports_unreadable_directory_once_per_batch ... ok
+test kqueue::tests::refresh_reports_cycle_and_registers_other_watches ... ok
+test kqueue::tests::rename_dir_twice ... ignored, kqueue directory scans can miss the intermediate path between rapid renames
+test kqueue::tests::rename_dir ... ok
+test kqueue::tests::rename_file ... ok
+test kqueue::tests::rename_twice ... ignored, kqueue directory scans can miss the intermediate path between rapid renames
+test kqueue::tests::reported_error_does_not_hide_root_or_limit_failures ... ok
+test kqueue::tests::rescan_errors_keep_the_directory_user_data ... ok
+test kqueue::tests::rewatching_carved_out_child_does_not_restore_parent_recursive_state ... ok
+test kqueue::tests::rewatching_a_replaced_directory_drops_the_watches_of_the_old_tree ... ok
+test kqueue::tests::rewatching_same_path_replaces_recursive_state ... ok
+test kqueue::tests::rewatching_child_preserves_recursive_parent_state ... ok
+test kqueue::tests::root_read_error_after_root_entry_is_still_returned ... ok
+test kqueue::tests::set_file_mtime ... ok
+test kqueue::tests::rewatching_updates_user_data_and_adds_untracked_entries ... ok
+test kqueue::tests::test_remove_recursive ... ok
+test kqueue::tests::special_file_roots_return_errors ... ok
+test kqueue::tests::unreadable_root_returns_error ... ok
+test kqueue::tests::unreadable_child_is_reported_and_other_watches_are_registered ... ok
+test kqueue::tests::unwatching_a_child_keeps_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_child_drops_the_links_that_loop_for_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_child_restores_the_watches_of_the_recursive_watch_above_it ... ok
+test kqueue::tests::recursive_watches_skip_special_files ... ok
+test kqueue::tests::unwatching_an_outer_watch_keeps_what_a_nested_recursive_watch_covers ... ok
+test kqueue::tests::unwatching_a_link_keeps_only_what_the_recursive_watch_above_it_watches ... ok
+test kqueue::tests::unwatching_a_child_keeps_the_watches_of_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_below_a_link_that_is_not_followed_removes_the_watch ... ok
+test kqueue::tests::watch_io_error_kinds ... ok
+test kqueue::tests::walk_reports_cycles_and_skips_missing_children ... ok
+test kqueue::tests::walk_errors_preserve_nested_watch_user_data ... ok
+test kqueue::tests::write_file ... ok
+test kqueue::tests::write_file_non_recursive_watch ... ok
+test kqueue::tests::write_rewatches_recreated_subdir ... ok
+test kqueue::tests::write_reports_what_is_in_a_new_directory ... ok
+test kqueue::tests::write_to_a_hardlink_pointed_to_the_watched_file_triggers_an_event ... ok
+test kqueue::tests::write_watches_file_that_replaced_subdir ... ok
+test kqueue::tests::write_watches_every_new_entry ... ok
+test kqueue::tests::write_without_new_entries_reports_the_directory ... ok
+test kqueue::tests::write_reports_every_new_entry ... ok
+test kqueue::tests::kqueue_watcher_respects_event_kind_mask ... ok
+test result: ok. 62 passed; 0 failed; 6 ignored; 0 measured; 59 filtered out; finished in 0.23s
+
+
+create a file, 0 ms apart
+    Create(File) a
+
+create a directory and a file in it, 0 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
+
+create a directory and a file in it, 300 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
+
+write to a file, 0 ms apart
+    Modify(Data(Any)) a
+    Modify(Data(Size)) a
+    Modify(Metadata(Any)) a
+    Modify(Data(Size)) a
+
+delete a file and create it again, 0 ms apart
+    Remove(Any) a
+    Create(File) a
+
+delete a file and create it again, 300 ms apart
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+
+create, delete, and create, 0 ms apart
+    Modify(Data(Any)) 
+    Create(File) a
+
+create, delete, and create, 300 ms apart
+    Create(File) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+
+create and delete, 0 ms apart
+    Modify(Data(Any)) 
+    Modify(Data(Any)) 
+
+create and delete, 300 ms apart
+    Create(File) a
+    Remove(Any) a
+    Modify(Data(Any)) 
+
+replace a file by a directory, 0 ms apart
+    Remove(Any) a
+    Modify(Any) 
+    Create(Folder) a
+
+replace a file by a directory, 300 ms apart
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Modify(Any) 
+    Create(Folder) a
+
+rename a file, 0 ms apart
+    Modify(Name(Any)) a
+    Create(File) b
+
+rename over a file, 0 ms apart
+    Remove(Any) b
+    Modify(Name(Any)) a
+    Create(File) b
+
+rename over a file, then rename it, 0 ms apart
+    Remove(Any) b
+    Modify(Name(Any)) a
+    Modify(Name(Any)) a
+    Create(File) c
+
+rename over a file, then rename it, 300 ms apart
+    Remove(Any) b
+    Modify(Name(Any)) a
+    Create(File) b
+    Modify(Name(Any)) b
+    Create(File) c
+
+rename a file there and back, 0 ms apart
+    Modify(Name(Any)) a
+    Create(File) a
+
+rename a file there and back, 300 ms apart
+    Modify(Name(Any)) a
+    Create(File) b
+    Modify(Name(Any)) b
+    Create(File) a
+
+rename a directory, 0 ms apart
+    Modify(Name(Any)) d
+    Create(Folder) e
+    Create(File) e/f
+
+delete a directory, 0 ms apart
+    Remove(Any) d/f
+    Modify(Data(Any)) d
+    Modify(Any) 
+    Remove(Any) d
+    Modify(Data(Any)) 
+
+create a directory and rename it, 0 ms apart
+    Modify(Any) 
+    Modify(Data(Any)) 
+    Create(Folder) e
+    Create(File) e/f
+
+create a directory and rename it, 300 ms apart
+    Modify(Any) 
+    Create(Folder) d
+    Create(File) d/f
+    Modify(Name(Any)) d
+    Create(Folder) e
+    Create(File) e/f
+after rename
+0 us later: new path 100, old path 0, neither 0
+1000 us later: new path 100, old path 0, neither 0
+20000 us later: new path 100, old path 0, neither 0
+
+unlink a file and link it again, 0 ms apart
+    Remove(Any) a
+    Modify(Any) a
+    Create(File) a
+  right
+
+unlink a file and link it again, 300 ms apart
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Create(File) a
+  right
+
+$ real --runs 150 --no-renames --show 3
+
+seed 139: [Mkdir("a"), Mkdir("b"), Remove("b"), Write("a/b"), Remove("a"), Mkdir("a"), Write("c"), Write("b")]
+    Modify(Any) 
+    Modify(Any) 
+    Create(Folder) a
+    Modify(Any) 
+    Create(File) c
+    Create(File) b
+    Create(File) last
+  missing [], phantom []
+  not watched any more: /root/t/notify-fuzz-59058/139/a
+
+openbsd x86_64, 150 runs of up to 24 operations, up to 0 us apart, no renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 1
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    2
+  creations reported again:              2 of 683
+    0m46.95s real     0m00.10s user     0m00.65s system
+[exit 0]
+$ real --runs 150 --show 3
+
+seed 5: [Write("b"), Write("a"), Rename("b", "c"), Write("b"), Remove("b")]
+    Create(File) b
+    Create(File) a
+    Create(File) c
+    Create(File) last
+  missing [], phantom ["b"]
+
+seed 145: [Write("c"), Mkdir("a"), Write("a/c"), Remove("a"), Mkdir("a"), Mkdir("b"), Write("b/c"), Write("b/c"), Remove("c")]
+    Create(File) c
+    Create(Folder) a
+    Modify(Any) 
+    Create(Folder) b
+    Create(File) b/c
+    Remove(Any) c
+    Create(File) last
+  missing [], phantom []
+  not watched any more: /root/t/notify-fuzz-46696/145/a
+
+openbsd x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    1
+  runs which left a directory unwatched: 1
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    1
+  creations reported again:              2 of 548
+    0m46.83s real     0m00.06s user     0m00.26s system
+[exit 0]
+$ real --runs 100 --pace 3000 --show 3
+
+openbsd x86_64, 100 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 444
+    1m12.57s real     0m00.11s user     0m00.26s system
+[exit 0]
+$ real --runs 300 --debounce 50 --show 6
+
+seed 5: [Write("b"), Write("a"), Rename("b", "c"), Write("b"), Remove("b")]
+    Create(File) b
+    Create(File) a
+    Create(File) c
+    Create(File) last
+  missing [], phantom ["b"]
+
+seed 145: [Write("c"), Mkdir("a"), Write("a/c"), Remove("a"), Mkdir("a"), Mkdir("b"), Write("b/c"), Write("b/c"), Remove("c")]
+    Create(Folder) a
+    Modify(Any) 
+    Create(Folder) b
+    Create(File) b/c
+    Remove(Any) c
+    Create(File) last
+  missing [], phantom []
+  not watched any more: /root/t/notify-fuzz-74714/145/a
+
+openbsd x86_64, 300 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
+  runs where something was missing:      0
+  runs where something was left over:    1
+  runs which left a directory unwatched: 1
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    1
+  creations reported again:              0 of 1048
+    3m05.28s real     0m00.20s user     0m00.68s system
+[exit 0]
+$ real --runs 150 --outside --debounce 50 --show 3
+
+openbsd x86_64, 150 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
+  runs where something was missing:      0
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 523
+    1m25.84s real     0m00.23s user     0m00.58s system
+[exit 0]

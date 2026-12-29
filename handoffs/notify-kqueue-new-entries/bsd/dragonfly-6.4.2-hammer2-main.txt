@@ -1,0 +1,389 @@
+test kqueue::tests::a_link_with_a_trailing_separator_stays_a_link_for_the_recursive_watch_above_it ... ok
+test kqueue::tests::chmod_dir ... ok
+test kqueue::tests::chmod_file ... ok
+test kqueue::tests::create_file ... ok
+test kqueue::tests::create_dir ... ok
+test kqueue::tests::create_write_overwrite ... ignored, non-recursive kqueue directory watches do not report individual child events
+test kqueue::tests::create_write_write_rename_write_remove ... ignored, expects inotify-style DataChange::Content and RemoveKind::File; kqueue emits Any
+test kqueue::tests::create_file_in_non_recursive_directory_with_existing_child ... ok
+test kqueue::tests::another_spelling_of_a_watched_path_removes_its_watches ... ok
+test kqueue::tests::delete_file ... ok
+test kqueue::tests::delete_dir ... ok
+test kqueue::tests::delete_self_dir ... ok
+test kqueue::tests::delete_self_file ... ok
+test kqueue::tests::fd_limit_stops_watches ... ignored, changes the process FD limit; run alone with --ignored --exact --test-threads=1
+test kqueue::tests::failed_entries_are_retried_after_parent_writes ... ok
+test kqueue::tests::internal_recursive_refresh_preserves_explicit_child ... ok
+test kqueue::tests::dynamic_user_data_uses_recursive_owner_and_keeps_parent_spelling ... ok
+test kqueue::tests::link_change_keeps_non_recursive_watch ... ok
+test kqueue::tests::missing_root_returns_path_not_found ... ok
+test kqueue::tests::recursive_creation ... ignored, kqueue does not emit create events for descendants found while adding child watches
+test kqueue::tests::move_out_of_watched_dir ... ok
+test kqueue::tests::recursive_remove_uses_tracked_watches ... ok
+test kqueue::tests::nested_recursive_watch_keeps_its_spelling_under_an_outer_watch ... ok
+test kqueue::tests::recursive_watch_is_installed_before_directory_create_event_is_delivered ... ok
+test kqueue::tests::recursive_watch_of_a_link_watches_new_entries_without_following_links ... ok
+test kqueue::tests::refresh_reports_cycle_and_registers_other_watches ... ok
+test kqueue::tests::refresh_reports_unreadable_directory_once_per_batch ... ok
+test kqueue::tests::rename_dir_twice ... ignored, kqueue directory scans can miss the intermediate path between rapid renames
+test kqueue::tests::rename_dir ... ok
+test kqueue::tests::rename_twice ... ignored, kqueue directory scans can miss the intermediate path between rapid renames
+test kqueue::tests::reported_error_does_not_hide_root_or_limit_failures ... ok
+test kqueue::tests::rename_file ... ok
+test kqueue::tests::rescan_errors_keep_the_directory_user_data ... ok
+test kqueue::tests::rewatching_a_replaced_directory_drops_the_watches_of_the_old_tree ... ok
+test kqueue::tests::rewatching_carved_out_child_does_not_restore_parent_recursive_state ... ok
+test kqueue::tests::rewatching_same_path_replaces_recursive_state ... ok
+test kqueue::tests::rewatching_child_preserves_recursive_parent_state ... ok
+test kqueue::tests::root_read_error_after_root_entry_is_still_returned ... ok
+test kqueue::tests::recursive_watches_skip_special_files ... ok
+test kqueue::tests::rewatching_updates_user_data_and_adds_untracked_entries ... ok
+test kqueue::tests::set_file_mtime ... ok
+test kqueue::tests::special_file_roots_return_errors ... ok
+test kqueue::tests::test_remove_recursive ... ok
+test kqueue::tests::unreadable_child_is_reported_and_other_watches_are_registered ... ok
+test kqueue::tests::unreadable_root_returns_error ... ok
+test kqueue::tests::unwatching_a_child_keeps_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_child_drops_the_links_that_loop_for_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_child_restores_the_watches_of_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_a_link_keeps_only_what_the_recursive_watch_above_it_watches ... ok
+test kqueue::tests::unwatching_a_child_keeps_the_watches_of_the_recursive_watch_above_it ... ok
+test kqueue::tests::unwatching_an_outer_watch_keeps_what_a_nested_recursive_watch_covers ... ok
+test kqueue::tests::unwatching_below_a_link_that_is_not_followed_removes_the_watch ... ok
+test kqueue::tests::watch_io_error_kinds ... ok
+test kqueue::tests::walk_errors_preserve_nested_watch_user_data ... ok
+test kqueue::tests::walk_reports_cycles_and_skips_missing_children ... ok
+test kqueue::tests::write_file ... ok
+test kqueue::tests::write_file_non_recursive_watch ... ok
+test kqueue::tests::write_rewatches_recreated_subdir ... ok
+test kqueue::tests::write_to_a_hardlink_pointed_to_the_watched_file_triggers_an_event ... ok
+test kqueue::tests::write_watches_file_that_replaced_subdir ... ok
+test kqueue::tests::write_watches_every_new_entry ... ok
+test kqueue::tests::kqueue_watcher_respects_event_kind_mask ... ok
+test result: ok. 56 passed; 0 failed; 6 ignored; 0 measured; 59 filtered out; finished in 0.23s
+
+
+create a file, 0 ms apart
+    Create(File) a
+
+create a directory and a file in it, 0 ms apart
+    Create(Folder) d
+    Modify(Any) 
+  WRONG: missing ["d/f"], phantom []
+
+create a directory and a file in it, 300 ms apart
+    Create(Folder) d
+    Modify(Any) 
+    Create(File) d/f
+
+write to a file, 0 ms apart
+    Modify(Data(Any)) a
+    Modify(Data(Size)) a
+
+delete a file and create it again, 0 ms apart
+    Modify(Data(Any)) 
+    Remove(Any) a
+  WRONG: missing ["a"], phantom []
+
+delete a file and create it again, 300 ms apart
+    Modify(Data(Any)) 
+    Remove(Any) a
+    Create(File) a
+
+create, delete, and create, 0 ms apart
+    Create(File) a
+
+create, delete, and create, 300 ms apart
+    Create(File) a
+    Modify(Data(Any)) 
+    Remove(Any) a
+    Create(File) a
+
+create and delete, 0 ms apart
+    Modify(Data(Any)) 
+
+create and delete, 300 ms apart
+    Create(File) a
+    Modify(Data(Any)) 
+    Remove(Any) a
+
+replace a file by a directory, 0 ms apart
+    Modify(Data(Any)) 
+    Modify(Any) 
+    Remove(Any) a
+  WRONG: missing ["a"], phantom []
+
+replace a file by a directory, 300 ms apart
+    Modify(Data(Any)) 
+    Remove(Any) a
+    Create(Folder) a
+    Modify(Any) 
+
+rename a file, 0 ms apart
+    Create(File) b
+    Modify(Name(Any)) a
+
+rename over a file, 0 ms apart
+    Modify(Data(Any)) 
+    Modify(Name(Any)) a
+    Remove(Any) b
+  WRONG: missing ["b"], phantom []
+
+rename over a file, then rename it, 0 ms apart
+    Create(File) c
+    Modify(Name(Any)) a
+    Remove(Any) b
+
+rename over a file, then rename it, 300 ms apart
+    Modify(Data(Any)) 
+    Modify(Name(Any)) a
+    Remove(Any) b
+    Create(File) c
+    Modify(Name(Any)) b
+
+rename a file there and back, 0 ms apart
+    Modify(Data(Any)) 
+    Modify(Name(Any)) a
+
+rename a file there and back, 300 ms apart
+    Create(File) b
+    Modify(Name(Any)) a
+    Create(File) a
+    Modify(Name(Any)) b
+
+rename a directory, 0 ms apart
+    Create(Folder) e
+    Modify(Name(Any)) d
+  WRONG: missing ["e/f"], phantom []
+
+delete a directory, 0 ms apart
+    Modify(Data(Any)) d
+    Remove(Any) d
+    Remove(Any) d/f
+    Modify(Data(Any)) 
+    Modify(Any) 
+
+create a directory and rename it, 0 ms apart
+    Create(Folder) e
+    Modify(Any) 
+  WRONG: missing ["e/f"], phantom []
+
+create a directory and rename it, 300 ms apart
+    Create(Folder) d
+    Modify(Any) 
+    Create(File) d/f
+    Create(Folder) e
+    Modify(Name(Any)) d
+  WRONG: missing ["e/f"], phantom []
+after rename
+0 us later: new path 0, old path 0, neither 100
+1000 us later: new path 100, old path 0, neither 0
+20000 us later: new path 100, old path 0, neither 0
+
+unlink a file and link it again, 0 ms apart
+    Modify(Data(Any)) 
+    Modify(Any) a
+  right
+
+unlink a file and link it again, 300 ms apart
+    Modify(Data(Any)) 
+    Modify(Any) a
+    Modify(Data(Any)) 
+  right
+
+$ real --runs 30 --no-renames --show 3
+
+seed 1: [Write("a"), Mkdir("b"), Write("a"), Mkdir("b/a"), Write("a"), Mkdir("c"), Mkdir("b/c"), Remove("a"), Write("b/b"), Write("c/b"), Write("c/a")]
+    Create(File) a
+    Create(Folder) c
+    Modify(Any) 
+    Create(Folder) b/c
+    Modify(Any) b
+    Create(Folder) c
+    Remove(Any) a
+    Modify(Data(Any)) b
+    Create(File) c/a
+    Create(File) last
+  missing ["b", "b/a", "b/b", "c/b"], phantom []
+
+seed 2: [Mkdir("c"), Write("c/a"), Mkdir("b"), Write("c/a"), Write("c/b"), Write("c/a"), Write("c/b"), Write("c/c"), Remove("b"), Remove("c/b")]
+    Create(Folder) c
+    Modify(Any) 
+    Create(Folder) b
+    Modify(Any) 
+    Create(File) c/c
+    Modify(Data(Any)) c/a
+    Modify(Data(Size)) c/a
+    Create(File) c/c
+    Create(File) last
+    Modify(Any) 
+    Modify(Data(Any)) c
+  missing ["c/a"], phantom ["b"]
+
+seed 4: [Write("b"), Write("b"), Write("c"), Remove("c"), Mkdir("c"), Write("b"), Write("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["b", "c"], phantom []
+
+dragonfly x86_64, 30 runs of up to 24 operations, up to 0 us apart, no renames, raw events
+  runs where something was missing:      28
+  runs where something was left over:    1
+  runs which left a directory unwatched: 1
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              4 of 51
+[exit 0]
+$ real --runs 30 --show 3
+
+seed 1: [Mkdir("b"), Write("a"), Mkdir("b/a"), Write("a"), Mkdir("c"), Mkdir("b/c"), Remove("a"), Rename("c", "b/c")]
+    Create(File) last
+    Modify(Any) 
+  missing ["b", "b/a", "b/c"], phantom []
+
+seed 2: [Mkdir("c"), Mkdir("b"), Rename("c", "a"), Remove("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["a"], phantom []
+
+seed 3: [Mkdir("a"), Write("c"), Write("b"), Remove("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["a", "c"], phantom []
+
+dragonfly x86_64, 30 runs of up to 24 operations, up to 0 us apart, with renames, raw events
+  runs where something was missing:      29
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 30
+[exit 0]
+$ real --runs 20 --pace 3000 --show 3
+
+seed 1: [Mkdir("b"), Write("a"), Mkdir("b/a"), Write("a"), Mkdir("c"), Mkdir("b/c"), Remove("a"), Rename("c", "b/c")]
+    Create(Folder) b
+    Modify(Any) 
+    Create(File) a
+    Create(Folder) b/a
+    Modify(Any) b
+    Modify(Data(Any)) a
+    Modify(Data(Size)) a
+    Create(Folder) c
+    Modify(Any) 
+    Create(Folder) b/c
+    Modify(Any) b
+    Modify(Data(Any)) 
+    Remove(Any) a
+    Modify(Data(Any)) 
+    Modify(Data(Any)) b
+    Modify(Name(Any)) c
+    Remove(Any) b/c
+    Create(File) last
+  missing ["b/c"], phantom []
+
+seed 7: [Mkdir("b"), Mkdir("a"), Rename("a", "b"), Mkdir("c")]
+    Create(Folder) b
+    Modify(Any) 
+    Create(Folder) a
+    Modify(Any) 
+    Modify(Data(Any)) 
+    Modify(Name(Any)) a
+    Remove(Any) b
+    Create(Folder) c
+    Modify(Any) 
+    Create(File) last
+  missing ["b"], phantom []
+
+seed 10: [Mkdir("a"), Write("a/c"), Write("a/a"), Mkdir("b"), Rename("a", "b/c")]
+    Create(Folder) a
+    Modify(Any) 
+    Create(File) a/c
+    Create(File) a/a
+    Create(Folder) b
+    Modify(Any) 
+    Modify(Data(Any)) 
+    Create(Folder) b/c
+    Modify(Name(Any)) a
+    Create(File) last
+  missing ["b/c/a", "b/c/c"], phantom []
+
+dragonfly x86_64, 20 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
+  runs where something was missing:      3
+  runs where something was left over:    0
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 92
+[exit 0]
+$ real --runs 60 --debounce 50 --show 6
+
+seed 1: [Mkdir("b"), Write("a"), Mkdir("b/a"), Write("a"), Mkdir("c"), Mkdir("b/c"), Remove("a"), Rename("c", "b/c")]
+    Create(File) last
+    Modify(Any) 
+  missing ["b", "b/a", "b/c"], phantom []
+
+seed 2: [Mkdir("c"), Mkdir("b"), Rename("c", "a"), Remove("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["a"], phantom []
+
+seed 3: [Mkdir("a"), Write("c"), Write("b"), Remove("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["a", "c"], phantom []
+
+seed 4: [Write("b"), Mkdir("c"), Mkdir("a"), Mkdir("a/c"), Write("a/b"), Mkdir("c/b"), Remove("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["a", "a/b", "a/c", "c", "c/b"], phantom []
+
+seed 5: [Write("b"), Write("a"), Rename("b", "c"), Write("b"), Remove("b")]
+    Create(File) last
+  missing ["a", "c"], phantom []
+
+seed 6: [Write("c"), Mkdir("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["b", "c"], phantom []
+
+dragonfly x86_64, 60 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
+  runs where something was missing:      55
+  runs where something was left over:    0
+  runs which left a directory unwatched: 1
+  runs where the last file had no event: 1
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 65
+[exit 0]
+$ real --runs 30 --outside --debounce 50 --show 3
+
+seed 2: [Mkdir("c"), Write("c/a")]
+    Create(Folder) c
+    Modify(Any) 
+    Create(File) last
+  missing ["c/a"], phantom []
+
+seed 3: [MoveIn("a"), Write("b"), Write("b"), MoveIn("b")]
+    Create(File) a
+    Modify(Data(Any)) 
+    Remove(Any) b
+    Create(File) last
+  missing ["b"], phantom []
+
+seed 4: [Write("b"), MoveIn("a"), Remove("b"), Mkdir("b")]
+    Create(File) last
+    Modify(Any) 
+  missing ["a", "b"], phantom []
+
+dragonfly x86_64, 30 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, debounced by 50 ms
+  runs where something was missing:      24
+  runs where something was left over:    1
+  runs which left a directory unwatched: 0
+  runs where the last file had no event: 0
+  runs with a rescan notice:             0
+  runs with an error:                    0
+  creations reported again:              0 of 38
+[exit 0]
