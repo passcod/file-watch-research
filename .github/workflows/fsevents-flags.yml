@@ -1,0 +1,68 @@
+name: fsevents-flags
+
+on:
+  push:
+    branches: [main]
+    paths: [fsevents-flags/**, '!fsevents-flags/**.md', .github/workflows/fsevents-flags.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fsevents-flags
+  cancel-in-progress: false
+
+jobs:
+  act:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: fsevents-flags
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: cc -Wall -Wextra -O1 flags.c -o flags -framework CoreServices
+      - name: Run
+        run: |
+          mkdir -p ../out
+          python3 -u flags.py ./flags --long 2>&1 | tee ../out/${{ matrix.os }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.os }}
+          path: out
+
+  save:
+    needs: act
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Save the output to the results branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv out "$RUNNER_TEMP/out"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin results
+            git switch -C results FETCH_HEAD
+            rm -rf fsevents-flags; cp -r "$RUNNER_TEMP/out" fsevents-flags
+            git add -f fsevents-flags
+            git commit -qm "FSEvents flags for $GITHUB_SHA, run $GITHUB_RUN_ID"
+            git push origin results && break
+            sleep 10
+          done

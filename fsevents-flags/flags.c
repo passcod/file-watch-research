@@ -1,0 +1,81 @@
+// Prints what FSEvents says, without Notify in between.
+//
+// Usage: flags [--no-root] PATH...
+// Each line has: seconds, event ID, file ID, flags, path.
+
+#include <CoreServices/CoreServices.h>
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+static const struct {
+    FSEventStreamEventFlags flag;
+    const char *name;
+} NAMES[] = {
+    {kFSEventStreamEventFlagMustScanSubDirs, "SCAN"},
+    {kFSEventStreamEventFlagUserDropped, "user-dropped"},
+    {kFSEventStreamEventFlagKernelDropped, "kernel-dropped"},
+    {kFSEventStreamEventFlagHistoryDone, "history-done"},
+    {kFSEventStreamEventFlagRootChanged, "ROOT"},
+    {kFSEventStreamEventFlagItemCreated, "created"},
+    {kFSEventStreamEventFlagItemRemoved, "removed"},
+    {kFSEventStreamEventFlagItemRenamed, "renamed"},
+    {kFSEventStreamEventFlagItemModified, "modified"},
+    {kFSEventStreamEventFlagItemInodeMetaMod, "inode"},
+    {kFSEventStreamEventFlagItemFinderInfoMod, "finder"},
+    {kFSEventStreamEventFlagItemChangeOwner, "owner"},
+    {kFSEventStreamEventFlagItemXattrMod, "xattr"},
+    {kFSEventStreamEventFlagItemCloned, "cloned"},
+    {kFSEventStreamEventFlagItemIsHardlink, "hardlink"},
+    {kFSEventStreamEventFlagItemIsLastHardlink, "last-hardlink"},
+};
+
+static void receive(ConstFSEventStreamRef stream, void *info, size_t count, void *paths,
+                    const FSEventStreamEventFlags flags[], const FSEventStreamEventId ids[]) {
+    (void)stream, (void)info;
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    for (size_t index = 0; index < count; index++) {
+        CFDictionaryRef event = CFArrayGetValueAtIndex(paths, index);
+        CFStringRef name = CFDictionaryGetValue(event, kFSEventStreamEventExtendedDataPathKey);
+        CFNumberRef number = CFDictionaryGetValue(event, kFSEventStreamEventExtendedFileIDKey);
+        char path[4096] = "?";
+        long long file = 0;
+        CFStringGetCString(name, path, sizeof path, kCFStringEncodingUTF8);
+        if (number) CFNumberGetValue(number, kCFNumberLongLongType, &file);
+        char list[512] = "";
+        for (size_t each = 0; each < sizeof NAMES / sizeof *NAMES; each++) {
+            if (flags[index] & NAMES[each].flag) {
+                strlcat(list, *list ? "+" : "", sizeof list);
+                strlcat(list, NAMES[each].name, sizeof list);
+            }
+        }
+        printf("%lld.%03ld\t%llu\t%lld\t%s\t%s\n", (long long)now.tv_sec, now.tv_nsec / 1000000,
+               ids[index], file, *list ? list : "-", path);
+    }
+    fflush(stdout);
+}
+
+int main(int argc, char **argv) {
+    FSEventStreamCreateFlags flags = kFSEventStreamCreateFlagUseCFTypes |
+                                     kFSEventStreamCreateFlagUseExtendedData |
+                                     kFSEventStreamCreateFlagFileEvents |
+                                     kFSEventStreamCreateFlagNoDefer |
+                                     kFSEventStreamCreateFlagWatchRoot;
+    CFMutableArrayRef paths = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
+    for (int index = 1; index < argc; index++) {
+        if (!strcmp(argv[index], "--no-root")) {
+            flags &= ~kFSEventStreamCreateFlagWatchRoot;
+            continue;
+        }
+        CFArrayAppendValue(paths,
+                           CFStringCreateWithCString(NULL, argv[index], kCFStringEncodingUTF8));
+    }
+    FSEventStreamRef stream = FSEventStreamCreate(NULL, receive, NULL, paths,
+                                                  kFSEventStreamEventIdSinceNow, 0, flags);
+    FSEventStreamSetDispatchQueue(stream, dispatch_queue_create("flags", NULL));
+    if (!FSEventStreamStart(stream)) return 1;
+    printf("ready\n");
+    fflush(stdout);
+    dispatch_main();
+}

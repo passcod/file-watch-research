@@ -91,6 +91,7 @@ jobs:
             grep '^notify = ' Cargo.toml
             "$bin/real" --runs 150 --no-renames --show 3
             "$bin/real" --runs 150 --show 3
+            "$bin/real" --runs 150 --outside --show 3
             "$bin/real" --runs 100 --pace 3000 --show 3
             "$bin/real" --runs 300 --debounce 50 --show 6
             "$bin/real" --runs 150 --outside --debounce 50 --show 3
