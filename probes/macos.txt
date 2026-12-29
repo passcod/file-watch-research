@@ -1,0 +1,3 @@
+40 runs: 0 wrong, 1158 notices, 0 scan notices, the last took 9 ms
+20,000 new files: 20000 told, 0 scan notices, 118 ms
+since event 1: 22058 notices for this directory, flags of the first: created+removed, 1314 ms

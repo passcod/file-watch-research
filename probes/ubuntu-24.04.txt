@@ -1,0 +1,23 @@
+
+=== whole-filesystem fanotify ===
+7.0.0-1020-azure | 4 cores
+ext4: 500 of 500 files in new directories, path right for 1967 of 1967 events
+btrfs: 500 of 500 files in new directories, path right for 1952 of 1952 events
+btrfs, marking a subvolume: mark: Invalid cross-device link
+xfs: 500 of 500 files in new directories, path right for 1992 of 1992 events
+tmpfs: 500 of 500 files in new directories, path right for 1961 of 1961 events
+overlayfs: mark: Operation not supported
+overlayfs with nfs_export: 500 of 500 files in new directories, path right for 1805 of 1805 events
+
+=== what a rename looks like ===
+
+=== time to begin, 50,000 directories ===
+stopped: OSError(28, 'No space left on device')
+
+=== mounts: are changes from the other side reported? ===
+bind mount: from inside: yes, from the other side: yes. statfs: ext2/ext3 (0xef53)
+FUSE (bindfs): from inside: yes, from the other side: NO. statfs: fuseblk (0x65735546)
+NFS: from inside: yes, from the other side: NO. statfs: nfs (0x6969)
+SMB: from inside: yes, from the other side: NO. statfs: smb2 (0xfe534d42)
+9p: from inside: NO, from the other side: NO. statfs: v9fs (0x1021997)
+overlayfs, lower layer: from inside: yes, from the other side: NO. statfs: overlayfs (0x794c7630)
