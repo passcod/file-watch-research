@@ -1,0 +1,24 @@
+[package]
+name = "interleave"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# `run.sh` replaces these with a checkout, to test a branch.
+[dependencies]
+libc = "0.2"
+log = "0.4"
+notify = { git = "https://github.com/notify-rs/notify", rev = "69fda31" }
+notify-fuzz = { path = "../notify-fuzz" }
+
+kqueue = { path = "fake-kqueue", optional = true }
+
+# `run.sh NAME CHECKOUT kqueue` turns this on, with a Notify that uses the fake.
+[features]
+kqueue = ["dep:kqueue"]
+
+[profile.release]
+debug = 1
+
+[workspace]
+exclude = ["fake-kqueue"]

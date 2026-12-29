@@ -1,0 +1,845 @@
+From 55f03fc2df1f5c1a7ae8e2e674cc04caf8a2c788 Mon Sep 17 00:00:00 2001
+From: Research agent <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 03:11:26 +1300
+Subject: [PATCH] fix(inotify): watch directories before reporting them
+
+Who hears of a new directory reads it, and relies on events from then on.
+The watch was only added after the event, so changes in between were lost,
+or left entries that nothing removed.
+
+After a queue overflow, directories from the lost events were never watched.
+Watch everything again, and report the rescan after that.
+
+The kernel merges two renames to the same name that follow each other. Look
+for the directory when the watch of the first ends.
+
+Assisted-by: Claude Opus 5.6
+---
+ notify/CHANGELOG.md   |   3 +
+ notify/src/inotify.rs | 532 ++++++++++++++++++++++++++++++++++++------
+ 2 files changed, 459 insertions(+), 76 deletions(-)
+
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index bf4318d..bb68590 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -10,6 +10,9 @@
+ - FIX: [inotify] report the files created in a new directory below a recursive watch before the directory itself is watched [#1137]
+ - FIX: [inotify] report the creation of an entry in a new directory once when both the scan of the directory and a native event find it
+ - FIX: [inotify] report changes in a directory that was just renamed under its new path
++- FIX: [inotify] report a new or moved directory once it is watched, so that nothing is lost between reading it and the watch
++- FIX: [inotify] watch everything again when the kernel drops events, and report the rescan after that
++- FIX: [inotify] keep watching a directory that takes the name of another right after a rename
+ 
+ [#1137]: https://github.com/notify-rs/notify/issues/1137
+ [#1143]: https://github.com/notify-rs/notify/issues/1143
+diff --git a/notify/src/inotify.rs b/notify/src/inotify.rs
+index d801711..a6116f2 100644
+--- a/notify/src/inotify.rs
++++ b/notify/src/inotify.rs
+@@ -192,14 +192,135 @@ fn read_available_events<'a>(
+     }
+ }
+ 
++/// A directory that appeared below a recursive watch, and is not walked yet.
++struct Discovered {
++    path: WatchPath,
++    /// Whether the walk reports the entries that it finds.
++    report_created: bool,
++    /// What to report about the directory itself once it is watched. Who hears of it reads it, and
++    /// has to get an event for what changes afterwards.
++    arrival: Option<Arrival>,
++}
++
++/// The directories of one batch of events that are still to be walked.
++#[derive(Default)]
++struct Discoveries {
++    dirs: Vec<Discovered>,
++    /// The paths of those with an arrival to report, and their indices.
++    arriving: HashMap<PathBuf, usize>,
++    /// The index of the last one, if it would be reported with its source.
++    paired: Option<usize>,
++}
++
++impl Discoveries {
++    fn push(&mut self, dir: Discovered) {
++        if let Some(arrival) = &dir.arrival {
++            let index = self.dirs.len();
++            self.arriving.insert(dir.path.absolute.clone(), index);
++            if let Arrival::Renamed {
++                source: Some(_), ..
++            } = arrival
++            {
++                self.paired = Some(index);
++            }
++        }
++        self.dirs.push(dir);
++    }
++
++    /// Another event follows. The source of the last rename can be something else from now on, so
++    /// only its destination will be reported.
++    fn next_event(&mut self) {
++        if let Some(index) = self.paired.take()
++            && let Some(Arrival::Renamed { source, .. }) = &mut self.dirs[index].arrival
++        {
++            *source = None;
++        }
++    }
++
++    /// Something else happens to what arrived at `path`, so its arrival has to be reported now.
++    fn leave(&mut self, path: &Path) -> Option<(WatchPath, Arrival)> {
++        let dir = &mut self.dirs[self.arriving.remove(path)?];
++        Some((dir.path.clone(), dir.arrival.take()?))
++    }
++
++    /// Whether `path` is in a directory whose arrival is still to be reported. Who hears of that
++    /// reads the directory, so there is no need to report the entry before.
++    fn is_in_arriving(&self, path: &Path) -> bool {
++        !self.arriving.is_empty()
++            && path
++                .ancestors()
++                .skip(1)
++                .any(|ancestor| self.arriving.contains_key(ancestor))
++    }
++
++    /// Follows a directory that was renamed from `from` to `to`.
++    fn rename(&mut self, from: &Path, to: &WatchPath) {
++        for mut dir in std::mem::take(self).dirs {
++            if dir.path.absolute.starts_with(from) {
++                if let Some(path) = rebase(dir.path.absolute, from, &to.absolute) {
++                    dir.path = to.child(path);
++                    self.push(dir);
++                }
++            } else if !dir.path.absolute.starts_with(&to.absolute) {
++                self.push(dir);
++            }
++        }
++    }
++}
++
++enum Arrival {
++    Created,
++    Renamed {
++        /// Unknown if the kernel dropped the event.
++        tracker: Option<usize>,
++        /// Whether to report the rename with its source as well, which can be unknown.
++        source: Option<Option<PathBuf>>,
++    },
++}
++
++impl Arrival {
++    fn into_events(self, path: &WatchPath) -> impl Iterator<Item = Event> {
++        let (first, second) = match self {
++            Self::Created => (Event::new(EventKind::Create(CreateKind::Folder)), None),
++            Self::Renamed { tracker, source } => {
++                let event = |mode| {
++                    let event = Event::new(EventKind::Modify(ModifyKind::Name(mode)));
++                    match tracker {
++                        Some(tracker) => event.set_tracker(tracker),
++                        None => event,
++                    }
++                };
++                (
++                    event(RenameMode::To),
++                    source.map(|source| event(RenameMode::Both).add_some_path(source)),
++                )
++            }
++        };
++        let path = path.clone();
++        [Some(first), second]
++            .into_iter()
++            .flatten()
++            .map(move |event| {
++                let event = event.add_path(path.requested.clone());
++                match path.user_data {
++                    Some(user_data) => event.set_user_data(user_data),
++                    None => event,
++                }
++            })
++    }
++}
++
++/// Plans to watch and walk a directory that `event` names. Gives `arrival` back if there is nothing
++/// to walk, so that it can be reported at once.
+ #[inline]
+ fn add_watch_by_event(
+     path: &PathBuf,
+     event: &inotify_sys::Event<&OsStr>,
+     report_created: bool,
++    arrival: Option<Arrival>,
+     watches: &HashMap<PathBuf, Watch>,
+-    add_watches: &mut Vec<(WatchPath, bool)>,
+-) {
++    add_watches: &mut Discoveries,
++) -> Option<Arrival> {
+     if event.mask.contains(EventMask::ISDIR)
+         && let Some(parent_path) = path.parent()
+         && let Some(watch) = watches.get(parent_path)
+@@ -211,14 +332,18 @@ fn add_watch_by_event(
+         .and_then(|root| root.user_data);
+         // Path spelling follows the immediate parent; user data follows the
+         // recursive owner, which can be above a non-recursive user watch.
+-        add_watches.push((
+-            WatchPath::from_parts(
++        add_watches.push(Discovered {
++            path: WatchPath::from_parts(
+                 path.to_owned(),
+                 reported_path(parent_path, &watch.metadata.reported_path, path),
+                 user_data,
+             ),
+             report_created,
+-        ));
++            arrival,
++        });
++        None
++    } else {
++        arrival
+     }
+ }
+ 
+@@ -660,7 +785,7 @@ impl EventLoop {
+     }
+ 
+     fn handle_inotify(&mut self) {
+-        let mut add_watches = Vec::new();
++        let mut add_watches = Discoveries::default();
+         let mut remove_watches = BTreeMap::new();
+         let mut moved_paths = HashSet::new();
+         let mut pending_events = std::mem::take(&mut self.pending_events);
+@@ -669,6 +794,9 @@ impl EventLoop {
+         // up to date and can follow it.
+         let mut movable: Option<(u32, PathBuf, Option<PathBuf>)> = None;
+         let mut replaced_descriptors = Vec::new();
++        let mut lost_events = false;
++        // Directories whose watch ended, without an event for them in their parent directory.
++        let mut ended: HashMap<PathBuf, WatchPath> = HashMap::new();
+ 
+         {
+             let mut buffer = [0; 1024];
+@@ -697,8 +825,7 @@ impl EventLoop {
+                             if event.mask.contains(EventMask::Q_OVERFLOW) {
+                                 // A lost removal would make a new entry look like the found one.
+                                 found_paths.clear();
+-                                let ev = Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan));
+-                                self.event_handler.handle_event(ev);
++                                lost_events = true;
+                             }
+ 
+                             if event.mask.contains(EventMask::IGNORED) {
+@@ -708,6 +835,20 @@ impl EventLoop {
+                                 let removed =
+                                     self.paths.get(&event.wd).cloned().unwrap_or_default();
+                                 for path in removed {
++                                    if let Some(watch) = self.watches.get(&path)
++                                        && watch.is_dir
++                                        && watch.metadata.is_recursive
++                                        && !watch.metadata.is_user_watch
++                                    {
++                                        ended.insert(
++                                            path.clone(),
++                                            WatchPath::from_parts(
++                                                path.clone(),
++                                                watch.metadata.reported_path.clone(),
++                                                watch.metadata.user_data,
++                                            ),
++                                        );
++                                    }
+                                     queue_watch_removal(
+                                         &path,
+                                         None,
+@@ -760,6 +901,25 @@ impl EventLoop {
+                                 .map(|target| &target.user_watch)
+                                 .collect();
+ 
++                            let arrived: Vec<_> = if event.mask.intersects(
++                                EventMask::DELETE
++                                    | EventMask::MOVED_FROM
++                                    | EventMask::MOVED_TO
++                                    | EventMask::CREATE,
++                            ) {
++                                targets
++                                    .iter()
++                                    .map(|target| {
++                                        ended.remove(&target.path);
++                                        add_watches.leave(&target.path)
++                                    })
++                                    .collect()
++                            } else {
++                                Vec::new()
++                            };
++                            add_watches.next_event();
++                            let mut arrived = arrived.into_iter();
++
+                             for target in &targets {
+                                 let EventTarget {
+                                     path,
+@@ -787,6 +947,10 @@ impl EventLoop {
+                                 {
+                                     self.unwalked_rename = Some(event.cookie);
+                                 }
++                                // What arrived here before leaves now.
++                                if let Some((path, arrival)) = arrived.next().flatten() {
++                                    evs.extend(arrival.into_events(&path));
++                                }
+                                 if event.mask.contains(EventMask::MOVED_FROM) && *requested {
+                                     queue_watch_removal(
+                                         path,
+@@ -866,14 +1030,6 @@ impl EventLoop {
+                                         );
+                                     }
+                                     if let Some(event_path) = event_path {
+-                                        evs.push(
+-                                            Event::new(EventKind::Modify(ModifyKind::Name(
+-                                                RenameMode::To,
+-                                            )))
+-                                            .set_tracker(event.cookie as usize)
+-                                            .add_path(event_path.clone()),
+-                                        );
+-
+                                         let source = rename_sources
+                                             .iter()
+                                             .position(|(watch, _)| watch == user_watch)
+@@ -881,18 +1037,20 @@ impl EventLoop {
+                                                 rename_sources.iter().position(|(watch, _)| {
+                                                     !destination_watches.contains(&watch)
+                                                 })
+-                                            });
+-                                        if let Some(source) = source {
+-                                            let (_, rename_event) = rename_sources.remove(source);
+-                                            evs.push(
+-                                                Event::new(EventKind::Modify(ModifyKind::Name(
+-                                                    RenameMode::Both,
+-                                                )))
+-                                                .set_tracker(event.cookie as usize)
+-                                                .add_some_path(rename_event.paths.first().cloned())
+-                                                .add_path(event_path.clone()),
+-                                            );
+-                                        }
++                                            })
++                                            .map(|source| rename_sources.remove(source).1);
++                                        let arrival = Arrival::Renamed {
++                                            tracker: Some(event.cookie as usize),
++                                            source: source
++                                                .map(|event| event.paths.first().cloned()),
++                                        };
++                                        // Watches that followed the directory are in place. Any
++                                        // other directory is reported once it is watched.
++                                        let (now, mut later) = if followed {
++                                            (Some(arrival), None)
++                                        } else {
++                                            (None, Some(arrival))
++                                        };
+                                         // The contents of a directory that moves in are not new,
+                                         // unless the directory is new and was not walked yet.
+                                         let reports_descendants = *reports_descendants
+@@ -907,14 +1065,24 @@ impl EventLoop {
+                                             || self.has_older_events
+                                             || (self.follow_links && changes_parent)
+                                         {
+-                                            add_watch_by_event(
++                                            later = add_watch_by_event(
+                                                 path,
+                                                 &event,
+                                                 reports_descendants,
++                                                later,
+                                                 &self.watches,
+                                                 &mut add_watches,
+                                             );
+                                         }
++                                        if let Some(arrival) = now.or(later) {
++                                            evs.extend(arrival.into_events(
++                                                &WatchPath::from_parts(
++                                                    path.clone(),
++                                                    event_path.clone(),
++                                                    None,
++                                                ),
++                                            ));
++                                        }
+                                     }
+                                 }
+                                 if event.mask.contains(EventMask::MOVE_SELF)
+@@ -934,26 +1102,29 @@ impl EventLoop {
+                                     && !already_found
+                                     && let Some(event_path) = event_path
+                                 {
+-                                    evs.push(
+-                                        Event::new(EventKind::Create(
+-                                            if event.mask.contains(EventMask::ISDIR) {
+-                                                CreateKind::Folder
+-                                            } else {
+-                                                CreateKind::File
+-                                            },
+-                                        ))
+-                                        .add_path(event_path.clone()),
+-                                    );
+                                     if *reports_descendants {
+                                         self.unwalked_dirs.insert(path.clone());
+                                     }
+-                                    add_watch_by_event(
++                                    let arrival = add_watch_by_event(
+                                         path,
+                                         &event,
+                                         *reports_descendants,
++                                        Some(Arrival::Created),
+                                         &self.watches,
+                                         &mut add_watches,
+                                     );
++                                    if arrival.is_some() {
++                                        evs.push(
++                                            Event::new(EventKind::Create(
++                                                if event.mask.contains(EventMask::ISDIR) {
++                                                    CreateKind::Folder
++                                                } else {
++                                                    CreateKind::File
++                                                },
++                                            ))
++                                            .add_path(event_path.clone()),
++                                        );
++                                    }
+                                 }
+                                 if event.mask.contains(EventMask::DELETE) {
+                                     if let Some(event_path) = event_path {
+@@ -1059,8 +1230,14 @@ impl EventLoop {
+                                 }
+                                 // Always drain this target's events, even without a reported path,
+                                 // so they use its user data. Reuse the buffer for the next target.
++                                // The descriptor of a directory that left can still have events, which
++                                // are not about its old path.
++                                let is_unwanted = add_watches.is_in_arriving(path)
++                                    || path
++                                        .parent()
++                                        .is_some_and(|parent| is_outdated(parent, &remove_watches));
+                                 for mut ev in evs.drain(..) {
+-                                    if self.event_kind_mask.matches(&ev.kind) {
++                                    if !is_unwanted && self.event_kind_mask.matches(&ev.kind) {
+                                         if let Some(user_data) = *user_data {
+                                             ev = ev.set_user_data(user_data);
+                                         }
+@@ -1087,6 +1264,21 @@ impl EventLoop {
+ 
+         self.release_descriptors(replaced_descriptors);
+ 
++        // The kernel merges two renames to the same name that follow each other. Then the only
++        // sign of the second is that the watch of the first ends, while there is a directory.
++        for (_, path) in ended {
++            if symlink_metadata(&path.absolute).is_ok_and(|metadata| metadata.is_dir()) {
++                add_watches.push(Discovered {
++                    path,
++                    report_created: false,
++                    arrival: Some(Arrival::Renamed {
++                        tracker: None,
++                        source: None,
++                    }),
++                });
++            }
++        }
++
+         // Moving a directory can leave dangling aliases of any of its descendants. Check all
+         // shared descriptors with a path in a moved subtree. Unshared paths in those subtrees
+         // are already covered by the recursive removals below.
+@@ -1105,6 +1297,9 @@ impl EventLoop {
+                     if !watch.metadata.is_user_watch
+                         && watch_metadata(path, watch.dereference).is_err()
+                     {
++                        // A directory above it can have been renamed, so its new path has to be
++                        // walked when the event for that comes.
++                        self.has_older_events = true;
+                         remove_watches
+                             .entry(path.clone())
+                             .or_insert(WatchRemoval::WithOsCall);
+@@ -1132,31 +1327,106 @@ impl EventLoop {
+             }
+         }
+ 
+-        self.add_discovered_dirs(add_watches);
++        self.add_discovered_dirs(add_watches.dirs);
++
++        if lost_events {
++            // What is reread because of this notice has to be watched before.
++            self.watch_again();
++            let event = Event::new(EventKind::Other).set_flag(Flag::Rescan);
++            self.event_handler.handle_event(Ok(event));
++        }
+     }
+ 
+-    /// Walks the directories that one batch of events found below recursive watches. The flag of
+-    /// a directory tells whether its walk reports the entries that it finds.
+-    fn add_discovered_dirs(&mut self, dirs: Vec<(WatchPath, bool)>) {
++    /// Adds every requested watch again, after the kernel lost events. Directories can have
++    /// appeared, left, or moved without a notice.
++    fn watch_again(&mut self) {
++        let mut requested: Vec<_> = self
++            .watches
++            .iter()
++            .filter(|(_, watch)| watch.metadata.is_user_watch)
++            .map(|(path, watch)| {
++                let mode = if watch.metadata.user_is_recursive {
++                    RecursiveMode::Recursive
++                } else {
++                    RecursiveMode::NonRecursive
++                };
++                (
++                    WatchPath::from_parts(
++                        path.clone(),
++                        watch.metadata.reported_path.clone(),
++                        watch.metadata.user_data,
++                    ),
++                    WatchPathConfig::new(mode).with_dereference_symlinks(watch.dereference),
++                )
++            })
++            .collect();
++        requested.sort_by(|(one, _), (other, _)| one.absolute.cmp(&other.absolute));
++        let descriptors: Vec<_> = self.paths.keys().cloned().collect();
++        let paths: Vec<_> = self.watches.keys().cloned().collect();
++        self.remove_watch_entries(paths);
++        self.release_descriptors(descriptors);
++        self.unwalked_dirs.clear();
++        self.unwalked_rename = None;
++        self.rename_events.clear();
++        for (path, config) in requested {
++            if let Err(err) = self.add_watch(
++                path, config, /*watch_self*/ true, /*report_created*/ false,
++            ) {
++                self.event_handler.handle_event(Err(err));
++            }
++        }
++    }
++
++    /// Reports a directory that is watched now.
++    fn report_arrival(&mut self, path: &WatchPath, arrival: Arrival) {
++        for event in arrival.into_events(path) {
++            if self.event_kind_mask.matches(&event.kind) {
++                self.event_handler.handle_event(Ok(event));
++            }
++        }
++    }
++
++    /// Walks the directories that one batch of events found below recursive watches, and reports
++    /// them once they are watched.
++    fn add_discovered_dirs(&mut self, mut dirs: Vec<Discovered>) {
++        // A directory is reported before what is in it.
++        dirs.sort_by(|one, other| one.path.absolute.cmp(&other.path.absolute));
+         let reports_files = self
+             .event_kind_mask
+             .matches(&EventKind::Create(CreateKind::File));
+         let mut listings = Listings {
+-            keep_files: reports_files && dirs.iter().any(|(_, report_created)| *report_created),
++            keep_files: reports_files && dirs.iter().any(|dir| dir.report_created),
+             by_directory: HashMap::new(),
+         };
+         // The walks add the directories that they cannot complete.
+         self.unwalked_dirs.clear();
+-        for (path, report_created) in dirs {
+-            if let Err(err) = self.add_discovered_dir(path, &mut listings, report_created) {
+-                match WalkFailure::of(&err.kind) {
+-                    WalkFailure::Skip => {}
+-                    WalkFailure::Report => self.event_handler.handle_event(Err(err)),
+-                    WalkFailure::Abort => {
+-                        self.event_handler.handle_event(Err(err));
+-                        break;
+-                    }
++        let mut aborted = false;
++        for Discovered {
++            path,
++            report_created,
++            mut arrival,
++        } in dirs
++        {
++            if aborted {
++                if let Some(arrival) = arrival {
++                    self.report_arrival(&path, arrival);
+                 }
++                continue;
++            }
++            let result =
++                self.add_discovered_dir(path.clone(), &mut listings, report_created, &mut arrival);
++            let failure = result.as_ref().err().map(|err| WalkFailure::of(&err.kind));
++            // If it is gone, then an event which says so follows.
++            if let Some(arrival) = arrival
++                && symlink_metadata(&path.absolute).is_ok()
++            {
++                self.report_arrival(&path, arrival);
++            }
++            if let Err(err) = result
++                && !matches!(failure, Some(WalkFailure::Skip))
++            {
++                aborted = matches!(failure, Some(WalkFailure::Abort));
++                self.event_handler.handle_event(Err(err));
+             }
+         }
+ 
+@@ -1317,6 +1587,7 @@ impl EventLoop {
+             dereference,
+             watch_self,
+             report_created,
++            &mut None,
+         )
+     }
+ 
+@@ -1333,7 +1604,7 @@ impl EventLoop {
+             /*report_files*/ false,
+         );
+         self.add_watches_for_paths(
+-            root, entries, true, true, false, /*report_created*/ false,
++            root, entries, true, true, false, /*report_created*/ false, &mut None,
+         )
+     }
+ 
+@@ -1343,6 +1614,7 @@ impl EventLoop {
+         path: WatchPath,
+         listings: &mut Listings,
+         report_created: bool,
++        arrival: &mut Option<Arrival>,
+     ) -> Result<()> {
+         let barriers = self.walk_barriers.clone();
+         // The walk starts below the recursive watch that covers `path`. A link back to a directory
+@@ -1356,7 +1628,7 @@ impl EventLoop {
+             Some(listings),
+             report_created,
+         );
+-        self.add_watches_for_paths(path, entries, true, true, false, report_created)
++        self.add_watches_for_paths(path, entries, true, true, false, report_created, arrival)
+     }
+ 
+     fn add_watches_for_paths<I>(
+@@ -1367,16 +1639,18 @@ impl EventLoop {
+         dereference: bool,
+         mut watch_self: bool,
+         report_created: bool,
++        arrival: &mut Option<Arrival>,
+     ) -> Result<()>
+     where
+         I: IntoIterator<Item = crate::StdResult<Walked, (PathBuf, Error)>>,
+     {
+         self.has_older_events = true;
+         let mut last_failed = None;
++        let arrived = root.clone();
+         let new_dir = report_created.then(|| root.absolute.clone());
+         let mut roots = WalkRoots::new(root);
+ 
+-        // For a CREATE-triggered walk, the first entry is the root whose event was already delivered.
++        // For a CREATE-triggered walk, the first entry is the root, which is reported once it is watched.
+         // Everything else in it was created before its parent's watch, and so has no native event, or
+         // after, and so can also have a queued native CREATE. `found_paths` identifies the latter.
+         for (index, path) in paths.into_iter().enumerate() {
+@@ -1430,6 +1704,14 @@ impl EventLoop {
+             }) {
+                 Ok(()) => {
+                     last_failed = None;
++                    // The walk reports what it finds, so the directory has to come first. If it was
++                    // renamed, then it only is reported after the walk.
++                    if index == 0
++                        && report_created
++                        && let Some(arrival) = arrival.take()
++                    {
++                        self.report_arrival(&arrived, arrival);
++                    }
+                     if let Some(path) = created_path {
+                         self.report_found(CreateKind::Folder, path);
+                     }
+@@ -1442,6 +1724,12 @@ impl EventLoop {
+                 Err(err) if last_failed.is_some() && last_failed.as_ref() == err.paths.first() => {}
+                 Err(err) => {
+                     last_failed = err.paths.first().cloned();
++                    // It exists, so it is reported even if it cannot be watched.
++                    if let Some(path) = created_path
++                        && !matches!(WalkFailure::of(&err.kind), WalkFailure::Skip)
++                    {
++                        self.report_found(CreateKind::Folder, path);
++                    }
+                     match WalkFailure::of(&err.kind) {
+                         WalkFailure::Skip => {}
+                         WalkFailure::Report => self.event_handler.handle_event(Err(err)),
+@@ -1775,21 +2063,8 @@ impl EventLoop {
+ 
+     /// Updates the walks that are still to do, after `move_watches` moved the watches at `from` to
+     /// `to`.
+-    fn move_walks(
+-        &mut self,
+-        from: &Path,
+-        to: &WatchPath,
+-        add_watches: &mut Vec<(WatchPath, bool)>,
+-    ) {
+-        for (path, report_created) in std::mem::take(add_watches) {
+-            if path.absolute.starts_with(from) {
+-                if let Some(path) = rebase(path.absolute, from, &to.absolute) {
+-                    add_watches.push((to.child(path), report_created));
+-                }
+-            } else if !path.absolute.starts_with(&to.absolute) {
+-                add_watches.push((path, report_created));
+-            }
+-        }
++    fn move_walks(&mut self, from: &Path, to: &WatchPath, add_watches: &mut Discoveries) {
++        add_watches.rename(from, to);
+         self.unwalked_dirs =
+             rebase_all(std::mem::take(&mut self.unwalked_dirs), from, &to.absolute);
+     }
+@@ -2364,6 +2639,14 @@ mod tests {
+         EventLoop::new(inotify, Box::new(|_| {}), config).unwrap()
+     }
+ 
++    fn discovered(path: WatchPath, report_created: bool) -> super::Discovered {
++        super::Discovered {
++            path,
++            report_created,
++            arrival: None,
++        }
++    }
++
+     fn test_event_loop() -> EventLoop {
+         test_event_loop_with_config(&Config::default())
+     }
+@@ -2471,6 +2754,7 @@ mod tests {
+                 true,
+                 true,
+                 false,
++                &mut None,
+             )
+             .unwrap();
+         let errors: Vec<_> = rx.try_iter().map(Result::unwrap_err).collect();
+@@ -2799,6 +3083,7 @@ mod tests {
+             true,
+             true,
+             false,
++            &mut None,
+         );
+         assert!(
+             result.is_ok(),
+@@ -5938,7 +6223,7 @@ mod tests {
+         // A directory below several watched paths can be walked once for each of them, but only
+         // one of the walks reports what it finds, and it need not be the first.
+         let new = WatchPath::new(&new, None).unwrap();
+-        event_loop.add_discovered_dirs(vec![(new.clone(), false), (new, true)]);
++        event_loop.add_discovered_dirs(vec![discovered(new.clone(), false), discovered(new, true)]);
+         let events = rx.try_iter().map(Result::unwrap).collect();
+         assert_eq!(
+             creations(events, root),
+@@ -5963,6 +6248,7 @@ mod tests {
+                 true,
+                 false,
+                 true,
++                &mut None,
+             )
+             .unwrap();
+         assert!(!event_loop.pending_events.is_empty());
+@@ -6094,13 +6380,107 @@ mod tests {
+         assert_eq!(
+             created,
+             [
++                (CreateKind::Folder, "new/sub"),
+                 (CreateKind::File, "new/sub/file"),
+-                (CreateKind::Folder, "old/sub"),
+             ]
+             .map(|(kind, path)| (kind, path.to_owned()))
+         );
+     }
+ 
++    /// Watches `root`, and calls `react` for each event before the watcher goes on.
++    fn watch_and_react(
++        root: &Path,
++        react: impl Fn(&Event) + Send + 'static,
++    ) -> (INotifyWatcher, mpsc::Receiver<Event>) {
++        let (tx, rx) = mpsc::channel();
++        let mut watcher = INotifyWatcher::new(
++            move |event: Result<Event>| {
++                let event = event.expect("no errors");
++                react(&event);
++                let _ = tx.send(event);
++            },
++            Config::default().with_event_kinds(EventKindMask::CORE),
++        )
++        .expect("watcher");
++        watcher
++            .watch(root, RecursiveMode::Recursive)
++            .expect("watch");
++        (watcher, rx)
++    }
++
++    fn wait_for_event(rx: &mpsc::Receiver<Event>, found: impl Fn(&Event) -> bool) -> bool {
++        std::iter::from_fn(|| rx.recv_timeout(Duration::from_secs(5)).ok())
++            .any(|event| found(&event))
++    }
++
++    #[test]
++    fn what_leaves_a_new_directory_once_it_is_reported_is_reported() {
++        let tmpdir = crate::test::testdir();
++        let outside = crate::test::testdir();
++        let new = tmpdir.path().join("new");
++        std::fs::create_dir(outside.path().join("new")).unwrap();
++        std::fs::write(outside.path().join("new/file"), "").unwrap();
++
++        let file = new.join("file");
++        let removed = file.clone();
++        let (_watcher, rx) = watch_and_react(tmpdir.path(), move |event| {
++            // Who reads the directory now has seen the file.
++            if event.paths == [removed.parent().unwrap()] {
++                let _ = std::fs::remove_file(&removed);
++            }
++        });
++        std::fs::rename(outside.path().join("new"), &new).unwrap();
++        assert!(wait_for_event(&rx, |event| {
++            event.kind.is_remove() && event.paths == [file.clone()]
++        }));
++    }
++
++    #[test]
++    fn what_changes_in_a_moved_directory_once_it_is_reported_is_reported() {
++        let tmpdir = crate::test::testdir();
++        let outside = crate::test::testdir();
++        let new = tmpdir.path().join("new");
++        std::fs::create_dir(outside.path().join("new")).unwrap();
++
++        let file = new.join("file");
++        let written = file.clone();
++        let (_watcher, rx) = watch_and_react(tmpdir.path(), move |event| {
++            if event.paths == [written.parent().unwrap()] {
++                std::fs::write(&written, "").unwrap();
++            }
++        });
++        std::fs::rename(outside.path().join("new"), &new).unwrap();
++        assert!(wait_for_event(&rx, |event| event.paths == [file.clone()]));
++    }
++
++    #[test]
++    fn directories_from_a_queue_overflow_are_watched() {
++        let limit: usize = std::fs::read_to_string("/proc/sys/fs/inotify/max_queued_events")
++            .unwrap()
++            .trim()
++            .parse()
++            .unwrap();
++        if limit > 100_000 {
++            return;
++        }
++        let tmpdir = crate::test::testdir();
++        let root = tmpdir.path().to_path_buf();
++        let (_watcher, rx) = watch_and_react(tmpdir.path(), move |event| {
++            // More events than the queue can hold, while the watcher waits.
++            if event.paths == [root.join("start")] && event.kind.is_create() {
++                for index in 0..=limit {
++                    std::fs::write(root.join((index % 2).to_string()), "").unwrap();
++                }
++                std::fs::create_dir(root.join("lost")).unwrap();
++            }
++        });
++        std::fs::write(tmpdir.path().join("start"), "").unwrap();
++        assert!(wait_for_event(&rx, Event::need_rescan));
++        let file = tmpdir.path().join("lost/file");
++        std::fs::write(&file, "").unwrap();
++        assert!(wait_for_event(&rx, |event| event.paths == [file.clone()]));
++    }
++
+     #[test]
+     fn a_directory_that_a_walk_missed_is_watched_after_its_parent_is_renamed() {
+         let tmpdir = testdir();
+@@ -6115,7 +6495,7 @@ mod tests {
+         event_loop.remove_watch(sub.clone(), true).unwrap();
+         event_loop.handle_inotify();
+         std::fs::rename(root.join("a"), root.join("b")).unwrap();
+-        event_loop.add_discovered_dirs(vec![(WatchPath::new(&sub, None).unwrap(), true)]);
++        event_loop.add_discovered_dirs(vec![discovered(WatchPath::new(&sub, None).unwrap(), true)]);
+ 
+         drain_events(&mut event_loop, &rx);
+         assert!(event_loop.watches.contains_key(&root.join("b/sub")));
+-- 
+2.43.0
+

@@ -1,0 +1,10 @@
+[package]
+name = "kqueue"
+version = "1.2.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+libc = "0.2"
+
+[workspace]

@@ -26,9 +26,11 @@ Once something is taken, its branch replaces the patch in the folder.
 | Folder | Pick up | Project | Applies to | Branch | State |
 | --- | --- | --- | --- | --- | --- |
 | [notify-rename-paths](notify-rename-paths) | Taken | Notify | notify-rs/notify#1152 | `inotify-rename-paths`, on `inotify-report-new-files` | Pushed with three fixes, no pull request yet |
+| [notify-watch-before-telling](notify-watch-before-telling) | **Yes** | Notify | `inotify-rename-paths` | None | Ready to review, after the rename fixes |
 | [notify-debouncer-seal](notify-debouncer-seal) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1153 | None | Prototype, to discuss first |
 | [notify-fsevents-removal](notify-fsevents-removal) | Taken | Notify | main | `fsevents-removal-order`, on `main` | Reviewed and pushed, no pull request yet |
 | [notify-kqueue-new-entries](notify-kqueue-new-entries) | Taken | Notify | main | `kqueue-new-entries`, on `main` | Reviewed, tested on the BSDs, and pushed with four fixes, no pull request yet |
+| [notify-kqueue-lost-renames](notify-kqueue-lost-renames) | Not yet: its test is running on a Mac | Notify | `kqueue-new-entries` | None | Being tested |
 | [notify-1153-macos-renames](notify-1153-macos-renames) | Taken | Notify | notify-rs/notify#1153 | `debouncer-rename-new-directory`, on `main` | Pushed to the pull request, as two commits |
 | [notify-debouncer-young-renames](notify-debouncer-young-renames) | Taken | Notify | main | `debouncer-rename-new-directory`, on `main` | Pushed to notify-rs/notify#1153, which can't do without it |
 | [notify-fsevents-repeated-creations](notify-fsevents-repeated-creations) | **Yes** | Notify | main | None | Ready to review |

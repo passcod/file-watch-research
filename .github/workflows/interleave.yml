@@ -1,0 +1,118 @@
+name: interleave
+
+on:
+  push:
+    branches: [main]
+    paths: [interleave/**, '!interleave/**.md', handoffs/notify-watch-before-telling/*.patch, handoffs/notify-kqueue-lost-renames/*.patch, .github/workflows/interleave.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interleave
+  cancel-in-progress: false
+
+jobs:
+  explore:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: inotify-main, ref: 69fda31}
+          - {name: inotify-branch, ref: c639866}
+          - {name: inotify-patch, ref: c639866, patch: notify-watch-before-telling/watch-before-telling.patch}
+          - {name: kqueue-branch, ref: 10009b7, system: kqueue}
+          - {name: kqueue-patch, ref: 10009b7, system: kqueue, patch: notify-kqueue-lost-renames/lost-renames.patch}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: notify-rs/notify
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+          path: notify
+          persist-credentials: false
+      - run: git -C notify apply "$GITHUB_WORKSPACE/handoffs/${{ matrix.patch }}"
+        if: matrix.patch
+      - name: Explore
+        run: |
+          sudo sysctl -w fs.inotify.max_user_instances=8192
+          export TMPDIR=/dev/shm
+          interleave/run.sh new "$PWD/notify" ${{ matrix.system }}
+          mkdir out
+          run() { timeout 80m "$TMPDIR/interleave-new" "$@"; }
+          {
+            run --ops 2
+            if [ -z "${{ matrix.system }}" ]; then
+              for fault in overflow limit refused; do echo; echo "# $fault"; run --ops 2 --fault $fault; done
+            fi
+          } > "out/${{ matrix.name }}-2.txt" 2>&1
+          seq 0 5 | xargs -P 4 -I{} sh -c 'timeout 75m $TMPDIR/interleave-new --ops 3 --start {} > "out/${{ matrix.name }}-3-{}.txt" 2>&1 || true'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
+
+  # The test for the lost rename needs a real kqueue.
+  kqueue-tests:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: notify-rs/notify
+          ref: 10009b7
+          fetch-depth: 0
+          path: notify
+          persist-credentials: false
+      - run: |
+          mkdir out
+          cd notify
+          git apply ../handoffs/notify-kqueue-lost-renames/lost-renames.patch
+          for index in 1 2 3; do
+            cargo test -p notify --lib --no-default-features --features macos_kqueue kqueue >>../out/kqueue-tests-patch.txt 2>&1 || true
+          done
+          sed -i '' 's/&& is_renamed(fd, &path) =>/\&\& false \&\& is_renamed(fd, \&path) =>/' notify/src/kqueue.rs
+          git diff --stat | cat
+          cargo test -p notify --lib --no-default-features --features macos_kqueue a_rename_right >../out/kqueue-tests-without.txt 2>&1 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kqueue-tests
+          path: out
+
+  save:
+    needs: [explore, kqueue-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Save the output to the results branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv out "$RUNNER_TEMP/out"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin results
+            git switch -C results FETCH_HEAD
+            rm -rf interleave; cp -r "$RUNNER_TEMP/out" interleave
+            git add -f interleave
+            git commit -qm "Interleaving for $GITHUB_SHA, run $GITHUB_RUN_ID"
+            git push origin results && break
+            sleep 10
+          done
