@@ -44,6 +44,11 @@ struct Plan<'a> {
     fault: Fault,
 }
 
+/// Without a slash at the end if `path` is empty.
+fn join(base: &Path, path: &Path) -> PathBuf {
+    base.components().chain(path.components()).collect()
+}
+
 /// What inotify watches in this process, by inode.
 fn watched_inodes() -> Vec<u64> {
     let mut all = vec![];
@@ -124,20 +129,23 @@ fn run(plan: &Plan, choices: Vec<bool>) -> Outcome {
         drop(guard);
         let result = match &action {
             Action::Watch(path, recursive) => watcher.watch(
-                &base.join(path),
+                &join(base, path),
                 if *recursive {
                     RecursiveMode::Recursive
                 } else {
                     RecursiveMode::NonRecursive
                 },
             ),
-            Action::Unwatch(path) => watcher.unwatch(&base.join(path)),
+            Action::Unwatch(path) => watcher.unwatch(&join(base, path)),
             Action::Disk(_) => unreachable!(),
         };
         let mut guard = schedule::lock();
         let schedule = guard.as_mut().unwrap();
+        let world = schedule.world.as_mut().unwrap();
+        if let (Ok(()), Action::Watch(path, _)) = (&result, &action) {
+            world.watches(&join(base, path));
+        }
         if let Err(error) = result {
-            let world = schedule.world.as_mut().unwrap();
             world.log.push(Entry::Error(format!("returned {error:?}")));
         }
         schedule.main_turn = false;
@@ -163,13 +171,7 @@ fn run(plan: &Plan, choices: Vec<bool>) -> Outcome {
         }),
     );
     let short = |path: &Path| path.strip_prefix(base).unwrap().display().to_string();
-    if cfg!(not(feature = "kqueue"))
-        && plan
-            .actions
-            .iter()
-            .all(|action| matches!(action, Action::Disk(_)))
-        && root.is_dir()
-    {
+    if cfg!(not(feature = "kqueue")) && root.is_dir() {
         let inode =
             |path: &PathBuf| std::os::unix::fs::MetadataExt::ino(&fs::metadata(path).unwrap());
         let wanted: BTreeMap<_, _> = directories.iter().map(|path| (inode(path), path)).collect();
@@ -323,6 +325,39 @@ fn explore(plan: &Plan, limit: usize, totals: &mut Totals) {
     }
 }
 
+/// The operations by themselves, or with a second watch that is added before the last two of them,
+/// and removed before the last. The path in front is watched all the time.
+fn with_watches(start: &[&str], ops: Vec<Op>, watches: bool) -> Vec<(&'static str, Vec<Action>)> {
+    let ops: Vec<_> = ops.into_iter().map(Action::Disk).collect();
+    if !watches {
+        return vec![("", ops)];
+    }
+    let mut all = vec![];
+    let text = format!("{ops:?}");
+    for root in ["", "a"] {
+        // What happens to the watched directory itself is another question.
+        if root == "a" && (!start.contains(&"a/") || text.contains("\"a\"")) {
+            continue;
+        }
+        for other in ["", "a", "a/a", "b"] {
+            if other == root {
+                continue;
+            }
+            for recursive in [true, false] {
+                let mut actions = ops.clone();
+                let last = actions.len() - 1;
+                actions.insert(last, Action::Unwatch(other.into()));
+                actions.insert(
+                    last.saturating_sub(1),
+                    Action::Watch(other.into(), recursive),
+                );
+                all.push((root, actions));
+            }
+        }
+    }
+    all
+}
+
 fn main() {
     let mut args = Args::from_env();
     let count: usize = args.value("--ops", 2);
@@ -337,6 +372,8 @@ fn main() {
     let only: usize = args.value("--start", usize::MAX);
     let part: usize = args.value("--part", 0);
     let parts: usize = args.value("--parts", 1);
+    // Also add and remove another watch.
+    let watches = args.flag("--watches");
     let list: String = args.value("--list", String::new());
     world::RELIST.store(args.flag("--relist"), std::sync::atomic::Ordering::Relaxed);
     if args.flag("--trace") {
@@ -360,22 +397,21 @@ fn main() {
         if only != usize::MAX && only != index {
             continue;
         }
-        for (number, ops) in plans::sequences(start, count, renames)
-            .into_iter()
-            .enumerate()
-        {
+        let sequences = plans::sequences(start, count, renames);
+        for (number, ops) in sequences.into_iter().enumerate() {
             if number % parts != part {
                 continue;
             }
-            let actions: Vec<_> = ops.into_iter().map(Action::Disk).collect();
-            let plan = Plan {
-                base: &base,
-                start,
-                root: "",
-                actions: &actions,
-                fault,
-            };
-            explore(&plan, limit, &mut totals);
+            for (root, actions) in with_watches(start, ops, watches) {
+                let plan = Plan {
+                    base: &base,
+                    start,
+                    root,
+                    actions: &actions,
+                    fault,
+                };
+                explore(&plan, limit, &mut totals);
+            }
         }
     }
     println!(

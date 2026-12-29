@@ -19,11 +19,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: inotify-main, ref: 69fda31}
-          - {name: inotify-branch, ref: c639866}
-          - {name: inotify-patch, ref: c639866, patch: notify-watch-before-telling/watch-before-telling.patch}
-          - {name: kqueue-branch, ref: 10009b7, system: kqueue}
-          - {name: kqueue-patch, ref: 10009b7, system: kqueue, patch: notify-kqueue-lost-renames/lost-renames.patch}
+          - {name: inotify-main, ref: 69fda3101295e09ef2e3cc2daac5531c7b11f6de}
+          - {name: inotify-branch, ref: c6398662a0d3393ccff0fec251098579eddbda18}
+          - {name: inotify-patch, ref: c6398662a0d3393ccff0fec251098579eddbda18, patch: notify-watch-before-telling/watch-before-telling.patch}
+          - {name: kqueue-branch, ref: 10009b74ee73289065821ebbc87b2fa69b89bd53, system: kqueue}
+          - {name: kqueue-patch, ref: 10009b74ee73289065821ebbc87b2fa69b89bd53, system: kqueue, patch: notify-kqueue-lost-renames/lost-renames.patch}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: notify-rs/notify
-          ref: 10009b7
+          ref: 10009b74ee73289065821ebbc87b2fa69b89bd53
           fetch-depth: 0
           path: notify
           persist-credentials: false

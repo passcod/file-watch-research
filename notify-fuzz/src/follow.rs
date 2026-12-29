@@ -64,6 +64,12 @@ impl Follower {
             .collect()
     }
 
+    /// Adds what the program found out by itself.
+    pub fn adopt(&mut self, found: &Tree) {
+        self.read.retain(|known| !found.contains(known));
+        self.tree.extend(found.iter().cloned());
+    }
+
     /// Follows one event.
     ///
     /// The disk is only read where an event doesn't say enough by itself: after a rescan notice,

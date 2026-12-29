@@ -157,6 +157,12 @@ impl World {
         }
     }
 
+    fn only_disk(&self) -> bool {
+        self.actions
+            .iter()
+            .all(|action| matches!(action, Action::Disk(_)))
+    }
+
     pub fn is_done(&self) -> bool {
         self.done == self.actions.len()
     }
@@ -235,6 +241,22 @@ impl World {
             }
         }
         self.log.push(Entry::Told(event));
+    }
+
+    /// The program has begun to watch `path` as well, and reads it.
+    pub fn watches(&mut self, path: &Path) {
+        if !path.starts_with(&self.root) || !path.exists() {
+            return;
+        }
+        let mut found = list(path);
+        if path != self.root {
+            found.insert(path.to_owned());
+        }
+        for looker in [&mut self.prompt, &mut self.begin] {
+            looker.read.retain(|known| !found.contains(known));
+            looker.tree.extend(found.iter().cloned());
+        }
+        self.trusting.adopt(&found);
     }
 
     pub fn failed(&mut self, fault: Fault) {
@@ -342,7 +364,10 @@ impl World {
             if let Entry::Told(event) = entry {
                 for path in &event.paths {
                     if !path.starts_with(root) {
-                        wrong.push(("C7 outside", short(path)));
+                        // Another watch can be for this one.
+                        if self.only_disk() {
+                            wrong.push(("C7 outside", short(path)));
+                        }
                     } else if path != root && !self.ever.contains(path) {
                         wrong.push(("C7 never existed", short(path)));
                     }
