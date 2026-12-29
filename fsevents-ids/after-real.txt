@@ -59,6 +59,8 @@ create and delete, 300 ms apart
     Remove(File) a
 
 replace a file by a directory, 0 ms apart
+    Create(File) a
+    Modify(Data(Content)) a
     Remove(File) a
     Create(Folder) a
 
@@ -153,7 +155,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1468
+  creations reported again:              0 of 1463
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, raw events
   runs where something was missing:      0
@@ -162,7 +164,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1227
+  creations reported again:              0 of 1226
 
 macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames and moves in and out, raw events
   runs where something was missing:      0
@@ -171,7 +173,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 1016
+  creations reported again:              0 of 1010
 
 macos aarch64, 200 runs of up to 24 operations, up to 3000 us apart, with renames, raw events
   runs where something was missing:      0
@@ -189,4 +191,4 @@ macos aarch64, 1000 runs of up to 24 operations, up to 0 us apart, with renames,
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              0 of 3440
+  creations reported again:              0 of 3439

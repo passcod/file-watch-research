@@ -208,8 +208,6 @@ seed 4: [Write("b"), Write("b"), Write("c"), Remove("c"), Mkdir("c"), Write("b")
     Create(File) b
     Modify(Metadata(Any)) b
     Modify(Data(Content)) b
-    Create(File) c
-    Modify(Data(Content)) c
     Remove(File) c
     Create(File) c
     Modify(Data(Content)) c
@@ -228,7 +226,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, no renames, ra
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              354 of 1747
+  creations reported again:              342 of 1737
 
 seed 8: [Write("c"), Mkdir("a"), Remove("c"), Mkdir("b"), Mkdir("c"), Rename("c", "b/c"), Write("c")]
     Create(Folder) 
@@ -282,7 +280,7 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames, 
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              99 of 1304
+  creations reported again:              99 of 1303
 
 seed 4: [Write("b"), MoveIn("a"), Remove("b"), Mkdir("b")]
     Create(Folder) 
@@ -337,9 +335,10 @@ macos aarch64, 300 runs of up to 24 operations, up to 0 us apart, with renames a
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              109 of 1135
+  creations reported again:              110 of 1137
 
 seed 1: [Mkdir("b"), Write("a"), Mkdir("b/a"), Write("a"), Mkdir("c"), Mkdir("b/c"), Remove("a"), Rename("c", "b/c")]
+    Create(Folder) 
     Create(Folder) b
     Create(File) a
     Modify(Data(Content)) a
@@ -396,7 +395,7 @@ macos aarch64, 200 runs of up to 24 operations, up to 3000 us apart, with rename
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              214 of 1047
+  creations reported again:              215 of 1049
 
 macos aarch64, 1000 runs of up to 24 operations, up to 0 us apart, with renames, debounced by 50 ms
   runs where something was missing:      0
@@ -405,4 +404,4 @@ macos aarch64, 1000 runs of up to 24 operations, up to 0 us apart, with renames,
   runs where the last file had no event: 0
   runs with a rescan notice:             0
   runs with an error:                    0
-  creations reported again:              72 of 3523
+  creations reported again:              73 of 3525
