@@ -56,8 +56,8 @@ jobs:
         run: |
           out=../out/${{ matrix.name }}.txt
           cargo build --release ${{ matrix.features }} >"$out" 2>&1 || exit 0
-          timeout 420 target/release/sync-check 100 >"$out" 2>&1 || echo "exit $?" >>"$out"
-          timeout 420 target/release/sync-check 100 8 >>"$out" 2>&1 || echo "exit $?" >>"$out"
+          target/release/sync-check 100 >"$out" 2>&1 || echo "exit $?" >>"$out"
+          target/release/sync-check 100 8 >>"$out" 2>&1 || echo "exit $?" >>"$out"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

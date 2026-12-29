@@ -93,11 +93,25 @@ fn hear(events: &Receiver<notify::Result<Event>>, missing: &mut HashSet<PathBuf>
     }
 }
 
-fn check<W: Watcher>(name: &str, config: Config, rounds: usize, sync: bool) {
-    println!(
-        "{name}{}:",
-        if sync { "" } else { ", without calling sync" }
-    );
+#[derive(Clone, Copy, PartialEq)]
+enum How {
+    /// Looks at once, to see what `sync` adds.
+    Nothing,
+    Sync,
+    /// Writes a file in another directory of the same watcher, and waits until that is reported.
+    Marker,
+    /// The same, and calls `sync` to hurry it up.
+    MarkerAndSync,
+}
+
+fn check<W: Watcher>(name: &str, config: Config, rounds: usize, how: How) {
+    let how_name = match how {
+        How::Nothing => "nothing",
+        How::Sync => "sync",
+        How::Marker => "a marker elsewhere",
+        How::MarkerAndSync => "a marker elsewhere, and sync",
+    };
+    println!("{name}, {how_name}:");
     for (change, prepare, make) in CHANGES {
         let (mut early, mut late, mut lost) = (0, vec![], 0);
         let mut took = vec![];
@@ -106,6 +120,11 @@ fn check<W: Watcher>(name: &str, config: Config, rounds: usize, sync: bool) {
         let (sender, events) = channel();
         let mut watcher = W::new(sender, config.clone()).unwrap();
         watcher.watch(&root, RecursiveMode::Recursive).unwrap();
+        let markers = tempfile::tempdir().unwrap();
+        let markers = markers.path().canonicalize().unwrap();
+        if matches!(how, How::Marker | How::MarkerAndSync) {
+            watcher.watch(&markers, RecursiveMode::Recursive).unwrap();
+        }
         for round in 0..rounds {
             let dir = root.join(round.to_string());
             fs::create_dir(&dir).unwrap();
@@ -117,27 +136,61 @@ fn check<W: Watcher>(name: &str, config: Config, rounds: usize, sync: bool) {
 
             let mut missing: HashSet<_> = make(&dir).into_iter().collect();
             let start = Instant::now();
-            if sync {
-                watcher.sync().unwrap();
+            match how {
+                How::Nothing => (),
+                How::Sync => watcher.sync().unwrap(),
+                How::Marker | How::MarkerAndSync => {
+                    let marker = markers.join(round.to_string());
+                    fs::write(&marker, "").unwrap();
+                    let mut seen = false;
+                    while !seen && start.elapsed() < Duration::from_secs(5) {
+                        if how == How::MarkerAndSync {
+                            watcher.sync().unwrap();
+                        }
+                        // Stops at the marker, so that what comes after it counts as late.
+                        while let Ok(event) = events.recv_timeout(Duration::from_millis(1)) {
+                            let paths = event.unwrap().paths;
+                            seen |= paths.contains(&marker);
+                            paths.iter().for_each(|path| {
+                                missing.remove(path);
+                            });
+                            if seen {
+                                break;
+                            }
+                        }
+                    }
+                }
             }
             took.push(start.elapsed());
             let synced = Instant::now();
-            hear(&events, &mut missing, synced);
+            if matches!(how, How::Nothing | How::Sync) {
+                hear(&events, &mut missing, synced);
+            }
             if missing.is_empty() {
                 early += 1;
                 continue;
             }
-            hear(&events, &mut missing, synced + Duration::from_secs(3));
+            hear(
+                &events,
+                &mut missing,
+                synced + Duration::from_millis(if lost > 5 { 300 } else { 3000 }),
+            );
             if missing.is_empty() {
                 late.push(synced.elapsed());
             } else {
+                if lost == 0 {
+                    println!(
+                        "  e.g. never {:?}",
+                        missing.iter().next().unwrap().strip_prefix(&root)
+                    );
+                }
                 lost += 1;
             }
         }
         took.sort();
         late.sort();
         println!(
-            "  {change:<11} in time {early:>4}, late {:>4}{}, never {lost}; sync took {:.1?}, at most {:.1?}",
+            "  {change:<11} in time {early:>4}, late {:>4}{}, never {lost}; took {:.1?}, at most {:.1?}",
             late.len(),
             late.last().map_or(String::new(), |most| format!(
                 " (by {:.1?}, at most {most:.1?})",
@@ -164,10 +217,12 @@ fn main() {
             });
         }
         let name = format!("{:?}", RecommendedWatcher::kind());
-        check::<RecommendedWatcher>(&name, Config::default(), rounds, false);
-        check::<RecommendedWatcher>(&name, Config::default(), rounds, true);
+        check::<RecommendedWatcher>(&name, Config::default(), rounds, How::Nothing);
+        for how in [How::Sync, How::Marker, How::MarkerAndSync] {
+            check::<RecommendedWatcher>(&name, Config::default(), rounds, how);
+        }
         let config = Config::default().with_manual_polling();
-        check::<PollWatcher>("PollWatcher", config, rounds.min(20), true);
+        check::<PollWatcher>("PollWatcher", config, rounds.min(20), How::Sync);
         stop.store(true, Ordering::Relaxed);
     });
 }
