@@ -58,13 +58,17 @@ Notify's kqueue tests pass there, with 6 new ones.
 All of the results above are from macOS on ARM. kqueue is an option there, but it's the default on
 OpenBSD, NetBSD, DragonFly, and FreeBSD before 14.5, and none of those have been tried.
 
-**On FreeBSD, use 14.4 or older.** From 14.5, Notify picks inotify when it's built there, and none of
-this code runs. `probe` and `real` don't say which one they use, so check the version first.
+Cross-compile, and run the binaries in the VMs. A cross-compiled Notify uses kqueue on any version of
+FreeBSD, unless the feature `freebsd_inotify` is on. Built on FreeBSD 14.5 or later itself, it would
+pick inotify, and none of this code would run.
 
-For Notify at `8b60b15`, without and then with the patch:
+`x86_64-unknown-freebsd` and `x86_64-unknown-netbsd` have a prebuilt standard library in rustup.
+`x86_64-unknown-openbsd` and `x86_64-unknown-dragonfly` don't, so they need nightly, `rust-src`, and
+`-Z build-std`. All need a linker and the system's libraries for the target.
 
-    ulimit -n 10000     # kqueue needs a descriptor for each file
-    cargo test -p notify --lib kqueue
+For Notify at `8b60b15`, without and then with the patch, this prints the path of the test binary:
+
+    cargo test -p notify --lib --no-run --target $TARGET
 
 Then the fuzzer, in `notify-fuzz` here. No feature is needed, as kqueue is the default. For the patched
 one, add this to its `Cargo.toml`, with `path` for each of `notify`, `notify-types`,
@@ -73,13 +77,18 @@ one, add this to its `Cargo.toml`, with `path` for each of `notify`, `notify-typ
     [patch."https://github.com/notify-rs/notify"]
     notify = { path = "…/notify/notify" }
 
-    cargo build --release
-    target/release/probe
-    target/release/real --runs 150 --no-renames --show 3
-    target/release/real --runs 150 --show 3
-    target/release/real --runs 100 --pace 3000 --show 3
-    target/release/real --runs 300 --debounce 50 --show 6
-    target/release/real --runs 150 --outside --debounce 50 --show 3
+    cargo build --release --target $TARGET
+
+In the VM, with the test binary, `probe`, and `real`:
+
+    ulimit -n 10000     # kqueue needs a descriptor for each file
+    ./notify-… kqueue
+    ./probe
+    ./real --runs 150 --no-renames --show 3
+    ./real --runs 150 --show 3
+    ./real --runs 100 --pace 3000 --show 3
+    ./real --runs 300 --debounce 50 --show 6
+    ./real --runs 150 --outside --debounce 50 --show 3
 
 Without the patch it can take half an hour, as it waits for events that never come. `--runs 30` is
 enough to see the problem. Please put the outputs in a folder `bsd/` beside this file, with the system
