@@ -16,6 +16,7 @@ use notify_fuzz::{
 };
 use std::{
     path::{Path, PathBuf},
+    sync::atomic::{AtomicBool, Ordering::Relaxed},
     time::Duration,
 };
 
@@ -60,6 +61,9 @@ fn run(
     }
     // The service saw these too, before Notify was watching.
     daemon.watch();
+    if OLD.load(Relaxed) {
+        daemon.forget();
+    }
 
     let mut raw = Follower::new();
     let mut debounced = Follower::new();
@@ -170,11 +174,15 @@ fn search(
     }
 }
 
+/// Whether what was there before the watch had been there for long.
+static OLD: AtomicBool = AtomicBool::new(false);
+
 fn main() {
     let mut args = Args::from_env();
     let length = args.value("--ops", 3);
     let show = args.flag("--show");
     let show_debounced = args.value("--show-debounced", 0);
+    OLD.store(args.flag("--old"), Relaxed);
     args.finish();
 
     let paths: Vec<PathBuf> = ["a", "a/a", "a/b", "b", "b/a", "b/b"]

@@ -3,9 +3,11 @@
 
 use crate::{
     disk,
-    fsevent::{ReportedCreations, StreamFlags, translate_flags_with},
+    fsevent::{
+        FileAtPath, HAS_FILES, ReportedCreations, ReportedFiles, StreamFlags, translate_flags_with,
+    },
 };
-use notify::Event;
+use notify::{Event, EventKind, event::ModifyKind};
 use notify_fuzz::ops::{Change, Op};
 use std::{
     collections::HashMap,
@@ -77,6 +79,7 @@ pub struct Daemon {
     history: HashMap<(PathBuf, u64), StreamFlags>,
     /// Part of Notify, not of the service.
     creations: ReportedCreations,
+    files: ReportedFiles,
 }
 
 impl Same {
@@ -100,6 +103,7 @@ impl Daemon {
                 with_renames: true,
                 ..Default::default()
             },
+            files: new_files(),
         }
     }
 
@@ -168,6 +172,7 @@ impl Daemon {
             with_renames: true,
             ..Default::default()
         };
+        self.files = new_files();
     }
 
     /// Forgets which flags were already sent. The service does this from time to time.
@@ -209,17 +214,42 @@ impl Daemon {
                 note.flags = *history;
             }
             if !self.policy.scan {
-                self.translate(&note.path, note.flags, &mut events);
+                self.translate(&note.path, note.file, note.flags, &mut events);
             }
         }
         if self.policy.scan {
             let root = Path::new(disk::ROOT);
-            self.translate(root, StreamFlags::MUST_SCAN_SUBDIRS, &mut events);
+            self.translate(root, 0, StreamFlags::MUST_SCAN_SUBDIRS, &mut events);
         }
         events
     }
 
-    fn translate(&mut self, path: &Path, mut flags: StreamFlags, events: &mut Vec<Event>) {
+    fn translate(
+        &mut self,
+        path: &Path,
+        file: u64,
+        mut flags: StreamFlags,
+        events: &mut Vec<Event>,
+    ) {
+        if HAS_FILES {
+            #[allow(clippy::unnecessary_mut_passed)]
+            let report = self.files.report(path, file, flags, Instant::now(), || {
+                disk::id(path).map_or(FileAtPath::Nothing, FileAtPath::File)
+            });
+            let Some(report) = report else { return };
+            for part in report.parts {
+                translate_flags_with(part, true, |mut event| {
+                    if let EventKind::Modify(ModifyKind::Name(mode)) = &mut event.kind
+                        && let Some((side, tracker)) = report.rename
+                    {
+                        *mode = side;
+                        event = event.set_tracker(tracker);
+                    }
+                    events.push(event.add_path(path.into()));
+                });
+            }
+            return;
+        }
         #[allow(clippy::unnecessary_mut_passed)]
         self.creations
             .filter(path, &mut flags, Instant::now(), || disk::exists(path));
@@ -239,4 +269,11 @@ impl Daemon {
             add(flags);
         }
     }
+}
+
+#[allow(clippy::field_reassign_with_default)]
+fn new_files() -> ReportedFiles {
+    let mut files = ReportedFiles::default();
+    files.with_renames = true;
+    files
 }

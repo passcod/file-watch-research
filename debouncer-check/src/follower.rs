@@ -101,6 +101,8 @@ impl Follower {
 
     fn rename(&mut self, from: &Path, to: &Path) {
         if !self.tree.contains(from) {
+            // Something in it can still be known, as entries can come before their directory.
+            self.remove(from);
             return self.arrive(to);
         }
         let moved: Vec<PathBuf> = self

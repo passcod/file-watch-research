@@ -177,8 +177,52 @@ fn translation(text: &str) -> String {
         "
         .to_owned()
     };
+    // Uses the IDs of the files. Not every version does.
+    let files = if text.contains("struct ReportedFiles") {
+        let imports = "use std::{collections::{BTreeMap, HashMap}, sync::atomic::{AtomicUsize, Ordering}};\n\
+                       use notify_types::event::RenameMode;\n\
+                       const REMEMBER_FILES: Duration = Duration::from_secs(120);\n\
+                       pub const HAS_FILES: bool = true;\n";
+        let imports = if text.contains("struct ReportedCreations") {
+            imports.to_owned()
+        } else {
+            format!("use std::{{ops::Bound, path::PathBuf, time::Duration}};\n{imports}")
+        };
+        let context = {
+            let start = text.find("const CONTEXT_FLAGS").unwrap();
+            text[start..start + text[start..].find(";\n").unwrap() + 2].to_owned()
+        };
+        [
+            &imports,
+            &context,
+            "#[derive(Clone, Copy, Debug, PartialEq, Eq)]\npub ",
+            &item("enum FileAtPath"),
+            "#[derive(Debug, Default)]\npub ",
+            &item("struct Report {")
+                .replace("    parts:", "    pub parts:")
+                .replace("    rename:", "    pub rename:"),
+            "#[derive(Debug)]\n",
+            &item("struct OpenRename"),
+            "#[derive(Debug, Default)]\npub ",
+            &item("struct ReportedFiles").replace("    with_renames:", "    pub with_renames:"),
+            &item("impl ReportedFiles").replacen("fn", "pub fn", 1),
+        ]
+        .concat()
+    } else {
+        "use notify_types::event::RenameMode;
+        pub const HAS_FILES: bool = false;
+        pub enum FileAtPath { Nothing, File(u64) }
+        pub struct Report { pub parts: Vec<StreamFlags>, pub rename: Option<(RenameMode, usize)> }
+        #[derive(Default)]
+        pub struct ReportedFiles { pub with_renames: bool }
+        impl ReportedFiles {
+            pub fn report(&self, _: &Path, _: u64, _: StreamFlags, _: Instant, _: impl FnOnce() -> FileAtPath) -> Option<Report> { None }
+        }
+        "
+        .to_owned()
+    };
     format!(
-        "#[allow(non_upper_case_globals)]\nmod fs {{\n{}}}\n{}\n{}\n{creations}",
+        "#[allow(non_upper_case_globals)]\nmod fs {{\n{}}}\n{}\n{}\n{creations}\n{files}",
         constants.concat(),
         item("bitflags::bitflags! {")
             .replace(

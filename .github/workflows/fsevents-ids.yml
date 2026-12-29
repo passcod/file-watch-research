@@ -1,0 +1,136 @@
+name: fsevents-ids
+
+on:
+  push:
+    branches: [main]
+    paths: [handoffs/notify-fsevents-file-ids/*.patch, .github/workflows/fsevents-ids.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fsevents-ids
+  cancel-in-progress: true
+
+env:
+  BASE: 93918f1 # fsevents-removal-order
+  DEBOUNCER: 5abd0e2 # notify-rs/notify#1153
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Get Notify with the patch
+        run: |
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
+          cd "$RUNNER_TEMP/notify"
+          git checkout -q $BASE
+          git apply "$GITHUB_WORKSPACE"/handoffs/notify-fsevents-file-ids/file-ids.patch
+      - name: Test
+        run: |
+          mkdir -p out; out=$PWD/out/${{ matrix.os }}-tests.txt
+          cd "$RUNNER_TEMP/notify"
+          cargo clippy -p notify --all-targets 2>&1 | tee "$out"
+          cargo test -p notify --lib 2>&1 | tee -a "$out"
+          cargo test -p notify-debouncer-full -p notify-debouncer-mini 2>&1 | tee -a "$out"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.os }}
+          path: out
+
+  # The same random operations for Notify without the patch and with it.
+  fuzz:
+    if: ${{ !contains(github.event.head_commit.message, 'tests only') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [before, after]
+    runs-on: macos-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+        working-directory: notify-fuzz
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: notify-fuzz
+      - name: Use that Notify
+        run: |
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
+          cd "$RUNNER_TEMP/notify"
+          git config user.name x; git config user.email x@example.com
+          git checkout -q $BASE
+          git fetch -q origin debouncer-rename-new-directory
+          git merge -q --no-edit $DEBOUNCER
+          if [ ${{ matrix.version }} = after ]; then
+            git apply "$GITHUB_WORKSPACE"/handoffs/notify-fsevents-file-ids/file-ids.patch
+          fi
+          cd "$GITHUB_WORKSPACE/notify-fuzz"
+          {
+            echo; echo '[patch."https://github.com/notify-rs/notify"]'
+            for crate in notify notify-types notify-debouncer-full file-id; do
+              echo "$crate = { path = \"$RUNNER_TEMP/notify/$crate\" }"
+            done
+          } >> Cargo.toml
+      - name: Run
+        run: |
+          mkdir -p ../out
+          cargo build --release >../out/${{ matrix.version }}-build.txt 2>&1
+          bin=target/release
+          {
+            "$bin/probe"
+            "$bin/real" --runs 300 --no-renames --show 3 --show-repeated
+            "$bin/real" --runs 300 --show 3 --show-repeated
+            "$bin/real" --runs 300 --outside --show 3 --show-repeated
+            "$bin/real" --runs 200 --pace 3000 --show 3 --show-repeated
+            "$bin/real" --runs 400 --debounce 50 --show 6
+          } >../out/${{ matrix.version }}-real.txt 2>&1 || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.version }}
+          path: out
+
+  save:
+    needs: [test, fuzz]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Save the output to the results branch
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv out "$RUNNER_TEMP/out"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin results
+            git switch -C results FETCH_HEAD
+            mkdir -p fsevents-ids; cp -r "$RUNNER_TEMP/out/." fsevents-ids
+            git add -f fsevents-ids
+            git commit -qm "FSEvents IDs for $GITHUB_SHA, run $GITHUB_RUN_ID"
+            git push origin results && break
+            sleep 10
+          done
