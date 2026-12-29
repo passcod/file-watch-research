@@ -6,100 +6,100 @@ warn: this might cause rustup commands to take longer time to finish than expect
 info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
     Updating crates.io index
  Downloading crates ...
-  Downloaded diff v0.1.13
-  Downloaded zmij v1.0.23
-  Downloaded windows-strings v0.5.1
-  Downloaded unicode-ident v1.0.27
-  Downloaded console v0.16.8
-  Downloaded windows-core v0.62.2
-  Downloaded encode_unicode v1.0.0
-  Downloaded similar v2.7.0
-  Downloaded memchr v2.8.4
-  Downloaded insta v1.49.0
-  Downloaded serde_json v1.0.157
-  Downloaded serde_core v1.0.230
-  Downloaded nix v0.32.0
-  Downloaded proc-macro2 v1.0.107
-  Downloaded quote v1.0.47
-  Downloaded tokio-macros v2.7.2
-  Downloaded syn v3.0.10
-  Downloaded syn v2.0.119
-  Downloaded pretty_assertions v1.4.1
-  Downloaded pin-project-lite v0.2.19
-  Downloaded itoa v1.0.19
   Downloaded cfg_aliases v0.2.2
+  Downloaded zmij v1.0.23
+  Downloaded windows-future v0.3.2
+  Downloaded pin-project-lite v0.2.19
+  Downloaded windows-core v0.62.2
+  Downloaded yansi v1.0.1
+  Downloaded similar v2.7.0
+  Downloaded trash v5.4.2
+  Downloaded pretty_assertions v1.4.1
+  Downloaded insta v1.49.0
+  Downloaded memchr v2.8.4
+  Downloaded serde_json v1.0.157
+  Downloaded diff v0.1.13
+  Downloaded syn v2.0.119
   Downloaded bitflags v2.13.2
+  Downloaded serde_core v1.0.230
+  Downloaded proc-macro2 v1.0.107
+  Downloaded encode_unicode v1.0.0
+  Downloaded unicode-ident v1.0.27
+  Downloaded syn v3.0.10
+  Downloaded nix v0.32.0
+  Downloaded quote v1.0.47
+  Downloaded console v0.16.8
+  Downloaded itoa v1.0.19
   Downloaded windows-threading v0.2.1
+  Downloaded windows-strings v0.5.1
   Downloaded windows-result v0.4.1
   Downloaded windows-numerics v0.3.1
-  Downloaded yansi v1.0.1
   Downloaded windows-interface v0.59.3
-  Downloaded trash v5.4.2
   Downloaded windows-implement v0.60.2
-  Downloaded windows-future v0.3.2
   Downloaded windows-collections v0.3.2
+  Downloaded tokio-macros v2.7.2
   Downloaded tokio v1.54.2
   Downloaded windows v0.62.2
-   Compiling windows-link v0.2.1
    Compiling proc-macro2 v1.0.107
-   Compiling quote v1.0.47
+   Compiling windows-link v0.2.1
    Compiling unicode-ident v1.0.27
-   Compiling windows-strings v0.5.1
+   Compiling quote v1.0.47
    Compiling windows-result v0.4.1
+   Compiling windows-strings v0.5.1
    Compiling windows-sys v0.61.2
    Compiling libc v0.2.192
-   Compiling getrandom v0.4.4
    Compiling cfg-if v1.0.5
+   Compiling getrandom v0.4.4
    Compiling windows-threading v0.2.1
-   Compiling windows-link v0.101.0
-   Compiling cfg_aliases v0.2.2
    Compiling serde_core v1.0.230
+   Compiling windows-link v0.101.0
    Compiling zmij v1.0.23
+   Compiling cfg_aliases v0.2.2
    Compiling nix v0.32.0
    Compiling winapi-util v0.1.11
-   Compiling fastrand v2.5.0
-   Compiling once_cell v1.21.4
    Compiling encode_unicode v1.0.0
+   Compiling fastrand v2.5.0
    Compiling syn v2.0.119
    Compiling syn v3.0.10
+   Compiling once_cell v1.21.4
    Compiling serde_json v1.0.157
    Compiling bitflags v2.13.2
-   Compiling console v0.16.8
    Compiling tempfile v3.27.0
+   Compiling console v0.16.8
    Compiling same-file v1.0.6
    Compiling diff v0.1.13
    Compiling yansi v1.0.1
-   Compiling pin-project-lite v0.2.19
-   Compiling itoa v1.0.19
-   Compiling memchr v2.8.4
    Compiling log v0.4.35
+   Compiling pin-project-lite v0.2.19
    Compiling notify v9.0.1 (D:\a\file-watch-research\file-watch-research\notify-src\notify)
+   Compiling memchr v2.8.4
+   Compiling itoa v1.0.19
    Compiling similar v2.7.0
-   Compiling windows-interface v0.59.3
    Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
    Compiling tokio-macros v2.7.2
-   Compiling insta v1.49.0
    Compiling windows-core v0.62.2
-   Compiling pretty_assertions v1.4.1
+   Compiling insta v1.49.0
    Compiling windows-collections v0.3.2
-   Compiling windows-future v0.3.2
    Compiling windows-numerics v0.3.1
+   Compiling windows-future v0.3.2
    Compiling tokio v1.54.2
-   Compiling walkdir v2.5.1
+   Compiling pretty_assertions v1.4.1
    Compiling windows v0.62.2
+   Compiling walkdir v2.5.1
    Compiling notify-types v2.3.1 (D:\a\file-watch-research\file-watch-research\notify-src\notify-types)
    Compiling windows-sys v0.101.0
    Compiling xxhash-rust v0.8.21
    Compiling trash v5.4.2
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 36.49s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.44s
      Running unittests src\lib.rs (target\debug\deps\notify-12acf8af1bf14191.exe)
 
 running 66 tests
 test config::tests::config_default_windows_separator_style_is_auto ... ok
 test config::tests::config_with_windows_separator_style ... ok
 test windows::extended_information_tests::decode_both_formats_without_struct_alignment_or_tail_padding ... ok
-test windows::extended_information_tests::a_valid_prefix_survives_a_malformed_record_and_failed_rearm ... ok
 test windows::extended_information_tests::decode_rejects_truncated_names_and_invalid_offsets_in_both_formats ... ok
+test windows::extended_information_tests::a_valid_prefix_survives_a_malformed_record_and_failed_rearm ... ok
 test windows::extended_information_tests::access_denied_without_deletion_reports_only_the_rearm_error ... ok
 test windows::extended_information_tests::extended_classification_uses_entry_attributes_after_path_replacement ... ok
 test windows::extended_information_tests::extended_recursive_lifecycle_preserves_paths_and_modification_kinds ... ok
@@ -109,9 +109,9 @@ test windows::extended_information_tests::malformed_and_overflow_completions_rep
 test windows::extended_information_tests::rearming_can_overwrite_the_buffer_before_event_delivery ... ok
 test windows::extended_information_tests::received_length_bounds_decoding_in_both_formats ... ok
 test windows::extended_information_tests::masks_filter_mixed_notification_batches_in_both_formats ... ok
-test windows::extended_information_tests::standard_create_classification_waits_until_dispatch ... ok
 test windows::extended_information_tests::unavailable_api_is_an_error_only_when_requested ... ok
 test windows::shared_watch_tests::completed_reads_reuse_the_request_and_buffer ... ok
+test windows::extended_information_tests::standard_create_classification_waits_until_dispatch ... ok
 test tests::test_windows_trash_dir ... ok
 test windows::extended_information_tests::extended_single_file_filter_and_unwatch ... ok
 test windows::shared_watch_tests::shared_read_reports_loss_and_errors_for_each_subscription ... ok
@@ -119,9 +119,9 @@ test windows::shared_watch_tests::stale_directory_cleanup_keeps_a_replacement_wa
 test windows::shared_watch_tests::directory_and_file_subscriptions_remain_independent ... ok
 test windows::tests::access_denied_existence_error_does_not_emit_remove ... ok
 test windows::tests::auto_separator_style_keeps_relative_slash_watch_style ... ok
-test windows::shared_watch_tests::directory_notifications_use_the_configured_separator_style ... ok
 test windows::tests::chmod_dir ... ok
 test windows::tests::chmod_file ... ok
+test windows::shared_watch_tests::directory_notifications_use_the_configured_separator_style ... ok
 test windows::tests::create_dir ... ok
 test windows::tests::create_file ... ok
 test windows::tests::create_write_overwrite ... ok
@@ -158,9 +158,9 @@ test windows::tests::watcher_is_send_and_sync ... ok
 test windows::tests::write_file ... ok
 test windows::tests::write_file_non_recursive_watch ... ok
 test windows::tests::a_file_is_watched_in_another_case ... ok
-test windows::tests::configure_and_drop_do_not_need_a_timed_wakeup ... ok
 test windows::tests::unwatch_waits_for_pending_callback_before_returning ... ok
+test windows::tests::configure_and_drop_do_not_need_a_timed_wakeup ... ok
 test windows::tests::write_to_a_hardlink_pointed_to_the_file_in_the_watched_dir_doesnt_trigger_an_event ... ok
 
-test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 46 filtered out; finished in 1.76s
+test result: ok. 66 passed; 0 failed; 0 ignored; 0 measured; 46 filtered out; finished in 1.74s
 

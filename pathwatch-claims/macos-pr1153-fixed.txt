@@ -20,7 +20,7 @@ I4   then edit top/x/b/file
 F2   then rename it back
        ["Remove(Any) top/a/b"]
 F2   then edit it
-       ["Create(File) top/a/b/file", "Modify(Metadata(Any)) top/a/b/file", "Modify(Data(Content)) top/a/b/file"]
+       ["Modify(Metadata(Any)) top/a/b/file", "Modify(Data(Content)) top/a/b/file"]
 I5   watch a/one and a/two, and rename a to b: Ok(()) (W5)
        ["Remove(Any) a/two", "Remove(Any) a/one"]
 I5   then edit b/one
@@ -30,8 +30,70 @@ I6   watch folders a, m, and z, where m can't be read: ok
 I6   then edit a/file and z/file
        ["Create(File) a/file", "Modify(Metadata(Any)) a/file", "Modify(Data(Content)) a/file", "Create(File) z/file", "Modify(Metadata(Any)) z/file", "Modify(Data(Content)) z/file"]
 P2   poll every 100 ms for 1.5 s, with a folder that can't be read
-       "13 errors"
+       "12 errors"
 I7   3000 files, 0 ms for each event (F6, W6)
        "3000 of 3000 files reported, 0 rescan notices, 0 errors"
 I7   3000 files, 5 ms for each event (F6, W6)
-       "506 of 3000 files reported, 1 rescan notices, 0 errors"
+       "507 of 3000 files reported, 1 rescan notices, 0 errors"
+I7   30000 files, 1 ms for each event (F6, W6)
+       "971 of 30000 files reported, 3 rescan notices, 0 errors"
+I9   read a file, with default
+       []
+I9   read a file, with EventKindMask::CORE
+       []
+F1   400 files while watching 40 more folders one by one (W9, worst of 4)
+       "400 of 400 files reported, 0 rescan notices, 0 errors"
+F3   watch link, which leads to real, and edit real/file
+       ["Create(File) link/file", "Modify(Metadata(Any)) link/file", "Modify(Data(Content)) link/file"]
+F4   edit a file 2 seconds after it was created
+       ["Create(File) file", "Modify(Metadata(Any)) file", "Modify(Data(Content)) file"]
+F4   then replace it, as editors do
+       ["Create(File) new", "Modify(Name(Any)) new", "Modify(Data(Content)) new", "Modify(Name(Any)) file", "Create(File) file", "Modify(Name(Any)) file", "Modify(Metadata(Any)) file", "Modify(Data(Content)) file"]
+F5   debounced: create old, wait, and rename it to new (D3)
+       ["Create(Folder) .", "Create(File) old", "Modify(Name(Both)) old > new", "Modify(Data(Content)) new"]
+F5   debounced: create old, and rename it to new at once
+       ["Create(Folder) .", "Create(File) new"]
+F5   debounced: rename folder a, which was there before, to b
+       ["Create(Folder) .", "Create(Folder) a", "Create(File) a/file", "Modify(Name(Both)) a > b"]
+D2   debounced: remove folder a with 3 files
+       ["Create(Folder) .", "Create(Folder) a", "Create(File) a/f0", "Create(File) a/f1", "Create(File) a/f2", "Remove(Folder) a"]
+D1   debounced: watch a with update_paths, and rename a file that was there
+       ["Create(Folder) a", "Create(File) a/old", "Modify(Name(Both)) a/old > a/new", "Modify(Data(Content)) a/new"]
+W2   watch a and other, and remove a: Ok(())
+       ["Remove(Any) a", "Create(Folder) a", "Remove(Folder) a"]
+W2   then create a/file again
+       ["Remove(Any) a", "Create(Folder) a", "Create(File) a/file", "Modify(Data(Content)) a/file"]
+W2   then edit other/file
+       ["Create(File) other/file", "Modify(Metadata(Any)) other/file", "Modify(Data(Content)) other/file"]
+W2   then watch a again (ok), and edit a/file
+       ["Modify(Metadata(Any)) a/file", "Modify(Data(Content)) a/file"]
+W3   watch a, b, and c in one batch, where b is missing
+       "PathNotFound, origin Some(\"b\"), 1 remaining"
+W3   then edit a/file
+       ["Create(File) a/file", "Modify(Metadata(Any)) a/file", "Modify(Data(Content)) a/file"]
+W3   then watch the remaining
+       true
+W4   watch a, and rename it to b: Ok(())
+       ["Remove(Any) a", "Create(Folder) a", "Modify(Name(Any)) a"]
+W4   then edit b/file
+       []
+W4   then create a new a/file
+       ["Remove(Any) a", "Create(Folder) a", "Create(File) a/file", "Modify(Data(Content)) a/file"]
+W4   then watch a again (ok), and edit a/file
+       ["Modify(Metadata(Any)) a/file", "Modify(Data(Content)) a/file"]
+W7   watch src/FILE, which is src/file (ok), and edit it
+       ["Create(File) src/FILE", "Modify(Metadata(Any)) src/FILE", "Modify(Data(Content)) src/FILE"]
+W7   watch SRC, which is src (ok), and edit src/file
+       ["Create(File) SRC/file", "Modify(Metadata(Any)) SRC/file", "Modify(Data(Content)) SRC/file"]
+W12  make a file read-only
+       ["Create(File) file", "Modify(Metadata(Ownership)) file", "Modify(Data(Content)) file"]
+P1   poll: replace a file with an older one of the same size
+       ["Modify(Data(Any)) file", "Remove(File) other"]
+P1   poll: replace it with an older one of another size
+       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+P1   poll, comparing contents: replace a file with an older one of the same size
+       ["Modify(Data(Any)) file", "Remove(File) other"]
+P1   poll, comparing contents: replace it with an older one of another size
+       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+K    3000 new files, without a pause
+       "3000 of 3000 files reported, 0 rescan notices, 0 errors"

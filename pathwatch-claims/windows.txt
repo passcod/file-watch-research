@@ -19,3 +19,69 @@ I5   watch a/one and a/two, and rename a to b: Ok(()) (W5)
        []
 I5   then edit b/one
        ["Modify(Any) a/one"]
+I7   3000 files, 0 ms for each event (F6, W6)
+       "3000 of 3000 files reported, 0 rescan notices, 0 errors"
+I7   3000 files, 5 ms for each event (F6, W6)
+       "3000 of 3000 files reported, 0 rescan notices, 0 errors"
+I7   30000 files, 1 ms for each event (F6, W6)
+       "2423 of 30000 files reported, 7 rescan notices, 0 errors"
+I9   read a file, with default
+       []
+I9   read a file, with EventKindMask::CORE
+       []
+F1   400 files while watching 40 more folders one by one (W9, worst of 4)
+       "400 of 400 files reported, 0 rescan notices, 0 errors"
+F3   watch link, which leads to real, and edit real/file
+       ["Modify(Any) link/file"]
+F4   edit a file 2 seconds after it was created
+       ["Modify(Any) file"]
+F4   then replace it, as editors do
+       ["Create(File) new", "Modify(Any) new", "Remove(Any) file", "Modify(Name(From)) new", "Modify(Name(To)) file"]
+F5   debounced: create old, wait, and rename it to new (D3)
+       ["Create(File) old", "Modify(Name(Both)) old > new"]
+F5   debounced: create old, and rename it to new at once
+       ["Create(File) new"]
+F5   debounced: rename folder a, which was there before, to b
+       ["Modify(Any) a", "Modify(Name(Both)) a > b"]
+D2   debounced: remove folder a with 3 files
+       ["Modify(Any) a", "Remove(Any) a"]
+D1   debounced: watch a with update_paths, and rename a file that was there
+       ["Modify(Name(Both)) a/old > a/new"]
+W2   watch a and other, and remove a: Ok(())
+       ["Remove(Any) a/file", "Remove(Folder) a"]
+W2   then create a/file again
+       []
+W2   then edit other/file
+       ["Modify(Any) other/file"]
+W2   then watch a again (ok), and edit a/file
+       ["Modify(Any) a/file"]
+W3   watch a, b, and c in one batch, where b is missing
+       "PathNotFound, origin Some(\"b\"), 1 remaining"
+W3   then edit a/file
+       ["Modify(Any) a/file"]
+W3   then watch the remaining
+       true
+W4   watch a, and rename it to b: Ok(())
+       []
+W4   then edit b/file
+       ["Modify(Any) a/file"]
+W4   then create a new a/file
+       []
+W4   then watch a again (ok), and edit a/file
+       ["Modify(Any) a/file"]
+W7   watch src/FILE, which is src/file (ok), and edit it
+       []
+W7   watch SRC, which is src (ok), and edit src/file
+       ["Modify(Any) SRC/file"]
+W12  make a file read-only
+       ["Modify(Any) file"]
+P1   poll: replace a file with an older one of the same size
+       ["Modify(Data(Any)) file", "Remove(File) other"]
+P1   poll: replace it with an older one of another size
+       ["Modify(Data(Any)) file", "Remove(File) other"]
+P1   poll, comparing contents: replace a file with an older one of the same size
+       ["Modify(Metadata(WriteTime)) .", "Modify(Data(Any)) file", "Remove(File) other"]
+P1   poll, comparing contents: replace it with an older one of another size
+       ["Modify(Data(Any)) file", "Remove(File) other"]
+K    3000 new files, without a pause
+       "3000 of 3000 files reported, 0 rescan notices, 0 errors"
