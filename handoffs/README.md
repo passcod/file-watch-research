@@ -28,6 +28,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-rename-paths](notify-rename-paths) | Taken | Notify | notify-rs/notify#1152 | `inotify-rename-paths`, on `inotify-report-new-files` | Pushed with three fixes, no pull request yet |
 | [notify-debouncer-seal](notify-debouncer-seal) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1153 | None | Prototype, to discuss first |
 | [notify-fsevents-removal](notify-fsevents-removal) | Taken | Notify | main | `fsevents-removal-order`, on `main` | Reviewed and pushed, no pull request yet |
+| [notify-sync](notify-sync) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1152 | None | Prototype, works on everything but FSEvents |
 | [watchexec-event-bursts](watchexec-event-bursts) | Taken | Watchexec | main | `keep-events-in-bursts`, on `faster-topology-changes` | Merged: watchexec/watchexec#1253 |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Taken | Watchexec | main | `walk-reports-changed-files`, on `keep-events-in-bursts` | Merged: watchexec/watchexec#1254 |
 | [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals: `carry-on-when-refused`, on `walk-reports-changed-files`. Devices: `warn-about-devices`, on `main` | Refusals merged: watchexec/watchexec#1258. Devices not picked up yet |

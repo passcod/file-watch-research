@@ -10,6 +10,8 @@ findings are leads until someone has checked them.
 - [`watchexec-fuzz`](watchexec-fuzz): fuzzes how Watchexec gathers events, and which runs they lead to.
 - [`watchman-check`](watchman-check): tries a real Watchman server, and compares it with Watchexec's own watching.
 - [`watchman-on-notify`](watchman-on-notify): a Watchman server on top of Notify, to run Watchman's own tests on Notify.
+- [`sync-check`](sync-check): checks a proposed call which waits until Notify has reported every
+  earlier change.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 
 Written with AI assistance: see [`handoffs`](handoffs) for which agent does what.
