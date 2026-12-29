@@ -42,7 +42,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals: `carry-on-when-refused`, on `walk-reports-changed-files`. Devices: `warn-about-devices`, on `main` | Refusals merged: watchexec/watchexec#1258. Devices not picked up yet |
 | [watchexec-queued-events](watchexec-queued-events) | Taken | Watchexec | main | `queued-runs-get-every-event`, on `main` | Merged: watchexec/watchexec#1257 |
 | [event-order](event-order) | **Yes**, the crate's patch. Not yet: Watchexec's, unless the crate doesn't take it | async-priority-channel, or Watchexec | main of either | None | Ready to review: two patches, only one is needed |
-| [watchexec-restarted-events](watchexec-restarted-events) | Taken | Watchexec | main | `restarted-runs-get-every-event`, on `main` | Pull request: watchexec/watchexec#1266 |
+| [watchexec-restarted-events](watchexec-restarted-events) | Taken | Watchexec | main | `restarted-runs-get-every-event`, on `main` | Decided against; watchexec/watchexec#1266 fixes the needless restarts instead |
 | [watchexec-watchman](watchexec-watchman) | No: decided against | Watchexec | main | `watchman-backend`, on an older `main` | Prototype, kept for reference |
 
 When something is picked up or submitted, please say so here.

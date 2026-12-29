@@ -49,13 +49,26 @@ kept once, so this doesn't grow for ever, but it's a visible change for anyone w
 with a server. With the deprecated `environment` mode, thousands of files could make a variable too
 long for Linux. If that's not wanted, this could need an option.
 
-## Review
+## Review: decided against
 
-It's watchexec/watchexec#1266, rebased onto main at `82adf12`. The patch here is as it was handed over.
+The maintainer doesn't consider this a bug. Passing on what a stopped run was told would change what
+servers and existing scripts get, and nobody has asked for it in the issues. A script that needs
+every change can append them to a file as it starts.
 
-- The count of restarts matches the supervisor: they are decided in the job's own queue, and each
-  starts one run. If the command ends first, the next run is only told something twice.
-- **`environment` is left as it was with `--restart`**, as a server would be told about more files at
-  each start, until they don't fit and it can't start. The rest is documented in the option's help.
-- `r` in interactive mode was tried in a terminal on Linux, and works. Windows is still not tried.
-- `runs` in `restart` mode, seeds 1000 to 1699: 0 and 0. In `queue` mode, seeds 5000 to 5299: 0 and 0.
+That did lose changes, though, for another reason, which watchexec/watchexec#1266 fixes instead, at
+`a1383808`. Changes that came while the command was being stopped each restarted it again, though the
+next run had started after all of them. Those runs were killed for nothing, and told about one batch
+only. Now one run covers all changes before it, and is told about each.
+
+**The numbers above mix two things:** changes that no run was told about, and runs that were stopped
+before they wrote anything down. To tell them apart, run `runs` with a wrapper that adds
+`--stop-signal=SIGWINCH --stop-timeout=5s`, which the script ignores. `restart` mode, seeds 1000 to
+1149:
+
+| | Runs | Files that no run was told about |
+| --- | --- | --- |
+| main at `82adf12` | 1,136 | 220 |
+| #1266 | 793 | 0 |
+
+With the usual signal, #1266 still has 168 that weren't written down, as those runs were stopped
+first.
