@@ -1,4 +1,4 @@
-From 6890e3e4d24ae6e629659c3ada95548c78f24b73 Mon Sep 17 00:00:00 2001
+From 14a63b1cae12e14dfc692b6492c58d170788df79 Mon Sep 17 00:00:00 2001
 From: Research agent <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 21:15:57 +1300
 Subject: [PATCH] fix(fsevents): report the creation of a file once
@@ -9,8 +9,8 @@ after its creation. Each of those was reported as another creation.
 Assisted-by: Claude Opus 5.6
 ---
  notify/CHANGELOG.md   |   1 +
- notify/src/fsevent.rs | 256 +++++++++++++++++++++++++++++++++++++++++-
- 2 files changed, 252 insertions(+), 5 deletions(-)
+ notify/src/fsevent.rs | 258 +++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 254 insertions(+), 5 deletions(-)
 
 diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
 index dbc1972..9546157 100644
@@ -25,7 +25,7 @@ index dbc1972..9546157 100644
  [#1143]: https://github.com/notify-rs/notify/issues/1143
  
 diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
-index 3343a4a..373e73c 100644
+index 3343a4a..21f7a44 100644
 --- a/notify/src/fsevent.rs
 +++ b/notify/src/fsevent.rs
 @@ -23,6 +23,9 @@
@@ -50,9 +50,9 @@ index 3343a4a..373e73c 100644
      }
  }
  
-+/// How long to remember at least that a file was reported as created. FSEvents was seen to repeat
-+/// the flag for up to 30 seconds.
-+const REMEMBER_CREATIONS: Duration = Duration::from_secs(60);
++/// How long to remember at least that a file was reported as created. FSEvents forgets its flags for all
++/// files at once. That's usually every 30 seconds, but 60 were seen as well.
++const REMEMBER_CREATIONS: Duration = Duration::from_secs(120);
 +
 +/// The creations that were reported lately.
 +///
@@ -193,7 +193,15 @@ index 3343a4a..373e73c 100644
          let single_translated_event = translated_count == 1;
  
          log::trace!("FSEvent: path = `{}`, flag = {:?}", path.display(), flag);
-@@ -2823,6 +2927,148 @@ mod tests {
+@@ -2516,6 +2620,7 @@ mod tests {
+             event_handler,
+             recursive_info: Arc::new(Mutex::new(recursive_info)),
+             event_kinds: EventKindMask::ALL,
++            creations: Mutex::default(),
+             stop_flag: Arc::default(),
+         });
+         let context_ptr = Box::into_raw(context) as *mut libc::c_void;
+@@ -2823,6 +2928,148 @@ mod tests {
          );
      }
  
@@ -273,12 +281,12 @@ index 3343a4a..373e73c 100644
 +
 +    #[test]
 +    fn entries_of_a_directory_that_went_can_be_created_again() {
-+        for (flags, exists) in [([CREATED, RENAMED], true), ([CREATED, REMOVED], false)] {
++        for (went, exists) in [(RENAMED, true), (REMOVED, false)] {
 +            let mut creations = Creations::new();
 +            assert!(creations.creates("/d", &[DIR, CREATED], true));
 +            assert!(creations.creates("/d/a", &[FILE, CREATED], true));
 +            assert!(creations.creates("/da", &[FILE, CREATED], true));
-+            assert!(!creations.creates("/d", &[DIR, flags[0], flags[1]], exists));
++            assert!(!creations.creates("/d", &[DIR, CREATED, went], exists));
 +            assert!(creations.creates("/d/a", &[FILE, CREATED], true));
 +            assert!(!creations.creates("/da", &[FILE, CREATED], true));
 +        }
@@ -342,6 +350,14 @@ index 3343a4a..373e73c 100644
      #[test]
      fn translate_flags_does_not_override_existing_info() {
          let evs = translate_flags(
+@@ -4033,6 +4280,7 @@ mod tests {
+             event_handler,
+             recursive_info: Arc::default(),
+             event_kinds: EventKindMask::ALL,
++            creations: Mutex::default(),
+             stop_flag: handle.stop_flag.clone(),
+         });
+         // The source owns its context and is released along with the runloop.
 -- 
 2.43.0
 

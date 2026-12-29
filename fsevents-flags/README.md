@@ -16,7 +16,8 @@ A notice isn't about one change. It has the flags of *everything* that happened 
 since the service last cleared its notes. So a file that was created 20 seconds ago is "created" with each
 edit, and also with its removal.
 
-- **The notes are cleared for all files at once**, after 30 seconds, or sooner if there's a lot to note. On
+- **The notes are cleared for all files at once**, usually after 30 seconds, or sooner if there is a
+  lot to note. Once it took 60, on macOS 26. On
   macOS 15, files made in the 29 seconds before all stopped being "created" in the same second.
 - **It's never about another file.** In 400 tries on each version, a file that was removed and made again had
   a new ID, and a notice for each of the two, the old one's first.

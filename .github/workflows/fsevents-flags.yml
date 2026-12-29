@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   act:
+    # Not for changes to the patch.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'FSEvents')
     strategy:
       fail-fast: false
       matrix:
@@ -113,7 +115,7 @@ jobs:
           for attempt in 1 2 3 4 5; do
             git fetch --depth 1 origin results
             git switch -C results FETCH_HEAD
-            rm -rf fsevents-flags; cp -r "$RUNNER_TEMP/out" fsevents-flags
+            mkdir -p fsevents-flags; cp -r "$RUNNER_TEMP/out/." fsevents-flags
             git add -f fsevents-flags
             git commit -qm "FSEvents flags for $GITHUB_SHA, run $GITHUB_RUN_ID"
             git push origin results && break
