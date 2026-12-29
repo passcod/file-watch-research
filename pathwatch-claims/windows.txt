@@ -1,0 +1,21 @@
+ReadDirectoryChangesWatcher on windows, linux false, windows true
+I1   copy 30 folders with 3 files each (worst of 5)
+       "90 of 90 files reported, 0 rescan notices, 0 errors"
+I1   copy 30 folders with 3 files each, debounced (worst of 5)
+       "90 of 90 files reported"
+I2   watch a/file, and remove a
+       ["Remove(Any) a/file"]
+I2   then create a/file again, and edit it
+       []
+I2   then watch it again (ok), and edit it
+       ["Modify(Any) a/file"]
+I3   watch a file that's missing, in a folder that exists
+       "PathNotFound for 1 paths"
+I3   watch a/b/file, where a is missing too (W8)
+       "PathNotFound for 1 paths"
+I4   watch top/a/b, and rename top/a to top/x: Err(PermissionDenied) (F2, W1)
+       []
+I5   watch a/one and a/two, and rename a to b: Ok(()) (W5)
+       []
+I5   then edit b/one
+       ["Modify(Any) a/one"]
