@@ -31,6 +31,10 @@ jobs:
             notify: { name: pr1152, rev: 9b81c385b1411cfee21eec0c97c413a3f8afd78a }
           - os: macos-latest
             notify: { name: fsevents-removal, patch: handoffs/notify-fsevents-removal/removal.patch }
+          - os: macos-latest
+            notify: { name: kqueue-main, kqueue: true }
+          - os: macos-latest
+            notify: { name: kqueue-new-entries, kqueue: true, patch: handoffs/notify-kqueue-new-entries/new-entries.patch }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -49,6 +53,11 @@ jobs:
         env:
           REV: ${{ inputs.rev || matrix.notify.rev }}
         run: perl -pi -e 's/rev = "[^"]*"/rev = "$ENV{REV}"/' Cargo.toml
+      - name: Use kqueue
+        if: matrix.notify.kqueue
+        run: |
+          perl -pi -e 's/^notify = \{ /notify = { features = ["macos_kqueue"], /' Cargo.toml
+          echo 'TESTS=--no-default-features --features macos_kqueue kqueue' >> "$GITHUB_ENV"
       - name: Use Notify with a patch
         if: matrix.notify.patch
         env:
@@ -67,7 +76,7 @@ jobs:
           mkdir -p ../out
           out=$PWD/../out/tests.txt
           # Saved rather than failed on, as only the output can be read without signing in.
-          (cd "$RUNNER_TEMP/notify" && cargo test -p notify --lib fsevent) >"$out" 2>&1 || true
+          (cd "$RUNNER_TEMP/notify" && cargo test -p notify --lib ${TESTS:-fsevent}) >"$out" 2>&1 || true
       - run: cargo build --release
       - name: Run
         run: |
