@@ -33,7 +33,7 @@ comment in one of its tests says as much. It concerns the BSDs, iOS, and macOS w
 | At once, with renames, through the full debouncer | 209 of 300 | 1 of 300 |
 | The same, with moves in and out | Ran out of time | 0 of 150 |
 
-Notify's kqueue tests pass there, with 7 new ones.
+Notify's kqueue tests pass there, with 6 new ones.
 
 ## To check in review
 
