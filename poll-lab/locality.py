@@ -1,7 +1,7 @@
 import subprocess,sys,os
 from collections import OrderedDict
 for repo in sys.argv[1:]:
-    log=subprocess.run(["git","-C",repo,"log","--reverse","--no-merges","--name-only","--format=@"],capture_output=True,text=True).stdout
+    log=subprocess.run(["git","-C",repo,"log","--reverse","--no-merges","--name-only","--no-renames","--format=format:@"],capture_output=True,text=True).stdout
     commits=[[l for l in c.split("\n") if l] for c in log.split("@")[1:]]
     commits=[c for c in commits if 0<len(c)<=50]
     if len(commits)<200: print(repo,"too short",len(commits)); continue
