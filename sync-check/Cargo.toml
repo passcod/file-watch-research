@@ -1,0 +1,14 @@
+[package]
+name = "sync-check"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+kqueue = ["notify/macos_kqueue"]
+
+[dependencies]
+notify = { git = "https://github.com/notify-rs/notify", rev = "9b81c385b1411cfee21eec0c97c413a3f8afd78a" }
+tempfile = "3"
+
+[workspace]

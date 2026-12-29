@@ -1,0 +1,95 @@
+name: sync-check
+
+on:
+  push:
+    branches: [main]
+    paths: [sync-check/**, handoffs/notify-sync/**.patch, '!sync-check/**.md', .github/workflows/sync-check.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-latest }
+          - { name: macos, os: macos-latest }
+          - { name: macos-kqueue, os: macos-latest, notify-features: --no-default-features --features macos_kqueue, features: --features kqueue }
+          - { name: windows, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: sync-check
+      # Failures are saved rather than failed on, as only the output can be read without signing in.
+      - name: Patch and test Notify
+        run: |
+          mkdir -p out
+          out=$PWD/out/${{ matrix.name }}-tests.txt
+          rev=$(perl -ne 'print $1 if /^notify = .*rev = "([^"]*)"/' sync-check/Cargo.toml)
+          git clone -q https://github.com/notify-rs/notify notify-src
+          git -C notify-src checkout -q "$rev"
+          git -C notify-src apply --ignore-whitespace "$GITHUB_WORKSPACE/handoffs/notify-sync/sync.patch"
+          {
+            echo; echo '[patch."https://github.com/notify-rs/notify"]'
+            for crate in notify notify-types; do
+              echo "$crate = { path = \"../notify-src/$crate\" }"
+            done
+          } >> sync-check/Cargo.toml
+          (cd notify-src && cargo test -p notify --lib ${{ matrix.notify-features }}) >"$out" 2>&1 || true
+      - name: Check
+        working-directory: sync-check
+        run: |
+          out=../out/${{ matrix.name }}.txt
+          cargo build --release ${{ matrix.features }} >"$out" 2>&1 || exit 0
+          timeout 420 target/release/sync-check 100 >"$out" 2>&1 || echo "exit $?" >>"$out"
+          timeout 420 target/release/sync-check 100 8 >>"$out" 2>&1 || echo "exit $?" >>"$out"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
+
+  save:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - name: Save the output to the results branch
+        env:
+          MESSAGE: Results of sync-check for ${{ github.sha }}, run ${{ github.run_id }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv out "$RUNNER_TEMP/out"
+          if git fetch --depth 1 origin results; then
+            git switch -c results FETCH_HEAD
+          else
+            git switch --orphan results
+          fi
+          rm -rf sync-check
+          mv "$RUNNER_TEMP/out" sync-check
+          git add sync-check
+          git commit --allow-empty -m "$MESSAGE"
+          git push origin results
