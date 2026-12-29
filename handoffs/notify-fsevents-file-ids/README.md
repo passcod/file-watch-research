@@ -54,7 +54,7 @@ ones, and the debouncer's 181, with 1 new one. Some tests that expected `Any` no
 
 - **Paths that aren't UTF-8.** With file IDs, FSEvents leaves such a path out, and there's no other way to ask for IDs.
   Notify then asks for a rescan of all its watches, once per batch. Now it reports the path. APFS doesn't
-  allow such names. HFS+ does, and probably some network disks.
+  allow such names. HFS+ does, and probably some network disks. Félix agreed to this on 30 December.
 - **Programs that only look for `RenameMode::Any`** on macOS don't see renames anymore. It's still what they
   get on exFAT, where the IDs in the notices don't match the disk.
 - **A chain has several `From`.** After `a` → `b` → `c` at once: `From a`, `From b`, `To c`, all with one tracker.
