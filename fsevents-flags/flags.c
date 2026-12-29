@@ -1,11 +1,13 @@
 // Prints what FSEvents says, without Notify in between.
 //
-// Usage: flags [--no-root] [--plain] PATH...
+// Usage: flags [--no-root] [--plain] [--since EVENT_ID] PATH...
+//        flags --now
 // With --plain, the paths come as C strings, as in Notify, and there are no file IDs.
 // Each line has: seconds, event ID, file ID, flags, path.
 
 #include <CoreServices/CoreServices.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -80,10 +82,19 @@ int main(int argc, char **argv) {
                                      kFSEventStreamCreateFlagFileEvents |
                                      kFSEventStreamCreateFlagNoDefer |
                                      kFSEventStreamCreateFlagWatchRoot;
+    FSEventStreamEventId since = kFSEventStreamEventIdSinceNow;
     CFMutableArrayRef paths = CFArrayCreateMutable(NULL, 0, &kCFTypeArrayCallBacks);
     for (int index = 1; index < argc; index++) {
         if (!strcmp(argv[index], "--no-root")) {
             flags &= ~kFSEventStreamCreateFlagWatchRoot;
+            continue;
+        }
+        if (!strcmp(argv[index], "--now")) {
+            printf("%llu\n", FSEventsGetCurrentEventId());
+            return 0;
+        }
+        if (!strcmp(argv[index], "--since") && index + 1 < argc) {
+            since = strtoull(argv[++index], NULL, 10);
             continue;
         }
         if (!strcmp(argv[index], "--plain")) {
@@ -95,10 +106,11 @@ int main(int argc, char **argv) {
                            CFStringCreateWithCString(NULL, argv[index], kCFStringEncodingUTF8));
     }
     FSEventStreamRef stream = FSEventStreamCreate(NULL, receive, NULL, paths,
-                                                  kFSEventStreamEventIdSinceNow, 0, flags);
+                                                  since, 0, flags);
     FSEventStreamSetDispatchQueue(stream, dispatch_queue_create("flags", NULL));
-    if (!FSEventStreamStart(stream)) return 1;
+    // Before the stream starts, as its thread prints too.
     printf("ready\n");
     fflush(stdout);
+    if (!FSEventStreamStart(stream)) return 1;
     dispatch_main();
 }

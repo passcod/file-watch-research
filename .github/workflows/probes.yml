@@ -1,0 +1,108 @@
+name: probes
+
+on:
+  push:
+    branches: [main]
+    paths: [probes/**, '!probes/**.md', .github/workflows/probes.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probes
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          mkdir out; cd probes
+          sudo apt-get update -q >/dev/null; for p in bindfs nfs-kernel-server cifs-utils samba diod btrfs-progs xfsprogs; do sudo apt-get install -yq $p >/dev/null 2>&1 || echo "no $p"; done
+          sudo apt-get install -yq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
+          sudo mkdir -p /tmp/probes/source
+          printf '[probe]\npath=/tmp/probes/source\nread only=no\nforce user=root\n' | sudo tee -a /etc/samba/smb.conf >/dev/null
+          printf 'x\nx\n' | sudo smbpasswd -s -a root; sudo systemctl restart smbd || true
+          cc -O1 fan.c -o fan; cc -O1 ino.c -o ino
+          sudo python3 -u linux.py ./fan ./ino 2>&1 | tee ../out/${{ matrix.os }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "${{ matrix.os }}", path: out }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - shell: pwsh
+        run: |
+          mkdir out | Out-Null
+          $work = 'C:\Users\Public\probe'; mkdir $work | Out-Null
+          copy probes\usn.py $work
+          # A copy that other users may read.
+          $python = Split-Path (Get-Command python).Source
+          robocopy $python C:\probe-python /E /NFL /NDL /NJH /NJS | Out-Null
+          Select-String -Path 'C:\Program Files (x86)\Windows Kits\10\Include\*\um\winioctl.h' -Pattern 'UNPRIVILEGED_USN' | Select-Object -First 1 -ExpandProperty Line | Tee-Object out\windows.txt
+          fsutil usn queryjournal C: | Tee-Object -Append out\windows.txt
+          "`n=== as administrator ===" | Tee-Object -Append out\windows.txt
+          mkdir $work\admin | Out-Null
+          C:\probe-python\python.exe $work\usn.py $work\admin 2>&1 | Tee-Object -Append out\windows.txt
+          $password = ConvertTo-SecureString "Pr0be-$(New-Guid)" -AsPlainText -Force
+          New-LocalUser probe -Password $password | Out-Null
+          Add-LocalGroupMember -Group Users -Member probe
+          mkdir $work\user | Out-Null
+          icacls $work\user /grant 'probe:(OI)(CI)F' | Out-Null
+          "`n=== as an ordinary user ===" | Tee-Object -Append out\windows.txt
+          $login = New-Object System.Management.Automation.PSCredential 'probe', $password
+          Start-Process C:\probe-python\python.exe "$work\usn.py $work\user" -Credential $login -WorkingDirectory $work\user -Wait -RedirectStandardOutput $work\o.txt -RedirectStandardError $work\e.txt
+          Get-Content $work\o.txt, $work\e.txt | Tee-Object -Append out\windows.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: windows, path: out }
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          mkdir out; cd probes
+          cc -O1 ../fsevents-flags/flags.c -o flags -framework CoreServices
+          python3 -u history.py ./flags 2>&1 | tee ../out/macos.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: macos, path: out }
+
+  save:
+    needs: [linux, windows, macos]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: out, merge-multiple: true }
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mv out "$RUNNER_TEMP/out"
+          for attempt in 1 2 3 4 5; do
+            git fetch --depth 1 origin results
+            git switch -C results FETCH_HEAD
+            mkdir -p probes; cp -r "$RUNNER_TEMP/out/." probes
+            git add -f probes
+            git commit -qm "Probes for $GITHUB_SHA, run $GITHUB_RUN_ID"
+            git push origin results && break
+            sleep 10
+          done
