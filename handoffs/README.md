@@ -31,6 +31,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-kqueue-new-entries](notify-kqueue-new-entries) | Taken | Notify | main | `kqueue-new-entries`, on `main` | Reviewed, tested on the BSDs, and pushed with four fixes, no pull request yet |
 | [notify-1153-macos-renames](notify-1153-macos-renames) | Taken | Notify | notify-rs/notify#1153 | `debouncer-rename-new-directory`, on `main` | Pushed to the pull request, as two commits |
 | [notify-debouncer-young-renames](notify-debouncer-young-renames) | Taken | Notify | main | `debouncer-rename-new-directory`, on `main` | Pushed to notify-rs/notify#1153, which can't do without it |
+| [notify-fsevents-repeated-creations](notify-fsevents-repeated-creations) | **Yes** | Notify | main | None | Ready to review |
 | [notify-fsevents-root-returns](notify-fsevents-root-returns) | Not yet: goes against a decision | Notify | main | None | On hold: a watch should end when what it watches goes, see [contract](../contract) |
 | [notify-windows-file-case](notify-windows-file-case) | **Yes** | Notify | main | None | Ready to review |
 | [notify-doc-gaps](notify-doc-gaps) | **Yes** | Notify | main | None | Ready to review |
