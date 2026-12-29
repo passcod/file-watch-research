@@ -55,6 +55,9 @@ cargo run --release --bin compare -- probe.txt
 cargo run --release --bin fsevents -- --show
 ```
 
+`--show-debounced N` lists the first N cases that only the debouncer gets wrong, with the service as
+seen in CI.
+
 `fsevents` runs every sequence of up to 3 operations against each behaviour. Wrong results from
 Notify itself, on main, and if it checked that a removed path is really gone:
 
@@ -75,7 +78,8 @@ file, which isn't quite enough: a hard link can bring the same file back. That's
 why the first row has 0.
 
 The debouncer then adds wrong results of its own in the first row: 5,612 on main, 325 with
-notify-rs/notify#1153, and 253 with [the prototype](../handoffs/notify-debouncer-seal).
+notify-rs/notify#1153 at `e84179f3`, and 253 with [the prototype](../handoffs/notify-debouncer-seal).
+With #1153 at `96275a19` it's 957, see [why](../handoffs/notify-1153-macos-renames).
 
 ## What it doesn't cover
 

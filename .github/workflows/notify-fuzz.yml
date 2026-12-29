@@ -25,7 +25,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         notify:
           - { name: main, rev: '' }
-          - { name: pr1153, rev: e84179f3cb864bdc4068ab8c9afc5626a5e3a7ff }
+          - { name: pr1153, rev: 96275a1933edeb185dd8e3e60468632ca74e819b }
         include:
           - os: ubuntu-latest
             notify: { name: pr1152, rev: 9b81c385b1411cfee21eec0c97c413a3f8afd78a }

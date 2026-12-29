@@ -37,3 +37,32 @@ fuzz it on macOS, but only looks at which paths exist, and these events are abou
   directories is now `Name(From)` rather than `Name(Any)`.
 
 All tests pass, with 2 new ones. The first fails without the change, and passes on main.
+
+## Review
+
+Both are in the pull request, from `96275a19`, as `359f1479` and `96275a19`. The patches here are as
+they were handed over.
+
+**The second one can't wait.** `debouncer-check`'s `fsevents`, of 29,355 cases as seen in CI, wrong
+only after the debouncer:
+
+| Version | Wrong | Wrong here, right on main |
+| --- | --- | --- |
+| main | 5,612 | |
+| #1153 at `e84179f3` | 325 | 23 |
+| With the first patch | 5,304 | 2 |
+| With both | 957 | 8 |
+
+The bug hid the one of young files: the old path was created again, but then a rename said that it's
+gone. So 325 looked better than it was. The 8 each have three renames in a row. Most of the others
+are files which FSEvents still calls new when the watch starts, and which are changed and renamed
+before anything is delivered: only `Create new` is.
+
+Changed in review:
+
+- There's no field for the last renamed path. The queue shows it: its last event is a `From`.
+- What follows a rename only goes before it if nothing is at the path. If creations are masked, a
+  change to a new file there was taken for one to the renamed file.
+- `exists` followed symlinks, so the new path of a broken one would have been reported as `From`.
+
+The same cases are wrong as with the patches.

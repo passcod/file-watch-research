@@ -29,11 +29,21 @@ fn main() {
     let mut text = adapt(&fs::read_to_string(source.join("lib.rs")).unwrap());
     replace(&mut text, "mod testing;\n", "mod testing {}\n");
     replace(&mut text, "mod time;\n", "use crate::clock as time;\n");
-    replace(
-        &mut text,
-        "event.paths[0].exists()",
-        "crate::disk::exists(&event.paths[0])",
-    );
+    // Which of these there are depends on the version.
+    let looks = [
+        (
+            "event.paths[0].exists()",
+            "crate::disk::exists(&event.paths[0])",
+        ),
+        (
+            "path.symlink_metadata().is_err()",
+            "!crate::disk::exists(path)",
+        ),
+    ];
+    assert!(looks.iter().any(|(look, _)| text.contains(look)));
+    for (look, swapped) in looks {
+        text = text.replace(look, swapped);
+    }
     for name in ["cache", "file_id_map"] {
         let module =
             format!("mod {name} {{ include!(concat!(env!(\"OUT_DIR\"), \"/{name}.rs\")); }}\n");

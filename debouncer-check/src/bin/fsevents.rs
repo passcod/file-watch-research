@@ -116,6 +116,8 @@ struct Totals {
     raw: u64,
     debounced: u64,
     first: Option<Failure>,
+    /// Those that only the debouncer got wrong.
+    late: Vec<Failure>,
 }
 
 fn search(
@@ -131,7 +133,10 @@ fn search(
         steps.push((op.clone(), Then::Deliver));
         if let Some(outcome) = run(policy, translation, start, steps, false) {
             totals.cases += 1;
-            totals.debounced += u64::from(outcome.raw && !outcome.debounced);
+            if outcome.raw && !outcome.debounced {
+                totals.debounced += 1;
+                totals.late.push((start.to_vec(), steps.clone()));
+            }
             if !outcome.raw {
                 totals.raw += 1;
                 let size = |failure: &Failure| (failure.1.len(), failure.0.len());
@@ -158,6 +163,7 @@ fn main() {
     let mut args = Args::from_env();
     let length = args.value("--ops", 3);
     let show = args.flag("--show");
+    let show_debounced = args.value("--show-debounced", 0);
     args.finish();
 
     let paths: Vec<PathBuf> = ["a", "a/a", "a/b", "b", "b/a", "b/b"]
@@ -259,6 +265,34 @@ fn main() {
             },
         ),
     ];
+    if show_debounced > 0 {
+        let mut totals = Totals::default();
+        for start in &starts {
+            search(
+                seen,
+                Translation::Notify,
+                start,
+                &ops,
+                length,
+                &mut vec![],
+                &mut totals,
+            );
+        }
+        println!("{} wrong only after the debouncer", totals.late.len());
+        totals
+            .late
+            .sort_by_key(|(start, steps)| (steps.len(), start.len()));
+        for (start, steps) in totals.late.iter().take(show_debounced) {
+            println!("\nBefore: {start:?}");
+            for line in run(seen, Translation::Notify, start, steps, true)
+                .unwrap()
+                .log
+            {
+                println!("  {line}");
+            }
+        }
+        return;
+    }
     println!("Up to {length} operations. Wrong before the debouncer, and only after it:\n");
     println!(
         "{:<30} {:>9}  {:>17}  {:>17}",
@@ -293,6 +327,7 @@ fn main() {
                     totals.cases += part.cases;
                     totals.raw += part.raw;
                     totals.debounced += part.debounced;
+                    totals.late.extend(part.late);
                     let size = |failure: &Failure| (failure.1.len(), failure.0.len());
                     if part.first.as_ref().is_some_and(|new| {
                         totals
