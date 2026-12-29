@@ -1,62 +1,22 @@
-2081 sequences of 3, 425261 runs, 269s
+2081 sequences of 3, 439893 runs, 208s
 
-C1 left over: 49 sequences, 6194 runs. First:
-  start ["a/", "a/a", "b"], 49 steps, C1 left over: b; C1 left over: b/a
+C1 left over: 46 sequences, 6079 runs. First:
+  start ["a/", "a/a", "b"], 9 steps, C1 left over: a; C1 left over: a/a; C1 left over: b
+    Disk(MoveOut("a"))   (at Idle)
+    Disk(Rename("b", "a"))   (at Kqueue)
+    Disk(Remove("a"))   (at Kqueue)
+
+
+kinds mislead: 8 sequences, 1856 runs. First:
+  start ["a/", "a/a", "b"], 51 steps, kinds mislead: b/a
     Disk(Rename("b", "a/a"))   (at Idle)
     Disk(Rename("a", "b"))   (at Stat)
         -> Modify(Name(Any)) b
         -> Remove(Any) a/a
         -> Modify(Data(Any)) 
         -> Create(Other) a/a
-    Disk(Remove("b"))   (at Stat)
+    Disk(Remove("b/a"))   (at Stat)
         -> Modify(Name(Any)) a
-        -> Modify(Data(Any)) 
-        -> Modify(Data(Any)) 
-
-
-C1 missing: 58 sequences, 278 runs. First:
-  start ["a/", "a/a", "b"], 14 steps, C1 missing: b; C1 missing: b/a; later changes aren't reported, or elsewhere: b/probe
-    Disk(Write("b"))   (at Idle)
-    Disk(MoveOut("b"))   (at Kqueue)
-        -> Modify(Data(Any)) b
-        -> Modify(Data(Any)) 
-    Disk(Rename("a", "b"))   (at Idle)
-        -> Modify(Name(Any)) a
-        -> Modify(Data(Any)) 
-        -> Create(File) probe
-
-
-C1 write not reported: 1 sequences, 1 runs. First:
-  start ["a/", "a/a", "b"], 38 steps, C1 write not reported: a/a
-    Disk(Rename("b", "a/a"))   (at Idle)
-    Disk(Mkdir("b"))   (at OpenDirectory)
-        -> Modify(Name(Any)) b
-        -> Remove(Any) a/a
         -> Create(Folder) b
-        -> Create(File) a/a
-    Disk(Write("a/a"))   (at Kqueue)
-
-
-kinds mislead: 421 sequences, 21216 runs. First:
-  start ["a/", "a/a", "b"], 15 steps, kinds mislead: b
-    Disk(Remove("a"))   (at Idle)
-        -> Remove(Any) a
-        -> Remove(Any) a/a
-        -> Modify(Data(Any)) 
-    Disk(Write("b"))   (at Idle)
-    Disk(MoveOut("b"))   (at Kqueue)
         -> Modify(Data(Any)) b
-        -> Modify(Data(Any)) 
-
-
-later changes aren't reported, or elsewhere: 28 sequences, 777 runs. First:
-  start ["a/", "a/a", "b"], 14 steps, C1 missing: b; C1 missing: b/a; later changes aren't reported, or elsewhere: b/probe
-    Disk(Write("b"))   (at Idle)
-    Disk(MoveOut("b"))   (at Kqueue)
-        -> Modify(Data(Any)) b
-        -> Modify(Data(Any)) 
-    Disk(Rename("a", "b"))   (at Idle)
-        -> Modify(Name(Any)) a
-        -> Modify(Data(Any)) 
-        -> Create(File) probe
 

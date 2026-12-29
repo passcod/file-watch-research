@@ -1,6 +1,6 @@
-2081 sequences of 3, 30686 runs, 31s
+2081 sequences of 3, 30686 runs, 16s
 
-C1 left over: 4 sequences, 71 runs. First:
+C1 left over: 4 sequences, 73 runs. First:
   start ["a/", "a/a", "b"], 12 steps, C1 left over: a/a
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a

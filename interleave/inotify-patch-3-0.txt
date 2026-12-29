@@ -1,4 +1,4 @@
-98 sequences of 3, 4696 runs, 6s
+98 sequences of 3, 4696 runs, 4s
 
 C7 never existed: 1 sequences, 1 runs. First:
   start [], 19 steps, C7 never existed: a/a

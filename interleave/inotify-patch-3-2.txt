@@ -1,6 +1,6 @@
-1515 sequences of 3, 48694 runs, 68s
+1515 sequences of 3, 48691 runs, 44s
 
-C7 never existed: 9 sequences, 68 runs. First:
+C7 never existed: 9 sequences, 69 runs. First:
   start ["a/", "a/a"], 20 steps, C7 never existed: b/a
     Disk(Mkdir("b"))   (at Idle)
     Disk(Remove("a/a"))   (at AddWatch)

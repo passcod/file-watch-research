@@ -13,7 +13,7 @@ C7 never existed: 1 sequences, 4 runs. First:
 
 
 # overflow
-564 sequences of 2, 17950 runs, 15s
+564 sequences of 2, 17950 runs, 10s
 
 C7 never existed: 5 sequences, 9 runs. First:
   start ["a/"], 18 steps, C7 never existed: a/a; C7 never existed: a/a
@@ -26,7 +26,7 @@ C7 never existed: 5 sequences, 9 runs. First:
 
 
 # limit
-564 sequences of 2, 6737 runs, 7s
+564 sequences of 2, 6738 runs, 5s
 
 C7 never existed: 1 sequences, 13 runs. First:
   start ["a/", "a/a/"], 16 steps, C7 never existed: b/a; still watches what left: 
@@ -47,7 +47,7 @@ later changes aren't reported, or elsewhere: 13 sequences, 32 runs. First:
     Disk(Mkdir("b"))   (at ReadEvents)
     Limit!
         -> Create(Folder) a
-        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-23973/a"], user_data: None }
+        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-23984/a"], user_data: None }
         -> Create(Folder) b
         -> Create(File) probe
         -> Modify(Data(Any)) probe
@@ -59,7 +59,7 @@ not watched any more: 13 sequences, 32 runs. First:
     Disk(Mkdir("b"))   (at ReadEvents)
     Limit!
         -> Create(Folder) a
-        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-23973/a"], user_data: None }
+        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-23984/a"], user_data: None }
         -> Create(Folder) b
         -> Create(File) probe
         -> Modify(Data(Any)) probe
@@ -74,11 +74,11 @@ still watches what left: 102 sequences, 1823 runs. First:
         -> Modify(Name(To)) b
         -> Modify(Name(Both)) a -> b
     Limit!
-        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-23973/b"], user_data: None }
+        -> error: Error { kind: MaxFilesWatch, paths: ["/dev/shm/interleave-23984/b"], user_data: None }
 
 
 # refused
-564 sequences of 2, 7168 runs, 6s
+564 sequences of 2, 7168 runs, 4s
 
 C7 never existed: 1 sequences, 13 runs. First:
   start ["a/", "a/a/"], 16 steps, C7 never existed: b/a; still watches what left: 
@@ -97,7 +97,7 @@ order: before its directory: 13 sequences, 72 runs. First:
   start [], 13 steps, order: before its directory: ; still watches what left: 
     Disk(Mkdir("a"))   (at Idle)
     Refused!
-        -> error: Error { kind: Io(Os { code: 13, kind: PermissionDenied, message: "Permission denied" }), paths: ["/dev/shm/interleave-30715/a"], user_data: None }
+        -> error: Error { kind: Io(Os { code: 13, kind: PermissionDenied, message: "Permission denied" }), paths: ["/dev/shm/interleave-30724/a"], user_data: None }
     Disk(Mkdir("a/a"))   (at ReadDirectory)
         -> Create(Folder) a/a
         -> Create(Folder) a
@@ -112,5 +112,5 @@ still watches what left: 108 sequences, 2084 runs. First:
         -> Modify(Name(To)) b
         -> Modify(Name(Both)) a -> b
     Refused!
-        -> error: Error { kind: Io(Os { code: 13, kind: PermissionDenied, message: "Permission denied" }), paths: ["/dev/shm/interleave-30715/b"], user_data: None }
+        -> error: Error { kind: Io(Os { code: 13, kind: PermissionDenied, message: "Permission denied" }), paths: ["/dev/shm/interleave-30724/b"], user_data: None }
 

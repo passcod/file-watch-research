@@ -1,7 +1,7 @@
-789 sequences of 3, 44636 runs, 66s
+789 sequences of 3, 44631 runs, 62s
 
-C1 left over: 20 sequences, 443 runs. First:
-  start ["a/", "b/"], 11 steps, C1 left over: b/a; C7 never existed: a/a; order: before its directory: 
+C1 left over: 20 sequences, 441 runs. First:
+  start ["a/", "b/"], 12 steps, C1 left over: b/a; C7 never existed: a/a; order: before its directory: 
     Disk(Rename("a", "b"))   (at Idle)
     Disk(Mkdir("b/a"))   (at ReadEvents)
         -> Modify(Name(From)) a
@@ -9,10 +9,10 @@ C1 left over: 20 sequences, 443 runs. First:
         -> Modify(Name(Both)) a -> b
         -> Modify(Metadata(Any)) b
         -> Create(Folder) a/a
-    Disk(Remove("b/a"))   (at AddWatch)
+    Disk(Remove("b/a"))   (at Stat)
 
 
-C1 missing: 42 sequences, 1288 runs. First:
+C1 missing: 42 sequences, 1289 runs. First:
   start ["a/", "b/"], 9 steps, C1 missing: a/a
     Disk(Remove("a"))   (at Idle)
         -> Remove(Folder) a
@@ -35,7 +35,7 @@ C1 write not reported: 2 sequences, 16 runs. First:
 
 
 C7 never existed: 45 sequences, 830 runs. First:
-  start ["a/", "b/"], 19 steps, C1 missing: a/a; C7 never existed: b/a; order: before its directory: 
+  start ["a/", "b/"], 20 steps, C1 missing: a/a; C7 never existed: b/a; order: before its directory: 
     Disk(Remove("a"))   (at Idle)
         -> Remove(Folder) a
     Disk(Rename("b", "a"))   (at Idle)
@@ -57,7 +57,7 @@ C9 created again: 4 sequences, 93 runs. First:
         -> Create(Folder) a/a
 
 
-kinds mislead: 46 sequences, 505 runs. First:
+kinds mislead: 46 sequences, 503 runs. First:
   start ["a/", "b/"], 18 steps, kinds mislead: b/a; C7 never existed: b/a; order: before its directory: 
     Disk(Remove("a"))   (at Idle)
         -> Remove(Folder) a
@@ -69,48 +69,8 @@ kinds mislead: 46 sequences, 505 runs. First:
         -> Create(Folder) b/a
 
 
-later changes aren't reported, or elsewhere: 1 sequences, 1 runs. First:
-  start ["a/", "b/"], 6 steps, C1 missing: a/b; C1 left over: a/a; C7 never existed: b/b; order: before its directory: ; not watched any more: a/b; later changes aren't reported, or elsewhere: a/probe; later changes aren't reported, or elsewhere: a/b/probe
-    Disk(Rename("a", "b/a"))   (at Idle)
-        -> Modify(Name(From)) a
-        -> Modify(Name(To)) b/a
-        -> Modify(Name(Both)) a -> b/a
-    Disk(Rename("b", "a"))   (at Stat)
-        -> Modify(Name(From)) b
-        -> Modify(Name(To)) a
-        -> Modify(Name(Both)) b -> a
-    Disk(Rename("a/a", "a/b"))   (at ReadEvents)
-        -> Modify(Name(From)) b/a
-        -> Modify(Name(To)) b/b
-        -> Modify(Name(Both)) b/a -> b/b
-        -> Create(File) probe
-        -> Modify(Data(Any)) probe
-        -> Create(File) b/probe
-        -> Modify(Data(Any)) b/probe
-
-
-not watched any more: 1 sequences, 1 runs. First:
-  start ["a/", "b/"], 6 steps, C1 missing: a/b; C1 left over: a/a; C7 never existed: b/b; order: before its directory: ; not watched any more: a/b; later changes aren't reported, or elsewhere: a/probe; later changes aren't reported, or elsewhere: a/b/probe
-    Disk(Rename("a", "b/a"))   (at Idle)
-        -> Modify(Name(From)) a
-        -> Modify(Name(To)) b/a
-        -> Modify(Name(Both)) a -> b/a
-    Disk(Rename("b", "a"))   (at Stat)
-        -> Modify(Name(From)) b
-        -> Modify(Name(To)) a
-        -> Modify(Name(Both)) b -> a
-    Disk(Rename("a/a", "a/b"))   (at ReadEvents)
-        -> Modify(Name(From)) b/a
-        -> Modify(Name(To)) b/b
-        -> Modify(Name(Both)) b/a -> b/b
-        -> Create(File) probe
-        -> Modify(Data(Any)) probe
-        -> Create(File) b/probe
-        -> Modify(Data(Any)) b/probe
-
-
-order: before its directory: 43 sequences, 871 runs. First:
-  start ["a/", "b/"], 19 steps, C1 missing: a/a; C7 never existed: b/a; order: before its directory: 
+order: before its directory: 43 sequences, 870 runs. First:
+  start ["a/", "b/"], 20 steps, C1 missing: a/a; C7 never existed: b/a; order: before its directory: 
     Disk(Remove("a"))   (at Idle)
         -> Remove(Folder) a
     Disk(Rename("b", "a"))   (at Idle)

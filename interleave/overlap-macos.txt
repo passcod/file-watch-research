@@ -1,0 +1,45 @@
+    Updating git repository `https://github.com/notify-rs/notify`
+    Updating crates.io index
+     Locking 28 packages to highest Rust 1.100.1 compatible versions
+ Downloading crates ...
+  Downloaded errno v0.3.15
+  Downloaded cfg-if v1.0.5
+  Downloaded kqueue-sys v1.1.2
+  Downloaded getrandom v0.4.4
+  Downloaded bitflags v2.13.3
+  Downloaded same-file v1.0.6
+  Downloaded walkdir v2.5.1
+  Downloaded fastrand v2.5.0
+  Downloaded kqueue v1.2.1
+  Downloaded tempfile v3.27.0
+  Downloaded xxhash-rust v0.8.21
+  Downloaded log v0.4.35
+  Downloaded once_cell v1.21.4
+  Downloaded mio v1.2.6
+  Downloaded rustix v1.1.7
+  Downloaded libc v0.2.192
+   Compiling libc v0.2.192
+   Compiling bitflags v2.13.3
+   Compiling getrandom v0.4.4
+   Compiling rustix v1.1.7
+   Compiling cfg-if v1.0.5
+   Compiling log v0.4.35
+   Compiling same-file v1.0.6
+   Compiling notify v9.0.1 (https://github.com/notify-rs/notify?rev=10009b74ee73289065821ebbc87b2fa69b89bd53#10009b74)
+   Compiling walkdir v2.5.1
+   Compiling notify-types v2.3.1 (https://github.com/notify-rs/notify?rev=10009b74ee73289065821ebbc87b2fa69b89bd53#10009b74)
+   Compiling kqueue-sys v1.1.2
+   Compiling errno v0.3.15
+   Compiling kqueue v1.2.1
+   Compiling mio v1.2.6
+   Compiling fastrand v2.5.0
+   Compiling xxhash-rust v0.8.21
+   Compiling once_cell v1.21.4
+   Compiling tempfile v3.27.0
+   Compiling overlap v0.0.0 (/Users/runner/work/file-watch-research/file-watch-research/interleave/overlap)
+    Finished `release` profile [optimized] target(s) in 9.79s
+     Running `target/release/overlap`
+Kqueue
+watching "a", "a/new" is made, then "" is watched (Recursive): reported 20 of 20, and a file in it after the unwatch 20 of 20
+watching "", "new" is made, then "new" is watched (Recursive): reported 20 of 20, and a file in it after the unwatch 20 of 20
+watching "", "new" is made, then "new" is watched (NonRecursive): reported 20 of 20, and a file in it after the unwatch 20 of 20

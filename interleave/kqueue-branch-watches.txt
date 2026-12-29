@@ -1,0 +1,64 @@
+5478 sequences of 2, 72198 runs, 46s
+
+C1 left over: 8 sequences, 24 runs. First:
+  start ["a/", "a/a"], 17 steps, C1 left over: b/a; later changes aren't reported, or elsewhere: b/probe
+    Watch("b", false)   (at Idle)
+    Disk(Rename("a", "b"))   (at Stat)
+        -> Modify(Name(Any)) a
+        -> Modify(Data(Any)) 
+    Unwatch("b")   (at Idle)
+    Disk(Remove("b/a"))   (at Idle)
+        -> Modify(Data(Any)) b
+        -> Modify(Data(Any)) b
+        -> Create(File) probe
+
+
+C1 missing: 98 sequences, 2142 runs. First:
+  start [], 16 steps, C1 missing: a/a; later changes aren't reported, or elsewhere: a/probe; later changes aren't reported, or elsewhere: a/a/probe
+    Watch("a", false)   (at Idle)
+    Disk(Mkdir("a"))   (at Stat)
+        -> Modify(Any) 
+        -> Modify(Data(Any)) 
+    Unwatch("a")   (at Idle)
+    Disk(Mkdir("a/a"))   (at Idle)
+        -> Modify(Data(Any)) a
+        -> Modify(Any) a
+        -> Modify(Data(Any)) a
+        -> Create(File) probe
+
+
+C1 write not reported: 117 sequences, 978 runs. First:
+  start [], 30 steps, C1 write not reported: a
+    Watch("a", true)   (at Idle)
+    Disk(Write("a"))   (at Stat)
+        -> Modify(Data(Any)) 
+    Unwatch("a")   (at Idle)
+    Disk(Mkdir("b"))   (at Idle)
+        -> Modify(Any) 
+        -> Create(Folder) b
+
+
+kinds mislead: 8 sequences, 199 runs. First:
+  start ["a/"], 22 steps, kinds mislead: a
+    Watch("", true)   (at Idle)
+    Disk(Write("a/a"))   (at Stat)
+        -> Modify(Data(Any)) 
+    Unwatch("")   (at Idle)
+    Disk(Write("a/a"))   (at Idle)
+        -> Modify(Data(Any)) a
+
+
+later changes aren't reported, or elsewhere: 80 sequences, 251 runs. First:
+  start [], 31 steps, later changes aren't reported, or elsewhere: a/probe
+    Watch("a", false)   (at Idle)
+    Disk(Mkdir("a"))   (at Stat)
+        -> Modify(Any) 
+        -> Modify(Data(Any)) 
+    Unwatch("a")   (at Idle)
+    Disk(Mkdir("b"))   (at Idle)
+        -> Modify(Any) 
+        -> Create(Folder) b
+        -> Create(File) probe
+        -> Modify(Data(Any)) a
+        -> Create(File) b/probe
+

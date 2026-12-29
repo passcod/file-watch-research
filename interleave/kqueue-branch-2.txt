@@ -1,10 +1,1 @@
-564 sequences of 2, 8119 runs, 4s
-
-kinds mislead: 71 sequences, 145 runs. First:
-  start ["a/"], 28 steps, kinds mislead: a
-    Disk(Rename("a", "b"))   (at Idle)
-    Disk(Mkdir("b/a"))   (at Kqueue)
-        -> Modify(Data(Any)) a
-        -> Create(Folder) b
-        -> Create(Folder) b/a
-
+564 sequences of 2, 8402 runs, 4s
