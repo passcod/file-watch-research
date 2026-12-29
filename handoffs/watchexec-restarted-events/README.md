@@ -48,3 +48,14 @@ file that changed since Watchexec started, instead of only the last ones. Identi
 kept once, so this doesn't grow for ever, but it's a visible change for anyone who uses the events
 with a server. With the deprecated `environment` mode, thousands of files could make a variable too
 long for Linux. If that's not wanted, this could need an option.
+
+## Review
+
+It's watchexec/watchexec#1266, rebased onto main at `82adf12`. The patch here is as it was handed over.
+
+- The count of restarts matches the supervisor: they are decided in the job's own queue, and each
+  starts one run. If the command ends first, the next run is only told something twice.
+- **`environment` is left as it was with `--restart`**, as a server would be told about more files at
+  each start, until they don't fit and it can't start. The rest is documented in the option's help.
+- `r` in interactive mode was tried in a terminal on Linux, and works. Windows is still not tried.
+- `runs` in `restart` mode, seeds 1000 to 1699: 0 and 0. In `queue` mode, seeds 5000 to 5299: 0 and 0.
