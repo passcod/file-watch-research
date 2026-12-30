@@ -18,7 +18,7 @@ struct dentry { struct dentry *d_parent; struct qstr d_name; struct inode *d_ino
 #define SIZE 4096
 #define SEEN_BY_THE_KERNEL(value) asm volatile("" : "+r"(value))
 
-struct event { __u32 mask; __u32 cookie; __u32 start; char path[2 * SIZE]; };
+struct event { __u32 mask; __u32 cookie; __u32 start; char path[2 * SIZE + 64]; };
 struct { __uint(type, BPF_MAP_TYPE_RINGBUF); __uint(max_entries, 1 << 24); } events SEC(".maps");
 struct { __uint(type, BPF_MAP_TYPE_PERCPU_ARRAY); __uint(max_entries, 1); __type(key, __u32); __type(value, struct event); } scratch SEC(".maps");
 volatile const unsigned long root_ino = 0;
