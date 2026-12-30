@@ -22,3 +22,8 @@ Git, and matched by `gix-ignore` like the rest. How that works, and how it was c
 - `hg status`, `brz add`, and `fossil extras` on directories made for each real file. Only the same 3 rules differ.
 - The tests of `ignore-files`, both filterers, and the CLI.
 - [CI](https://github.com/watchexec/watchexec/actions?query=branch%3Aignore-other-systems): passed on Linux, macOS, and Windows.
+
+## Later
+
+`--ignore-file some/.hgignore` could be read as Mercurial's, by setting `applies_to` from the name of the file where the flag is handled. Félix decided to leave this for a follow-up. It would change what such a flag
+does today, so it needs a line in the changelog.
