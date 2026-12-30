@@ -18,6 +18,7 @@ Each watch also holds about 1.3 KB in the kernel (see [`notify-fanotify`](../not
 | | Where the filter is | Size | State |
 | --- | --- | --- | --- |
 | [#632](https://github.com/notify-rs/notify/pull/632), hugwijst | Each watch, a function | 170 lines | Open since August 2024. A maintainer wanted to merge it in November 2024, and asked for the conflict to be fixed and a changelog entry. There was no answer |
+| [#717](https://github.com/notify-rs/notify/pull/717), boenrobot | Goes on from #632, and adds Windows and kqueue | 250 lines | Open since October 2025, with conflicts. In January 2026 a maintainer asked for tests, and to start with the systems that the author can test. There was no answer |
 | [#950](https://github.com/notify-rs/notify/pull/950), daandemeyer | Each watch, a function, in all backends and the debouncer | 3,550 lines | Closed by its author |
 | [#1042](https://github.com/notify-rs/notify/pull/1042), rlch | Each watch, a list of paths, for FSEvents and inotify | 530 lines | Open since October 2026, with conflicts. Nobody has answered it |
 | This | The whole watcher, a function, for inotify and polling | 140 lines without the test | |
@@ -31,7 +32,12 @@ It's asked for in [#204](https://github.com/notify-rs/notify/issues/204), [#291]
 
 ## For the pull request
 
-- Mention #632 and #1042, and what is different here. #1042 is only two months old, and its author has done nothing wrong: no maintainer has answered. It also covers
+- **#717 has the maintainers' conditions:** it needs tests, and may start with some systems and add others later. This has tests for both backends that it covers.
+- **Say why the filter is for the whole watcher.** #632 and #717 add `watch_filtered`, with a filter for each watch, and no maintainer objected to that. If they prefer it,
+  the changes in the backends stay useful, but overlapping watches need an answer.
+- #717 filters what the walk returns, not where it goes: `node_modules` itself isn't watched, but the walk still goes in, and what is below is watched unless the filter
+  also says no to each of those paths. Here, nothing below is looked at.
+- Mention #632, #717, and #1042, and what is different here. #1042 is only two months old, and its author has done nothing wrong: no maintainer has answered. It also covers
   FSEvents, which this doesn't.
 - The changelog entry is in the patch, as it was asked for in #632.
 
