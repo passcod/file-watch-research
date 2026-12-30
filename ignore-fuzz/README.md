@@ -29,10 +29,4 @@ With Git's `master` of 24 December, and as many paths for each: 5.5 million, in 
 
 ## Other systems
 
-Watchexec reads the files of all of them as if they were Git's. A first look, with a few files each:
-
-| | Read as Git's | |
-| --- | --- | --- |
-| Mercurial | Mostly wrong | The default is regular expressions, so usually nothing is ignored: 0 instead of 8 files with `\.pyc$` and similar. With `syntax: glob` it's right, apart from braces |
-| Bazaar | Nearly right | `./name`, `RE:`, and `!!` aren't understood |
-| Darcs, Fossil | Not tried | Darcs has regular expressions as well. Fossil's globs match slashes with `*` |
+See [`ignore-formats`](../ignore-formats).

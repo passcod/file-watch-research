@@ -22,6 +22,7 @@ findings are leads until someone has checked them.
 - Backends and parts of Watchexec as crates of their own are now in [`watchexec/notify-external`](https://github.com/watchexec/notify-external).
 - [`watchexec-split`](watchexec-split): which parts of Watchexec could be used without it.
 - [`ignore-fuzz`](ignore-fuzz): compares how Git and others read ignore files.
+- [`ignore-formats`](ignore-formats): reads the ignore files of Mercurial, Bazaar, Darcs, and Fossil, as patterns for Git.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 
 Written with AI assistance: see [`handoffs`](handoffs) for which agent does what.

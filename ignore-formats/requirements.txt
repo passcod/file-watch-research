@@ -1,0 +1,2 @@
+breezy==3.3.26
+mercurial==7.2.6

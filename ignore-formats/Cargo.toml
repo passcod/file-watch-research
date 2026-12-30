@@ -1,0 +1,15 @@
+[package]
+name = "ignore-formats"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gix-glob = "0.30"
+gix-ignore = "0.25"
+regex = "1"
+regex-syntax = "0.8"
+# Only for the program that is compared with the real tools.
+serde_json = "1"
+
+[workspace]
