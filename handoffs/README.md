@@ -35,10 +35,12 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-fsevents-file-ids](notify-fsevents-file-ids) | **Yes** | Notify | `fsevents-removal-order`, and notify-rs/notify#1153 | None | Ready to review: two patches that go together |
 | [notify-fsevents-repeated-creations](notify-fsevents-repeated-creations) | No: replaced by `notify-fsevents-file-ids` | Notify | main | None | Kept for reference |
 | [notify-fsevents-root-returns](notify-fsevents-root-returns) | No: decided against | Notify | main | None | Following a path is for the layer above, see [contract](../contract) |
+| [notify-poll-unreadable](notify-poll-unreadable) | **Yes** | Notify | main | None | Ready to review: a bug fix, and a second patch that can be left out |
 | [notify-windows-file-case](notify-windows-file-case) | **Yes** | Notify | main | None | Ready to review |
 | [notify-doc-gaps](notify-doc-gaps) | **Yes** | Notify | main | None | Ready to review |
 | [notify-watch-memory](notify-watch-memory) | **Yes** | Notify | `inotify-rename-paths` | None | Ready to review, after the rename fixes |
 | [notify-sync](notify-sync) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1152 | None | Prototype, works on everything but FSEvents |
+| [notify-fanotify](notify-fanotify) | No: a prototype to learn from | Notify | main | None | Works without root, but isn't better enough than inotify to replace it |
 | [watchexec-event-bursts](watchexec-event-bursts) | Taken | Watchexec | main | `keep-events-in-bursts`, on `faster-topology-changes` | Merged: watchexec/watchexec#1253 |
 | [watchexec-walk-changed-files](watchexec-walk-changed-files) | Taken | Watchexec | main | `walk-reports-changed-files`, on `keep-events-in-bursts` | Merged: watchexec/watchexec#1254 |
 | [watchexec-refused-paths](watchexec-refused-paths) | Taken, for refusals. **Yes**, for devices | Watchexec | main | Refusals: `carry-on-when-refused`, on `walk-reports-changed-files`. Devices: `warn-about-devices`, on `main` | Refusals merged: watchexec/watchexec#1258. Devices not picked up yet |

@@ -1,12 +1,12 @@
 diff --git a/notify/src/fanotify.rs b/notify/src/fanotify.rs
 new file mode 100644
-index 0000000..70502b0
+index 0000000..ba53b60
 --- /dev/null
 +++ b/notify/src/fanotify.rs
 @@ -0,0 +1,1092 @@
 +//! Prototype of a Watcher for Linux that uses fanotify, one directory at a time.
 +//!
-+//! This needs no privileges from Linux 5.17. Compared with inotify:
++//! This needs Linux 6.5, but no privileges. Compared with inotify:
 +//!
 +//! - Each event has the identity of the directory (its file handle), and of what changed in it. A rename
 +//!   is one event with both names.

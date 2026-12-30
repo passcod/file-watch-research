@@ -9,7 +9,7 @@ Windows, and saves the output to the `results` branch.
 | --- | --- | --- |
 | Needs | Root, or a filesystem mounted in one's own user namespace (tried with tmpfs) | Nothing, from Linux 5.13 |
 | Files made at once in new directories | 500 of 500 reported | The same gap as inotify, before the new directory is watched |
-| Works on | ext4, XFS, btrfs, tmpfs | Accepted on those I tried: ext4, btrfs subvolumes, tmpfs, overlayfs |
+| Works on | ext4, XFS, btrfs, tmpfs | ext4, btrfs, and overlayfs, with [a prototype](../handoffs/notify-fanotify). tmpfs and btrfs subvolumes accept it |
 | Doesn't work on | btrfs subvolumes, overlayfs with its default options | |
 | To begin, with 50,000 directories | 1 ms, against 297 and 743 ms for inotify | About 1.5 times as long as inotify for each |
 | Memory in the kernel | One mark | 95 to 111 bytes for each directory, about as inotify |

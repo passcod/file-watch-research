@@ -14,7 +14,7 @@ python3 locality.py REPOSITORY...
 
 | | Reported |
 | --- | --- |
-| **A directory can't be read for a moment** | An error, and then **every file in it as removed** |
+| **A directory can't be read for a moment** | An error, and then **every file in it as removed**. Confirmed by cutting the network to an NFS share |
 | A file is replaced by a directory | `Modify`, not `Remove` and `Create` |
 | Another file is renamed over `a`, with the same size and time | Nothing about `a` |
 | Written with the same size, and the time put back | Nothing |
@@ -86,7 +86,7 @@ Commits are only a stand-in for saves. Somebody who edits the same file all day 
 
 ## What to do with it
 
-1. Keep what's known when a directory can't be read. That's a small fix.
+1. Keep what's known when a directory can't be read. That's [a patch](../handoffs/notify-poll-unreadable) now.
 2. Compare the inode, the kind, and `ctime`.
 3. Use threads: a few on a local disk, more on a network. Skip the names of unchanged directories on local disks only.
 4. Perhaps: look at recently changed directories more often than the rest, as an option.

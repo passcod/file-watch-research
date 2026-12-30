@@ -15,6 +15,8 @@ sudo sysctl -w fs.inotify.max_user_instances=8192
 $TMPDIR/interleave-main --ops 2   # 564 sequences, 2 seconds
 $TMPDIR/interleave-main --ops 3 --start 1
 ./run.sh kq ~/notify kqueue       # the kqueue backend, on a fake kqueue
+./run.sh fan ~/notify fanotify    # the prototype in handoffs/notify-fanotify
+sudo sysctl -w fs.fanotify.max_user_groups=100000   # needed for that one
 ```
 
 | Option | |
@@ -40,7 +42,8 @@ $TMPDIR/interleave-main --ops 3 --start 1
 
 ## Results
 
-For Linux, see [`notify-watch-before-telling`](../handoffs/notify-watch-before-telling). For kqueue, main
+For Linux, see [`notify-watch-before-telling`](../handoffs/notify-watch-before-telling), and [`notify-fanotify`](../handoffs/notify-fanotify)
+for the fanotify prototype. For kqueue, main
 misses files in 85 of 564 sequences with two operations, and the branch `kqueue-new-entries` in none, also not with
 three. The `results` branch has the full output.
 
