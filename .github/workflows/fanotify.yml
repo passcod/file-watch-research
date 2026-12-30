@@ -18,21 +18,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        kind: [fanotify, fanotify-whole, fanotify-handed]
         part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - run: |
+          echo kind ${{ matrix.kind }}
           sudo sysctl -w fs.fanotify.max_user_groups=100000 fs.fanotify.max_user_marks=1000000 >/dev/null
           git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
           (cd "$RUNNER_TEMP/notify"; git checkout -q 69fda31; git apply "$GITHUB_WORKSPACE"/handoffs/notify-fanotify/fanotify.patch)
           cd interleave; export TMPDIR=/dev/shm
-          ./run.sh fan "$RUNNER_TEMP/notify" fanotify >/dev/null 2>&1
+          ./run.sh fan "$RUNNER_TEMP/notify" ${{ matrix.kind }} >/dev/null 2>&1
           ulimit -v 4000000
+          sudo=; [ ${{ matrix.kind }} = fanotify ] || sudo='sudo -E'
           for part in $((${{ matrix.part }} * 4)) $((${{ matrix.part }} * 4 + 1)) $((${{ matrix.part }} * 4 + 2)) $((${{ matrix.part }} * 4 + 3)); do
-            (timeout 2400 /dev/shm/interleave-fan --ops 3 --parts 64 --part $part >out-$part.txt 2>&1; echo "part $part: exit $?" >>out-$part.txt) &
+            (timeout 2400 $sudo /dev/shm/interleave-fan --ops 3 --parts 64 --part $part >out-$part.txt 2>&1; echo "part $part: exit $?" >>out-$part.txt) &
           done
           wait
           cat out-*.txt; cat /dev/shm/*.now 2>/dev/null || true
@@ -56,4 +59,25 @@ jobs:
           echo "user $(id -u), kernel $(uname -r)"
           for fs in ext4 btrfs overlayfs; do for more in "" "--outside"; do
             echo "== $fs $more"; TMPDIR=/m/$fs timeout 200 target/release/real --runs 300 --show 1 $more 2>&1 | tail -40
+          done; done
+
+  whole-filesystem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
+          cd "$RUNNER_TEMP/notify"; git checkout -q 69fda31; git apply "$GITHUB_WORKSPACE"/handoffs/notify-fanotify/fanotify.patch
+          sed -i 's/pub type RecommendedWatcher = INotifyWatcher;/pub type RecommendedWatcher = WholeFanotifyWatcher;/' notify/src/lib.rs
+          cd "$GITHUB_WORKSPACE/notify-fuzz"
+          { echo; echo '[patch."https://github.com/notify-rs/notify"]'; for c in notify notify-types notify-debouncer-full file-id; do echo "$c = { path = \"$RUNNER_TEMP/notify/$c\" }"; done; } >>Cargo.toml
+          cargo build --release 2>/dev/null
+          sudo mkdir -p /m/{btrfs,xfs,l,u,w,overlayfs,ext4,tmpfs}; sudo truncate -s 1G /b.img /x.img; sudo mkfs.btrfs -q /b.img; sudo mount -o loop /b.img /m/btrfs
+          sudo mkfs.xfs -q /x.img; sudo mount -o loop /x.img /m/xfs; sudo mount -t tmpfs none /m/tmpfs; sudo btrfs subvolume create /m/btrfs/subvolume
+          sudo mount -t overlay overlay -o lowerdir=/m/l,upperdir=/m/u,workdir=/m/w /m/overlayfs
+          uname -r
+          for fs in ext4 xfs tmpfs btrfs btrfs/subvolume overlayfs; do for more in "" "--outside"; do
+            echo "== $fs $more"; sudo TMPDIR=/m/$fs timeout 100 target/release/real --runs 200 --show 1 $more 2>&1 | tail -20
           done; done

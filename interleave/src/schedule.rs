@@ -274,6 +274,32 @@ mod fanotify {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn open_by_handle_at(
+        mount: i32,
+        handle: *mut libc::file_handle,
+        flags: i32,
+    ) -> i32 {
+        step(Point::OpenDirectory);
+        unsafe { libc::syscall(libc::SYS_open_by_handle_at, mount, handle, flags) as i32 }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn openat(at: i32, path: *const libc::c_char, flags: i32, mode: u32) -> i32 {
+        step(Point::OpenDirectory);
+        unsafe { libc::syscall(libc::SYS_openat, at, path, flags, mode) as i32 }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn readlink(
+        path: *const libc::c_char,
+        buffer: *mut libc::c_char,
+        size: usize,
+    ) -> isize {
+        step(Point::Stat);
+        unsafe { libc::syscall(libc::SYS_readlink, path, buffer, size) as isize }
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn fdopendir(fd: i32) -> *mut libc::DIR {
         step(Point::ReadDirectory);
         next!(c"fdopendir", extern "C" fn(i32) -> *mut libc::DIR)(fd)

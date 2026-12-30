@@ -18,6 +18,10 @@ kqueue = { path = "fake-kqueue", optional = true }
 kqueue = ["dep:kqueue"]
 # For a Notify with the `fanotify` prototype.
 fanotify = []
+# The one that watches whole filesystems.
+fanotify-whole = ["fanotify"]
+# The first one, with a descriptor for the whole filesystem that root opened.
+fanotify-handed = ["fanotify"]
 
 [profile.release]
 debug = 1

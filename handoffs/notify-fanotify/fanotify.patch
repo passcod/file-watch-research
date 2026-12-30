@@ -1,9 +1,9 @@
 diff --git a/notify/src/fanotify.rs b/notify/src/fanotify.rs
 new file mode 100644
-index 0000000..ba53b60
+index 0000000..eb98476
 --- /dev/null
 +++ b/notify/src/fanotify.rs
-@@ -0,0 +1,1092 @@
+@@ -0,0 +1,1489 @@
 +//! Prototype of a Watcher for Linux that uses fanotify, one directory at a time.
 +//!
 +//! This needs Linux 6.5, but no privileges. Compared with inotify:
@@ -18,20 +18,29 @@ index 0000000..ba53b60
 +//!
 +//! Not done: links are never followed, files can't be watched by themselves, and watches must not overlap.
 +
++mod whole;
++pub use whole::WholeFanotifyWatcher;
++
 +use crate::{
 +    Config, Error, ErrorKind, EventHandler, RecursiveMode, Result, WatchedPath, Watcher,
 +    WatcherKind, bounded, event::*, paths::absolute_path,
 +};
 +use std::{
-+    collections::{HashMap, HashSet},
++    cell::RefCell,
++    collections::{HashMap, HashSet, hash_map::Entry},
 +    ffi::{CStr, CString, OsStr, OsString},
++    hash::{BuildHasher, Hasher, RandomState},
 +    io,
 +    os::{
 +        fd::{AsRawFd, FromRawFd, OwnedFd},
 +        unix::ffi::OsStrExt,
 +    },
 +    path::{Path, PathBuf},
-+    sync::{Arc, mpsc},
++    sync::{
++        Arc,
++        atomic::{AtomicI32, Ordering},
++        mpsc,
++    },
 +};
 +
 +const EVENTS: mio::Token = mio::Token(0);
@@ -43,56 +52,118 @@ index 0000000..ba53b60
 +    | libc::FAN_MODIFY
 +    | libc::FAN_CLOSE_WRITE
 +    | libc::FAN_ATTRIB
-+    | libc::FAN_DELETE_SELF
-+    | libc::FAN_MOVE_SELF
 +    | libc::FAN_ONDIR
 +    | libc::FAN_EVENT_ON_CHILD;
 +
++/// For others, the directory above has events for the same.
++const ROOT_MASK: u64 = libc::FAN_DELETE_SELF | libc::FAN_MOVE_SELF;
++
 +/// The filesystem and the file handle. It stays the same for as long as the file exists.
-+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-+struct Id(Box<[u8]>);
++#[derive(Clone, PartialEq, Eq, Hash)]
++enum Id {
++    /// Up to 20 bytes of the handle, which is enough for all but overlayfs and a few others.
++    Short {
++        size: u8,
++        bytes: [u8; 22],
++    },
++    Long(Box<[u8]>),
++}
++
++thread_local! {
++    /// The filesystems that were seen, so that each file only needs a number.
++    static FILESYSTEMS: RefCell<Vec<[u8; 8]>> = const { RefCell::new(vec![]) };
++}
 +
 +impl Id {
 +    fn new(filesystem: [u8; 8], kind: i32, handle: &[u8]) -> Self {
-+        let kind = kind.to_ne_bytes();
-+        Self([&filesystem[..], &kind, handle].concat().into())
++        let number = FILESYSTEMS.with_borrow_mut(|all| {
++            all.iter()
++                .position(|known| *known == filesystem)
++                .unwrap_or_else(|| {
++                    all.push(filesystem);
++                    all.len() - 1
++                })
++        });
++        if handle.len() <= 20
++            && let (Ok(number), Ok(kind)) = (u8::try_from(number), u8::try_from(kind))
++        {
++            let mut bytes = [0; 22];
++            bytes[0] = number;
++            bytes[1] = kind;
++            bytes[2..2 + handle.len()].copy_from_slice(handle);
++            let size = handle.len() as u8;
++            return Self::Short { size, bytes };
++        }
++        let head = [&(number as u32).to_ne_bytes()[..], &kind.to_ne_bytes()];
++        Self::Long([head[0], head[1], handle].concat().into())
 +    }
 +
 +    /// The identity of what is called `name` in the directory `at`, or of `at` itself without a name.
-+    fn of(at: &OwnedFd, name: &CStr) -> io::Result<Self> {
++    fn of(at: &OwnedFd, name: &CStr, filesystem: [u8; 8]) -> io::Result<Self> {
 +        #[repr(C)]
 +        struct Handle {
 +            head: libc::file_handle,
 +            bytes: [u8; 128],
 +        }
 +        let mut handle: Handle = unsafe { std::mem::zeroed() };
-+        handle.head.handle_bytes = 128;
-+        let flags = libc::AT_HANDLE_FID
-+            | if name.is_empty() {
-+                libc::AT_EMPTY_PATH
-+            } else {
-+                0
++        let mut flags = HANDLE_FLAGS.load(Ordering::Relaxed);
++        if name.is_empty() {
++            flags |= libc::AT_EMPTY_PATH;
++        }
++        loop {
++            handle.head.handle_bytes = 128;
++            // SAFETY: There is room for as many bytes as `handle_bytes` says.
++            let result = unsafe {
++                libc::name_to_handle_at(
++                    at.as_raw_fd(),
++                    name.as_ptr(),
++                    (&raw mut handle).cast(),
++                    &mut 0,
++                    flags,
++                )
 +            };
-+        // SAFETY: There is room for as many bytes as `handle_bytes` says.
-+        let result = unsafe {
-+            libc::name_to_handle_at(
-+                at.as_raw_fd(),
-+                name.as_ptr(),
-+                (&raw mut handle).cast(),
-+                &mut 0,
-+                flags,
-+            )
-+        };
-+        if result != 0 {
-+            return Err(io::Error::last_os_error());
++            if result == 0 {
++                break;
++            }
++            let error = io::Error::last_os_error();
++            if error.raw_os_error() == Some(libc::EINVAL) && flags & libc::AT_HANDLE_FID != 0 {
++                // Before Linux 6.5. Then it only works where files can also be opened by handle.
++                HANDLE_FLAGS.store(0, Ordering::Relaxed);
++                flags &= !libc::AT_HANDLE_FID;
++                continue;
++            }
++            return Err(error);
 +        }
 +        let size = handle.head.handle_bytes as usize;
 +        // SAFETY: The kernel filled `size` bytes, which begin right after the head.
 +        let bytes =
 +            unsafe { std::slice::from_raw_parts((&raw const handle).cast::<u8>().add(8), size) };
-+        Ok(Self::new(filesystem(at)?, handle.head.handle_type, bytes))
++        Ok(Self::new(filesystem, handle.head.handle_type, bytes))
++    }
++
++    fn of_directory(fd: &OwnedFd) -> io::Result<Self> {
++        Self::of(fd, c"", filesystem(fd)?)
++    }
++
++    /// Whether only the filesystem is another one.
++    ///
++    /// That's so for the root of a mount, or of a subvolume, when it's seen from outside.
++    fn is_seen_from_outside(&self, inside: &Self) -> bool {
++        match (self, inside) {
++            (
++                Self::Short { size, bytes },
++                Self::Short {
++                    size: other_size,
++                    bytes: other,
++                },
++            ) => size == other_size && bytes[1..] == other[1..],
++            (Self::Long(bytes), Self::Long(other)) => bytes[4..] == other[4..],
++            _ => false,
++        }
 +    }
 +}
++
++static HANDLE_FLAGS: AtomicI32 = AtomicI32::new(libc::AT_HANDLE_FID);
 +
 +fn filesystem(at: &OwnedFd) -> io::Result<[u8; 8]> {
 +    // SAFETY: It's only used if the kernel filled it, and `fsid_t` has 8 bytes.
@@ -109,7 +180,7 @@ index 0000000..ba53b60
 +type Place = (Id, OsString);
 +
 +/// An event, as the kernel has it.
-+#[derive(Clone, Debug)]
++#[derive(Clone)]
 +struct Raw {
 +    mask: u64,
 +    item: Option<Id>,
@@ -204,18 +275,300 @@ index 0000000..ba53b60
 +    user_data: Option<u64>,
 +}
 +
-+#[derive(Debug, Default)]
++impl Root {
++    fn mode(&self) -> RecursiveMode {
++        if self.recursive {
++            RecursiveMode::Recursive
++        } else {
++            RecursiveMode::NonRecursive
++        }
++    }
++
++    fn event(&self, kind: EventKind) -> Event {
++        let event = Event::new(kind).add_path(self.requested.clone());
++        match self.user_data {
++            Some(data) => event.set_user_data(data),
++            None => event,
++        }
++    }
++}
++
++/// The number of a directory in the tree.
++type Key = u32;
++const NONE: Key = Key::MAX;
++
 +struct Dir {
-+    parent: Option<Place>,
-+    /// Only the directories.
-+    children: HashMap<OsString, Id>,
-+    root: Option<Root>,
++    id: Id,
++    name: Box<OsStr>,
++    parent: Key,
++    first_child: Key,
++    next: Key,
++    previous: Key,
++    is_root: bool,
 +    /// Not if it wasn't where it was said to be. Then there are more events to come.
 +    watched: bool,
 +    /// The error was reported.
 +    refused: bool,
-+    /// What was found by listing, while events for the same can still be waiting.
-+    listed: HashMap<OsString, Id>,
++}
++
++/// The directories. There can be very many, so each takes as little as possible.
++#[derive(Default)]
++struct Tree {
++    dirs: Vec<Dir>,
++    free: Vec<Key>,
++    /// By the hash of the identity, which isn't stored again.
++    keys: HashMap<u64, Key, AsItIs>,
++    /// Those that have the same hash as another one.
++    others: Vec<Key>,
++    hasher: RandomState,
++    roots: HashMap<Key, Root>,
++}
++
++/// For keys that are hashes already.
++#[derive(Clone, Default)]
++struct AsItIs(u64);
++
++impl BuildHasher for AsItIs {
++    type Hasher = Self;
++
++    fn build_hasher(&self) -> Self {
++        Self(0)
++    }
++}
++
++impl Hasher for AsItIs {
++    fn finish(&self) -> u64 {
++        self.0
++    }
++
++    fn write(&mut self, _: &[u8]) {
++        unreachable!("only used for u64")
++    }
++
++    fn write_u64(&mut self, value: u64) {
++        self.0 = value;
++    }
++}
++
++impl Tree {
++    fn dir(&self, key: Key) -> &Dir {
++        &self.dirs[key as usize]
++    }
++
++    fn dir_mut(&mut self, key: Key) -> &mut Dir {
++        &mut self.dirs[key as usize]
++    }
++
++    fn key(&self, id: &Id) -> Option<Key> {
++        let key = *self.keys.get(&self.hasher.hash_one(id))?;
++        if self.dir(key).id == *id {
++            return Some(key);
++        }
++        let mut others = self.others.iter().copied();
++        others.find(|key| self.dir(*key).id == *id)
++    }
++
++    fn get(&self, id: &Id) -> Option<&Dir> {
++        Some(self.dir(self.key(id)?))
++    }
++
++    fn get_mut(&mut self, id: &Id) -> Option<&mut Dir> {
++        let key = self.key(id)?;
++        Some(self.dir_mut(key))
++    }
++
++    fn contains(&self, id: &Id) -> bool {
++        self.key(id).is_some()
++    }
++
++    fn parent(&self, id: &Id) -> Option<Place> {
++        let dir = self.get(id)?;
++        (dir.parent != NONE).then(|| (self.dir(dir.parent).id.clone(), (*dir.name).to_owned()))
++    }
++
++    fn root(&self, id: &Id) -> Option<&Root> {
++        let mut key = self.key(id)?;
++        while !self.dir(key).is_root {
++            key = self.dir(key).parent;
++            if key == NONE {
++                return None;
++            }
++        }
++        self.roots.get(&key)
++    }
++
++    /// The path of an entry, on the disk or as it is reported.
++    fn path(&self, id: &Id, name: &OsStr, requested: bool) -> Option<PathBuf> {
++        let mut key = self.key(id)?;
++        let mut names = vec![name];
++        let mut size = name.len() + 1;
++        while !self.dir(key).is_root {
++            let dir = self.dir(key);
++            names.push(&dir.name);
++            size += dir.name.len() + 1;
++            key = dir.parent;
++            if key == NONE {
++                return None;
++            }
++        }
++        let root = &self.roots[&key];
++        let root = if requested {
++            &root.requested
++        } else {
++            &root.path
++        };
++        let mut path = PathBuf::with_capacity(root.as_os_str().len() + size);
++        path.push(root);
++        path.extend(names.iter().rev().filter(|name| !name.is_empty()));
++        Some(path)
++    }
++
++    /// Whether `id` is `above`, or in it.
++    fn is_in(&self, id: &Id, above: &Id) -> bool {
++        let (Some(mut key), Some(above)) = (self.key(id), self.key(above)) else {
++            return false;
++        };
++        while key != above {
++            key = self.dir(key).parent;
++            if key == NONE {
++                return false;
++            }
++        }
++        true
++    }
++
++    fn children(&self, key: Key) -> impl Iterator<Item = Key> {
++        let some = |key| (key != NONE).then_some(key);
++        std::iter::successors(some(self.dir(key).first_child), move |key| {
++            some(self.dir(*key).next)
++        })
++    }
++
++    /// The directory at a place. This goes through all that are next to it.
++    fn child(&self, place: &Place) -> Option<&Id> {
++        let children = self.children(self.key(&place.0)?);
++        children
++            .map(|key| self.dir(key))
++            .find(|dir| *dir.name == *place.1)
++            .map(|dir| &dir.id)
++    }
++
++    fn add(&mut self, id: &Id) -> Key {
++        if let Some(key) = self.key(id) {
++            return key;
++        }
++        let dir = Dir {
++            id: id.clone(),
++            name: Box::default(),
++            parent: NONE,
++            first_child: NONE,
++            next: NONE,
++            previous: NONE,
++            is_root: false,
++            watched: false,
++            refused: false,
++        };
++        let key = if let Some(key) = self.free.pop() {
++            *self.dir_mut(key) = dir;
++            key
++        } else {
++            self.dirs.push(dir);
++            (self.dirs.len() - 1) as Key
++        };
++        self.index(key);
++        key
++    }
++
++    fn index(&mut self, key: Key) {
++        match self
++            .keys
++            .entry(self.hasher.hash_one(&self.dirs[key as usize].id))
++        {
++            Entry::Vacant(entry) => _ = entry.insert(key),
++            Entry::Occupied(_) => self.others.push(key),
++        }
++    }
++
++    fn unindex(&mut self, key: Key) {
++        let hash = self.hasher.hash_one(&self.dir(key).id);
++        if self.keys.get(&hash) != Some(&key) {
++            self.others.retain(|other| *other != key);
++            return;
++        }
++        self.keys.remove(&hash);
++        let same = |other: &Key| self.hasher.hash_one(&self.dir(*other).id) == hash;
++        if let Some(index) = self.others.iter().position(same) {
++            let other = self.others.swap_remove(index);
++            self.keys.insert(hash, other);
++        }
++    }
++
++    fn rename_id(&mut self, old: &Id, new: &Id) {
++        if let Some(key) = self.key(old) {
++            self.unindex(key);
++            self.dir_mut(key).id = new.clone();
++            self.index(key);
++        }
++    }
++
++    fn detach(&mut self, key: Key) {
++        let Dir {
++            parent,
++            next,
++            previous,
++            ..
++        } = *self.dir(key);
++        if parent == NONE {
++            return;
++        }
++        match previous {
++            NONE => self.dir_mut(parent).first_child = next,
++            _ => self.dir_mut(previous).next = next,
++        }
++        if next != NONE {
++            self.dir_mut(next).previous = previous;
++        }
++        let dir = self.dir_mut(key);
++        (dir.parent, dir.next, dir.previous) = (NONE, NONE, NONE);
++    }
++
++    /// Puts a directory where it is, and what is in it with it.
++    fn attach(&mut self, id: &Id, place: &Place) {
++        let parent = self.key(&place.0).expect("a known directory");
++        let key = self.add(id);
++        self.detach(key);
++        let next = std::mem::replace(&mut self.dir_mut(parent).first_child, key);
++        if next != NONE {
++            self.dir_mut(next).previous = key;
++        }
++        let dir = self.dir_mut(key);
++        dir.parent = parent;
++        dir.next = next;
++        if *dir.name != *place.1 {
++            dir.name = place.1.as_os_str().into();
++        }
++    }
++
++    /// Removes a directory and what is in it. Returns their identities.
++    fn remove(&mut self, id: &Id) -> Vec<Id> {
++        let Some(key) = self.key(id) else {
++            return vec![];
++        };
++        self.detach(key);
++        let mut todo = vec![key];
++        let mut removed = vec![];
++        while let Some(key) = todo.pop() {
++            todo.extend(self.children(key));
++            self.unindex(key);
++            self.roots.remove(&key);
++            let dir = self.dir_mut(key);
++            dir.name = Box::default();
++            (dir.parent, dir.first_child) = (NONE, NONE);
++            removed.push(dir.id.clone());
++            self.free.push(key);
++        }
++        removed
++    }
 +}
 +
 +#[derive(Clone, Copy, PartialEq, Eq)]
@@ -233,14 +586,21 @@ index 0000000..ba53b60
 +
 +struct EventLoop {
 +    fan: OwnedFd,
++    /// The whole filesystem is watched already, so directories only have to be known.
++    is_whole: bool,
++    /// There can be more events in those that were read already.
++    is_handling: bool,
 +    poll: mio::Poll,
 +    messages: mpsc::Receiver<Message>,
 +    handler: Box<dyn EventHandler>,
 +    kinds: EventKindMask,
-+    dirs: HashMap<Id, Dir>,
++    tree: Tree,
 +    unwatched: HashSet<Id>,
-+    /// The directories with something in `listed`.
-+    listed: HashSet<Id>,
++    /// What was found in directories by listing, while events for the same can still be waiting.
++    listed: HashMap<Id, HashMap<OsString, Id>>,
++    /// Events that were read already.
++    waiting: Vec<Raw>,
++    buffer: Box<[u8]>,
 +    /// What to report, once everything new is watched.
 +    report: Vec<Result<Event>>,
 +    tracker: usize,
@@ -267,19 +627,15 @@ index 0000000..ba53b60
 +                        while let Ok(message) = self.messages.try_recv() {
 +                            match message {
 +                                Message::Stop => return,
-+                                Message::Watch(root, tx) => _ = tx.send(self.watch(root)),
++                                Message::Watch(root, tx) => {
++                                    _ = tx.send(self.watch(root));
++                                    // There's no other notice for what was read in between.
++                                    self.read_events();
++                                }
 +                                Message::Unwatch(path, tx) => _ = tx.send(self.unwatch(&path)),
 +                                Message::Paths(tx) => {
-+                                    let roots = self.dirs.values().filter_map(|d| d.root.as_ref());
-+                                    let paths = roots.map(|root| {
-+                                        WatchedPath::new(
-+                                            root.requested.clone(),
-+                                            if root.recursive {
-+                                                RecursiveMode::Recursive
-+                                            } else {
-+                                                RecursiveMode::NonRecursive
-+                                            },
-+                                        )
++                                    let paths = self.tree.roots.values().map(|root| {
++                                        WatchedPath::new(root.requested.clone(), root.mode())
 +                                    });
 +                                    _ = tx.send(paths.collect());
 +                                }
@@ -293,77 +649,20 @@ index 0000000..ba53b60
 +
 +    // ---- The tree
 +
-+    fn root(&self, id: &Id) -> Option<&Root> {
-+        let mut dir = self.dirs.get(id)?;
-+        while dir.root.is_none() {
-+            dir = self.dirs.get(&dir.parent.as_ref()?.0)?;
-+        }
-+        dir.root.as_ref()
-+    }
-+
-+    /// The path of an entry, on the disk or as it is reported.
-+    fn path(&self, id: &Id, name: &OsStr, requested: bool) -> Option<PathBuf> {
-+        let mut names = vec![name];
-+        let mut dir = self.dirs.get(id)?;
-+        let mut path = loop {
-+            if let Some(root) = &dir.root {
-+                break if requested {
-+                    &root.requested
-+                } else {
-+                    &root.path
-+                }
-+                .clone();
-+            }
-+            let (parent, name) = dir.parent.as_ref()?;
-+            names.push(name);
-+            dir = self.dirs.get(parent)?;
-+        };
-+        path.extend(names.iter().rev().filter(|name| !name.is_empty()));
-+        Some(path)
-+    }
-+
 +    fn is_recursive(&self, id: &Id) -> bool {
-+        self.root(id).is_some_and(|root| root.recursive)
-+    }
-+
-+    /// Whether `id` is `above`, or in it.
-+    fn is_in(&self, id: &Id, above: &Id) -> bool {
-+        let mut id = id;
-+        while id != above {
-+            match self.dirs.get(id).and_then(|dir| dir.parent.as_ref()) {
-+                Some((parent, _)) => id = parent,
-+                None => return false,
-+            }
-+        }
-+        true
++        self.tree.root(id).is_some_and(|root| root.recursive)
 +    }
 +
 +    fn insert(&mut self, id: &Id, place: &Place) {
-+        if self.is_in(&place.0, id) {
++        if self.tree.is_in(&place.0, id) {
 +            // What was found on the disk doesn't fit with the events until now.
 +            self.is_mixed_up = true;
 +            return;
 +        }
-+        self.detach(id);
-+        let parent = self.dirs.get_mut(&place.0).expect("a known directory");
-+        let old = parent.children.insert(place.1.clone(), id.clone());
-+        if let Some(old) = old.filter(|old| old != id) {
-+            self.forget(&old);
-+        }
-+        let dir = self.dirs.entry(id.clone()).or_default();
-+        dir.parent = Some(place.clone());
++        self.tree.attach(id, place);
++        let dir = self.tree.get(id).unwrap();
 +        if !dir.watched && !dir.refused {
 +            self.unwatched.insert(id.clone());
-+        }
-+    }
-+
-+    fn detach(&mut self, id: &Id) {
-+        let place = self.dirs.get_mut(id).and_then(|dir| dir.parent.take());
-+        if let Some((parent, name)) = place
-+            && let Some(parent) = self.dirs.get_mut(&parent)
-+            && parent.children.get(&name) == Some(id)
-+        {
-+            parent.children.remove(&name);
 +        }
 +    }
 +
@@ -372,14 +671,9 @@ index 0000000..ba53b60
 +    /// The kernel stops watching it if it was deleted. If it went elsewhere, it can't be reached to stop
 +    /// that, so its events are ignored.
 +    fn forget(&mut self, id: &Id) {
-+        self.detach(id);
-+        let mut todo = vec![id.clone()];
-+        while let Some(id) = todo.pop() {
++        for id in self.tree.remove(id) {
 +            self.unwatched.remove(&id);
 +            self.listed.remove(&id);
-+            if let Some(dir) = self.dirs.remove(&id) {
-+                todo.extend(dir.children.into_values());
-+            }
 +        }
 +    }
 +
@@ -388,15 +682,15 @@ index 0000000..ba53b60
 +    /// Watches a directory of the tree and lists it, in this order, so there's no gap. False if it isn't
 +    /// where the tree has it: then more events are waiting that say where it went.
 +    fn enter(&mut self, id: &Id, content: Content) -> bool {
-+        let Some(path) = self.path(id, OsStr::new(""), false) else {
++        let Some(path) = self.tree.path(id, OsStr::new(""), false) else {
 +            return false;
 +        };
 +        let refuse = |this: &mut Self, error: Error| {
-+            let path = this.path(id, OsStr::new(""), true).unwrap_or_default();
-+            let error = error.add_path(path);
++            let path = this.tree.path(id, OsStr::new(""), true);
++            let error = error.add_path(path.unwrap_or_default());
 +            this.report.push(Err(error));
 +            this.unwatched.remove(id);
-+            this.dirs.get_mut(id).unwrap().refused = true;
++            this.tree.get_mut(id).unwrap().refused = true;
 +            true
 +        };
 +        let fd = match open_directory(&path) {
@@ -404,37 +698,85 @@ index 0000000..ba53b60
 +            Err(error) if is_gone(&error) => return false,
 +            Err(error) => return refuse(self, Error::io(error)),
 +        };
-+        match Id::of(&fd, c"") {
-+            Ok(found) if found == *id => {}
++        let filesystem = match filesystem(&fd) {
++            Ok(filesystem) => filesystem,
++            Err(error) => return refuse(self, Error::io(error)),
++        };
++        let inside = match Id::of(&fd, c"", filesystem) {
++            Ok(found) if found == *id => None,
++            Ok(found) if id.is_seen_from_outside(&found) && !self.tree.contains(&found) => {
++                self.unwatched.remove(id);
++                self.tree.rename_id(id, &found);
++                Some(found)
++            }
 +            Ok(_) => return false,
 +            Err(error) => return refuse(self, Error::io(error)),
-+        }
-+        if let Err(error) = self.mark(&fd) {
++        };
++        let id = inside.as_ref().unwrap_or(id);
++        let is_root = self.tree.get(id).unwrap().is_root;
++        if let Err(error) = self.mark(&fd, is_root) {
 +            return refuse(self, mark_error(error));
 +        }
 +        let recursive = self.is_recursive(id);
-+        let found = list(&fd);
-+        if (found.iter()).any(|(_, item, is_dir)| *is_dir && recursive && self.is_in(id, item)) {
-+            // This was above. So this one has moved as well since it was opened.
-+            return false;
++        let names = list(&fd);
++        // Gone already, if that fails. There's an event for it.
++        let identify = |name: &CStr| Id::of(&fd, name, filesystem).ok();
++        let mut found: Vec<_> = (names.into_iter())
++            .map(|(name, is_dir)| {
++                let item = (is_dir && recursive).then(|| identify(&name)).flatten();
++                (name, item, is_dir)
++            })
++            .collect();
++        // Usually nothing has happened since it was marked, so what was found is all there is to know.
++        // Otherwise, each entry is needed to tell which of the events are older than the listing.
++        self.read_waiting();
++        let is_quiet = self.waiting.is_empty()
++            && self.report.is_empty()
++            && !(self.is_whole && self.is_handling);
++        if !is_quiet {
++            for (name, item, _) in &mut found {
++                *item = item.take().or_else(|| identify(name));
++            }
++            found.retain(|(_, item, _)| item.is_some());
++        }
++        let is_followed = |item: &Option<Id>, is_dir: bool| item.is_some() && is_dir && recursive;
++        for (_, item, is_dir) in &found {
++            if is_followed(item, *is_dir) && self.tree.is_in(id, item.as_ref().unwrap()) {
++                // This was above. So this one has moved as well since it was opened.
++                return false;
++            }
 +        }
 +        self.unwatched.remove(id);
-+        self.dirs.get_mut(id).unwrap().watched = true;
-+        for (name, item, is_dir) in found {
-+            let is_here = |fd: &OwnedFd| {
-+                CString::new(name.as_bytes())
-+                    .is_ok_and(|name| Id::of(fd, &name).is_ok_and(|found| found == item))
-+            };
-+            if is_dir && self.dirs.contains_key(&item) && !is_here(&fd) {
-+                // It has been found elsewhere since.
-+                continue;
-+            }
-+            self.listed.insert(id.clone());
-+            let dir = self.dirs.get_mut(id).unwrap();
-+            dir.listed.insert(name.clone(), item.clone());
-+            let place = (id.clone(), name);
-+            if is_dir && recursive {
-+                self.insert(&item, &place);
++        self.tree.get_mut(id).unwrap().watched = true;
++        found.retain(|(name, item, is_dir)| {
++            // Or it has been found elsewhere since.
++            !is_followed(item, *is_dir)
++                || !self.tree.contains(item.as_ref().unwrap())
++                || identify(name) == *item
++        });
++        // This goes on in what is in it, and the number of open files is limited.
++        drop(fd);
++        let found: Vec<_> = (found.into_iter())
++            .map(|(name, item, is_dir)| {
++                let name = OsStr::from_bytes(name.to_bytes()).to_owned();
++                if !is_quiet && let Some(item) = &item {
++                    let listed = self.listed.entry(id.clone()).or_default();
++                    listed.insert(name.clone(), item.clone());
++                }
++                let place = (id.clone(), name);
++                let item = item.filter(|_| is_dir && recursive);
++                if let Some(item) = &item {
++                    self.insert(item, &place);
++                }
++                (place, item, is_dir)
++            })
++            .collect();
++        for (place, item, is_dir) in found {
++            if let Some(item) = item {
++                if self.tree.parent(&item).as_ref() != Some(&place) {
++                    // It was found elsewhere while going through the ones before.
++                    continue;
++                }
 +                let at = self.report.len();
 +                if self.enter(&item, content) {
 +                    // Before what is in it.
@@ -442,8 +784,8 @@ index 0000000..ba53b60
 +                        let event = self.event(EventKind::Create(CreateKind::Folder), &place);
 +                        self.report.splice(at..at, event.map(Ok));
 +                    }
-+                } else {
-+                    self.dirs.get_mut(id).unwrap().listed.remove(&place.1);
++                } else if let Some(listed) = self.listed.get_mut(id) {
++                    listed.remove(&place.1);
 +                }
 +            } else if content == Content::Created {
 +                let kind = if is_dir {
@@ -457,13 +799,16 @@ index 0000000..ba53b60
 +        true
 +    }
 +
-+    fn mark(&self, fd: &OwnedFd) -> io::Result<()> {
++    fn mark(&self, fd: &OwnedFd, is_root: bool) -> io::Result<()> {
++        if self.is_whole {
++            return Ok(());
++        }
 +        // SAFETY: Without a path, it's about the open directory.
 +        let result = unsafe {
 +            libc::fanotify_mark(
 +                self.fan.as_raw_fd(),
 +                libc::FAN_MARK_ADD,
-+                MASK,
++                if is_root { MASK | ROOT_MASK } else { MASK },
 +                fd.as_raw_fd(),
 +                std::ptr::null(),
 +            )
@@ -483,94 +828,93 @@ index 0000000..ba53b60
 +            Ok(fd) => fd,
 +            Err(error) => return fail(Error::io_watch(error)),
 +        };
-+        let id = match Id::of(&fd, c"") {
++        let id = match Id::of_directory(&fd) {
 +            Ok(id) => id,
 +            Err(error) => return fail(Error::io_watch(error)),
 +        };
-+        if let Err(error) = self.mark(&fd) {
++        if let Err(error) = self.mark(&fd, true) {
 +            return fail(mark_error(error));
 +        }
++        drop(fd);
 +        self.forget(&id);
-+        self.dirs.insert(
-+            id.clone(),
-+            Dir {
-+                root: Some(root),
-+                ..Dir::default()
-+            },
-+        );
++        let key = self.tree.add(&id);
++        self.tree.dir_mut(key).is_root = true;
++        self.tree.roots.insert(key, root);
 +        self.enter(&id, Content::Silent);
 +        self.send();
 +        Ok(())
 +    }
 +
 +    fn unwatch(&mut self, path: &Path) -> Result<()> {
-+        let is_root = |dir: &Dir| dir.root.as_ref().is_some_and(|root| root.path == path);
-+        let id = self.dirs.iter().find(|(_, dir)| is_root(dir));
-+        let Some(id) = id.map(|(id, _)| id.clone()) else {
++        let root = self.tree.roots.iter().find(|(_, root)| root.path == path);
++        let Some(&root) = root.map(|(key, _)| key) else {
 +            return Err(Error::watch_not_found().add_path(path.to_owned()));
 +        };
-+        let mut todo = vec![id.clone()];
-+        while let Some(id) = todo.pop() {
-+            todo.extend(self.dirs[&id].children.values().cloned());
-+            if let Some(path) = self.path(&id, OsStr::new(""), false)
++        let mut todo = if self.is_whole { vec![] } else { vec![root] };
++        while let Some(key) = todo.pop() {
++            todo.extend(self.tree.children(key));
++            let id = &self.tree.dir(key).id;
++            if let Some(path) = self.tree.path(id, OsStr::new(""), false)
 +                && let Ok(fd) = open_directory(&path)
-+                && Id::of(&fd, c"").is_ok_and(|found| found == id)
++                && Id::of_directory(&fd).is_ok_and(|found| found == *id)
 +            {
 +                // SAFETY: As in `mark`.
 +                unsafe {
 +                    libc::fanotify_mark(
 +                        self.fan.as_raw_fd(),
 +                        libc::FAN_MARK_REMOVE,
-+                        MASK,
++                        MASK | ROOT_MASK,
 +                        fd.as_raw_fd(),
 +                        std::ptr::null(),
 +                    )
 +                };
 +            }
 +        }
-+        self.forget(&id);
++        self.forget(&self.tree.dir(root).id.clone());
 +        Ok(())
 +    }
 +
 +    // ---- The events
 +
++    /// Reads everything that waits.
++    fn read_waiting(&mut self) {
++        loop {
++            // SAFETY: The kernel writes at most as much as fits.
++            let count = unsafe {
++                libc::read(
++                    self.fan.as_raw_fd(),
++                    self.buffer.as_mut_ptr().cast(),
++                    self.buffer.len(),
++                )
++            };
++            match usize::try_from(count) {
++                Ok(count) if count > 0 => parse(&self.buffer[..count], &mut self.waiting),
++                _ => break,
++            }
++        }
++    }
++
 +    fn read_events(&mut self) {
-+        let mut buffer = vec![0_u8; 1 << 16];
 +        loop {
 +            // Everything that waits is needed together, as events get merged into earlier ones.
-+            let mut events = vec![];
-+            loop {
-+                // SAFETY: The kernel writes at most as much as fits.
-+                let count = unsafe {
-+                    libc::read(
-+                        self.fan.as_raw_fd(),
-+                        buffer.as_mut_ptr().cast(),
-+                        buffer.len(),
-+                    )
-+                };
-+                match usize::try_from(count) {
-+                    Ok(count) if count > 0 => parse(&buffer[..count], &mut events),
-+                    _ => break,
-+                }
-+            }
++            self.read_waiting();
++            let events = std::mem::take(&mut self.waiting);
 +            if events.is_empty() {
 +                // Nothing waits anymore for what was listed until now.
-+                for id in std::mem::take(&mut self.listed) {
-+                    if let Some(dir) = self.dirs.get_mut(&id) {
-+                        dir.listed = HashMap::new();
-+                    }
-+                }
++                self.listed = HashMap::new();
 +                return;
 +            }
 +            if events.iter().any(|event| event.is(libc::FAN_Q_OVERFLOW)) {
 +                self.begin_again();
 +            } else {
 +                let events = sort_merged(events);
++                self.is_handling = true;
 +                for index in 0..events.len() {
 +                    self.handle(&events, index);
 +                }
 +                self.check_renames(&events);
 +                self.enter_unwatched();
++                self.is_handling = false;
 +                if std::mem::take(&mut self.is_mixed_up) {
 +                    log::debug!("fanotify: the tree doesn't fit with the events");
 +                    self.begin_again();
@@ -582,10 +926,11 @@ index 0000000..ba53b60
 +
 +    /// Events were lost.
 +    fn begin_again(&mut self) {
-+        let old = std::mem::take(&mut self.dirs);
++        let old = std::mem::take(&mut self.tree);
 +        self.unwatched.clear();
 +        self.listed.clear();
-+        for root in old.into_values().filter_map(|dir| dir.root) {
++        // A new tree also gives back the memory for what isn't there anymore.
++        for root in old.roots.into_values() {
 +            let path = root.requested.clone();
 +            if let Err(error) = self.watch(root) {
 +                self.report.push(Err(error.add_path(path)));
@@ -598,10 +943,10 @@ index 0000000..ba53b60
 +    /// Those that weren't where they should have been, after everything is known that happened so far.
 +    fn enter_unwatched(&mut self) {
 +        for id in self.unwatched.clone() {
-+            let Some(place) = self.dirs.get(&id).and_then(|dir| dir.parent.clone()) else {
++            let Some(place) = self.tree.parent(&id) else {
 +                continue;
 +            };
-+            if self.dirs[&id].watched {
++            if self.tree.get(&id).unwrap().watched {
 +                continue;
 +            }
 +            self.enter_and_tell(&id, &place);
@@ -620,12 +965,13 @@ index 0000000..ba53b60
 +
 +    /// Whether `item` is at a place now, if the directory of that place is where it should be.
 +    fn is_at(&self, place: &Place, item: &Id) -> Option<bool> {
-+        let fd = open_directory(&self.path(&place.0, OsStr::new(""), false)?).ok()?;
-+        if Id::of(&fd, c"").ok()? != place.0 {
++        let fd = open_directory(&self.tree.path(&place.0, OsStr::new(""), false)?).ok()?;
++        let filesystem = filesystem(&fd).ok()?;
++        if Id::of(&fd, c"", filesystem).ok()? != place.0 {
 +            return None;
 +        }
 +        let name = CString::new(place.1.as_bytes()).ok()?;
-+        Some(Id::of(&fd, &name).is_ok_and(|found| found == *item))
++        Some(Id::of(&fd, &name, filesystem).is_ok_and(|found| found == *item))
 +    }
 +
 +    /// The same rename twice is one event, if both are waiting. So a file can be where another event had it,
@@ -652,7 +998,7 @@ index 0000000..ba53b60
 +                })
 +                .cloned()
 +                .flatten();
-+            let path = self.path(&last.0, &last.1, false);
++            let path = self.tree.path(&last.0, &last.1, false);
 +            if place.is_none() && path.is_some_and(|path| path.symlink_metadata().is_ok()) {
 +                // Something else is there now, and reported.
 +                continue;
@@ -669,10 +1015,7 @@ index 0000000..ba53b60
 +    /// Whether the event is from before the directory was listed, and about something else that was at this
 +    /// place then. What was found came with a later event.
 +    fn is_outdated(&self, place: &Place, item: &Id, later: &[Raw]) -> bool {
-+        let listed = self
-+            .dirs
-+            .get(&place.0)
-+            .and_then(|dir| dir.listed.get(&place.1));
++        let listed = self.listed.get(&place.0).and_then(|dir| dir.get(&place.1));
 +        listed.is_some_and(|listed| {
 +            listed != item && later.iter().any(|event| event.arrives(place, listed))
 +        })
@@ -685,20 +1028,35 @@ index 0000000..ba53b60
 +            return self.handle_self(event);
 +        };
 +        let is_dir = event.is(libc::FAN_ONDIR);
++        if self.is_whole && self.tree.get(item).is_some_and(|dir| dir.is_root) {
++            // With a mark for each directory, there are other events for this.
++            let root = self.tree.root(item).unwrap();
++            if event.is(libc::FAN_RENAME) {
++                let kind = ModifyKind::Name(RenameMode::From);
++                self.report.push(Ok(root.event(EventKind::Modify(kind))));
++            } else if event.is(libc::FAN_DELETE) {
++                let kind = EventKind::Remove(RemoveKind::Folder);
++                self.report.push(Ok(root.event(kind)));
++                return self.forget(item);
++            }
++        }
 +        let known = |this: &Self, place: &Option<Place>| {
 +            let place = place.as_ref()?;
-+            (this.dirs.contains_key(&place.0) && !this.is_outdated(place, item, later))
++            (this.tree.contains(&place.0) && !this.is_outdated(place, item, later))
 +                .then(|| place.clone())
 +        };
 +        if event.is(libc::FAN_RENAME) {
 +            let (from, to) = (known(self, &event.from), known(self, &event.at));
 +            return self.rename(item, from.as_ref(), to.as_ref(), is_dir);
 +        }
-+        let Some(place) = known(self, &event.at) else {
++        let Some(mut place) = known(self, &event.at) else {
 +            return;
 +        };
 +        if place.1.is_empty() || place.1 == "." {
-+            return self.handle_self(event);
++            match self.tree.parent(&place.0) {
++                Some(above) if self.is_whole => place = above,
++                _ => return self.handle_self(event),
++            }
 +        }
 +        if event.is(libc::FAN_CREATE) {
 +            self.arrive(item, &place, is_dir);
@@ -732,7 +1090,7 @@ index 0000000..ba53b60
 +        let Some(id) = event.at.as_ref().map(|place| &place.0) else {
 +            return;
 +        };
-+        if self.dirs.get(id).is_none_or(|dir| dir.root.is_none()) {
++        if self.tree.get(id).is_none_or(|dir| !dir.is_root) {
 +            return;
 +        }
 +        let place = (id.clone(), OsString::new());
@@ -751,16 +1109,14 @@ index 0000000..ba53b60
 +    }
 +
 +    fn is_listed(&self, item: &Id, place: &Place) -> bool {
-+        let dir = self.dirs.get(&place.0);
-+        dir.is_some_and(|dir| dir.listed.get(&place.1) == Some(item))
++        let dir = self.listed.get(&place.0);
++        dir.is_some_and(|dir| dir.get(&place.1) == Some(item))
 +    }
 +
 +    /// Something is at `place` now that wasn't known.
 +    fn arrive(&mut self, item: &Id, place: &Place, is_dir: bool) {
 +        let is_followed = is_dir && self.is_recursive(&place.0);
-+        if self.is_listed(item, place) && !is_followed
-+            || is_followed && self.dirs.contains_key(item)
-+        {
++        if self.is_listed(item, place) && !is_followed || is_followed && self.tree.contains(item) {
 +            // It was found by listing, perhaps where it went later. A directory is only created once.
 +            return;
 +        }
@@ -779,13 +1135,14 @@ index 0000000..ba53b60
 +
 +    fn leave(&mut self, item: &Id, place: &Place) {
 +        if self.is_listed(item, place) {
-+            self.dirs.get_mut(&place.0).unwrap().listed.remove(&place.1);
++            self.listed.get_mut(&place.0).unwrap().remove(&place.1);
 +        }
 +    }
 +
 +    fn rename(&mut self, item: &Id, from: Option<&Place>, to: Option<&Place>, is_dir: bool) {
 +        // A directory that was found by listing is further than this event, unless it's about leaving there.
-+        let found = self.dirs.get(item).and_then(|dir| dir.parent.as_ref());
++        let found = self.tree.parent(item);
++        let found = found.as_ref();
 +        let is_ahead =
 +            found.is_some_and(|found| self.is_listed(item, found) && from != Some(found));
 +        let to = to.filter(|to| !is_ahead || found == Some(*to));
@@ -800,36 +1157,40 @@ index 0000000..ba53b60
 +        let from_path = from_event.as_ref().map(|event| event.paths[0].clone());
 +        let is_listed = to.is_some_and(|to| self.is_listed(item, to));
 +        if let Some(to) = to.filter(|_| !is_listed)
-+            && let Some(dir) = self.dirs.get_mut(&to.0)
++            && let Some(listed) = self.listed.get_mut(&to.0)
 +        {
 +            // What was there is replaced.
-+            dir.listed.remove(&to.1);
++            listed.remove(&to.1);
 +        }
 +
 +        // Whether another directory was there, which the program knows.
-+        let is_replacing = to
-+            .and_then(|to| self.dirs.get(&to.0)?.children.get(&to.1))
-+            .is_some_and(|old| old != item);
-+        let is_known = self
-+            .dirs
-+            .get(item)
-+            .is_some_and(|dir| dir.watched || dir.refused);
++        let replaced = to
++            .filter(|_| is_dir)
++            .and_then(|to| self.tree.child(to))
++            .filter(|old| *old != item)
++            .cloned();
++        let is_replacing = replaced.is_some();
++        if let Some(replaced) = &replaced {
++            self.forget(replaced);
++        }
++        let dir = self.tree.get(item);
++        let is_known = dir.is_some_and(|dir| dir.watched || dir.refused);
 +        let mut is_new = false;
 +        let mut content = vec![];
 +        if is_dir {
 +            match to.filter(|to| self.is_recursive(&to.0)) {
 +                Some(to) => {
-+                    let known_place = self.dirs.get(item).map(|dir| dir.parent.clone());
++                    let was_in_tree = self.tree.contains(item);
 +                    self.insert(item, to);
 +                    let start = self.report.len();
 +                    if is_known {
 +                        // Perhaps it's possible now.
-+                        if std::mem::take(&mut self.dirs.get_mut(item).unwrap().refused) {
++                        if std::mem::take(&mut self.tree.get_mut(item).unwrap().refused) {
 +                            self.unwatched.insert(item.clone());
 +                            self.enter(item, Content::Silent);
 +                        }
 +                        self.enter_below(item);
-+                    } else if known_place.is_some() || from.is_some() {
++                    } else if was_in_tree || from.is_some() {
 +                        // It was made and renamed before it could be watched, so nobody knows it.
 +                        is_new = self.enter(item, Content::Created);
 +                    } else if !self.enter(item, Content::Silent) {
@@ -839,11 +1200,7 @@ index 0000000..ba53b60
 +                }
 +                // Without a new place, it went where nothing is watched. But if that was a new directory
 +                // which was listed since, it has been found there.
-+                None if self
-+                    .dirs
-+                    .get(item)
-+                    .is_some_and(|dir| dir.parent.as_ref() == from) =>
-+                {
++                None if self.tree.contains(item) && found == from => {
 +                    self.forget(item);
 +                }
 +                None => {}
@@ -875,14 +1232,11 @@ index 0000000..ba53b60
 +    /// The directories in `id` that couldn't be reached so far.
 +    fn enter_below(&mut self, id: &Id) {
 +        for item in self.unwatched.clone() {
-+            let mut above = self.dirs.get(&item).and_then(|dir| dir.parent.as_ref());
-+            while let Some((parent, _)) = above {
-+                if parent == id {
-+                    let place = self.dirs[&item].parent.clone().unwrap();
-+                    self.enter_and_tell(&item, &place);
-+                    break;
-+                }
-+                above = self.dirs.get(parent).and_then(|dir| dir.parent.as_ref());
++            if item != *id
++                && self.tree.is_in(&item, id)
++                && let Some(place) = self.tree.parent(&item)
++            {
++                self.enter_and_tell(&item, &place);
 +            }
 +        }
 +    }
@@ -890,9 +1244,9 @@ index 0000000..ba53b60
 +    // ---- What is reported
 +
 +    fn event(&self, kind: EventKind, place: &Place) -> Option<Event> {
-+        let path = self.path(&place.0, &place.1, true)?;
++        let path = self.tree.path(&place.0, &place.1, true)?;
 +        let event = Event::new(kind).add_path(path);
-+        Some(match self.root(&place.0)?.user_data {
++        Some(match self.tree.root(&place.0)?.user_data {
 +            Some(data) => event.set_user_data(data),
 +            None => event,
 +        })
@@ -943,8 +1297,8 @@ index 0000000..ba53b60
 +    }
 +}
 +
-+/// The name and the identity of each entry, and whether it's a directory.
-+fn list(fd: &OwnedFd) -> Vec<(OsString, Id, bool)> {
++/// The name of each entry, and whether it's a directory.
++fn list(fd: &OwnedFd) -> Vec<(CString, bool)> {
 +    let mut found = vec![];
 +    // SAFETY: The stream has a descriptor of its own, and an entry is only used until the next one.
 +    unsafe {
@@ -961,19 +1315,16 @@ index 0000000..ba53b60
 +            if name == c"." || name == c".." {
 +                continue;
 +            }
-+            // Gone already, if that fails. There's an event for it.
-+            if let Ok(id) = Id::of(fd, name) {
-+                let is_dir = match (*entry).d_type {
-+                    libc::DT_UNKNOWN => {
-+                        let mut stat: libc::stat = std::mem::zeroed();
-+                        let flags = libc::AT_SYMLINK_NOFOLLOW;
-+                        libc::fstatat(fd.as_raw_fd(), name.as_ptr(), &mut stat, flags) == 0
-+                            && stat.st_mode & libc::S_IFMT == libc::S_IFDIR
-+                    }
-+                    kind => kind == libc::DT_DIR,
-+                };
-+                found.push((OsStr::from_bytes(name.to_bytes()).to_owned(), id, is_dir));
-+            }
++            let is_dir = match (*entry).d_type {
++                libc::DT_UNKNOWN => {
++                    let mut stat: libc::stat = std::mem::zeroed();
++                    let flags = libc::AT_SYMLINK_NOFOLLOW;
++                    libc::fstatat(fd.as_raw_fd(), name.as_ptr(), &mut stat, flags) == 0
++                        && stat.st_mode & libc::S_IFMT == libc::S_IFDIR
++                }
++                kind => kind == libc::DT_DIR,
++            };
++            found.push((name.to_owned(), is_dir));
 +        }
 +        libc::closedir(stream);
 +    }
@@ -988,7 +1339,100 @@ index 0000000..ba53b60
 +    thread: Option<std::thread::JoinHandle<()>>,
 +}
 +
++/// Watches the whole filesystem that a directory is in, which needs root.
++pub fn open_filesystem(path: &Path) -> Result<OwnedFd> {
++    let (fan, ..) = open_fan()?;
++    let fd = open_directory(path).map_err(Error::io_watch)?;
++    whole::mark(&fan, libc::FAN_MARK_ADD, &fd).map_err(Error::io_watch)?;
++    Ok(fan)
++}
++
++fn open_fan() -> Result<(OwnedFd, mio::Poll, Arc<mio::Waker>)> {
++    // SAFETY: The descriptor is new.
++    let fan = unsafe {
++        let fd = libc::fanotify_init(
++            libc::FAN_CLASS_NOTIF
++                | libc::FAN_CLOEXEC
++                | libc::FAN_NONBLOCK
++                | libc::FAN_REPORT_DFID_NAME
++                | libc::FAN_REPORT_FID
++                | libc::FAN_REPORT_TARGET_FID,
++            libc::O_RDONLY as u32,
++        );
++        if fd < 0 {
++            return Err(Error::io(io::Error::last_os_error()));
++        }
++        OwnedFd::from_raw_fd(fd)
++    };
++    prepare(fan)
++}
++
++fn prepare(fan: OwnedFd) -> Result<(OwnedFd, mio::Poll, Arc<mio::Waker>)> {
++    let poll = mio::Poll::new().map_err(Error::io)?;
++    let waker = Arc::new(mio::Waker::new(poll.registry(), MESSAGES).map_err(Error::io)?);
++    poll.registry()
++        .register(
++            &mut mio::unix::SourceFd(&fan.as_raw_fd()),
++            EVENTS,
++            mio::Interest::READABLE,
++        )
++        .map_err(Error::io)?;
++    Ok((fan, poll, waker))
++}
++
 +impl FanotifyWatcher {
++    fn start(
++        messages: mpsc::Sender<Message>,
++        waker: Arc<mio::Waker>,
++        run: impl FnOnce() + Send + 'static,
++    ) -> Result<Self> {
++        let thread = std::thread::Builder::new()
++            .name("notify-rs fanotify loop".to_owned())
++            .spawn(run)
++            .map_err(Error::io)?;
++        Ok(Self {
++            messages,
++            waker,
++            thread: Some(thread),
++        })
++    }
++
++    /// Uses what [`open_filesystem`] opened, perhaps in another process. This doesn't need privileges.
++    pub fn from_descriptor<F: EventHandler>(
++        fan: OwnedFd,
++        event_handler: F,
++        config: Config,
++    ) -> Result<Self> {
++        Self::with(prepare(fan)?, true, Box::new(event_handler), config)
++    }
++
++    fn with(
++        (fan, poll, waker): (OwnedFd, mio::Poll, Arc<mio::Waker>),
++        is_whole: bool,
++        handler: Box<dyn EventHandler>,
++        config: Config,
++    ) -> Result<Self> {
++        let (tx, rx) = mpsc::channel();
++        let event_loop = EventLoop {
++            fan,
++            is_whole,
++            is_handling: false,
++            poll,
++            messages: rx,
++            handler,
++            kinds: config.event_kinds(),
++            tree: Tree::default(),
++            unwatched: HashSet::new(),
++            listed: HashMap::new(),
++            waiting: vec![],
++            buffer: vec![0; 1 << 16].into(),
++            report: vec![],
++            tracker: 0,
++            is_mixed_up: false,
++        };
++        Self::start(tx, waker, move || event_loop.run())
++    }
++
 +    fn ask<T>(&self, message: impl FnOnce(mpsc::SyncSender<T>) -> Message) -> Result<T> {
 +        let (tx, rx) = bounded(1);
 +        let stopped = || Error::generic("the watcher has stopped");
@@ -1006,54 +1450,7 @@ index 0000000..ba53b60
 +
 +impl Watcher for FanotifyWatcher {
 +    fn new<F: EventHandler>(event_handler: F, config: Config) -> Result<Self> {
-+        // SAFETY: The descriptor is new.
-+        let fan = unsafe {
-+            let fd = libc::fanotify_init(
-+                libc::FAN_CLASS_NOTIF
-+                    | libc::FAN_CLOEXEC
-+                    | libc::FAN_NONBLOCK
-+                    | libc::FAN_REPORT_DFID_NAME
-+                    | libc::FAN_REPORT_FID
-+                    | libc::FAN_REPORT_TARGET_FID,
-+                libc::O_RDONLY as u32,
-+            );
-+            if fd < 0 {
-+                return Err(Error::io(io::Error::last_os_error()));
-+            }
-+            OwnedFd::from_raw_fd(fd)
-+        };
-+        let poll = mio::Poll::new().map_err(Error::io)?;
-+        let waker = Arc::new(mio::Waker::new(poll.registry(), MESSAGES).map_err(Error::io)?);
-+        poll.registry()
-+            .register(
-+                &mut mio::unix::SourceFd(&fan.as_raw_fd()),
-+                EVENTS,
-+                mio::Interest::READABLE,
-+            )
-+            .map_err(Error::io)?;
-+        let (tx, rx) = mpsc::channel();
-+        let event_loop = EventLoop {
-+            fan,
-+            poll,
-+            messages: rx,
-+            handler: Box::new(event_handler),
-+            kinds: config.event_kinds(),
-+            dirs: HashMap::new(),
-+            unwatched: HashSet::new(),
-+            listed: HashSet::new(),
-+            report: vec![],
-+            tracker: 0,
-+            is_mixed_up: false,
-+        };
-+        let thread = std::thread::Builder::new()
-+            .name("notify-rs fanotify loop".to_owned())
-+            .spawn(|| event_loop.run())
-+            .map_err(Error::io)?;
-+        Ok(Self {
-+            messages: tx,
-+            waker,
-+            thread: Some(thread),
-+        })
++        Self::with(open_fan()?, false, Box::new(event_handler), config)
 +    }
 +
 +    fn watch(&mut self, path: &Path, recursive_mode: RecursiveMode) -> Result<()> {
@@ -1096,8 +1493,656 @@ index 0000000..ba53b60
 +        }
 +    }
 +}
+diff --git a/notify/src/fanotify/whole.rs b/notify/src/fanotify/whole.rs
+new file mode 100644
+index 0000000..e89ca78
+--- /dev/null
++++ b/notify/src/fanotify/whole.rs
+@@ -0,0 +1,642 @@
++//! Prototype of a Watcher for Linux that watches whole filesystems with fanotify, which needs root.
++//!
++//! There is one mark for each filesystem, so nothing has to be listed, and no directory has to be known
++//! before something happens in it. Each event has the identity of its directory. Root can open that, and
++//! ask the kernel where it is now. Where it was at the time of the event follows from the events that
++//! still wait: if there's a later one that moves or deletes the directory, that says where it was before.
++//!
++//! What has been found out is kept while it's useful, and can be forgotten whenever nothing waits.
++//!
++//! Not done: links aren't followed, other filesystems that are mounted inside aren't watched, and only the
++//! nearest of overlapping watches gets an event.
++
++use super::*;
++use std::os::unix::ffi::OsStringExt;
++
++/// How many directories are kept when nothing waits.
++const KEPT: usize = 1024;
++
++/// After how many events in a directory that isn't watched the kernel gets told to ignore those.
++const NOISY: u8 = 8;
++
++/// Not directories, which can move into what is watched, nor files that move there.
++const NOISE: u64 = libc::FAN_CREATE
++    | libc::FAN_DELETE
++    | libc::FAN_MODIFY
++    | libc::FAN_ATTRIB
++    | libc::FAN_CLOSE_WRITE
++    | libc::FAN_EVENT_ON_CHILD;
++
++struct WholeLoop {
++    fan: OwnedFd,
++    poll: mio::Poll,
++    messages: mpsc::Receiver<Message>,
++    handler: Box<dyn EventHandler>,
++    kinds: EventKindMask,
++    roots: HashMap<Id, Root>,
++    /// A directory of each filesystem, to open others with.
++    filesystems: HashMap<u32, OwnedFd>,
++    /// Where directories are, at the time of the event that's being handled. None if it's not in anything.
++    places: HashMap<Id, Option<Place>>,
++    /// What was read. This can grow while it's handled.
++    events: Vec<Raw>,
++    /// The events that move or delete a directory.
++    moves: HashMap<Id, Vec<usize>>,
++    has_overflowed: bool,
++    /// How much happened in directories that aren't watched.
++    noise: HashMap<Id, u8>,
++    is_ignoring: bool,
++    buffer: Box<[u8]>,
++    tracker: usize,
++}
++
++impl Id {
++    fn filesystem(&self) -> u32 {
++        match self {
++            Self::Short { bytes, .. } => bytes[0].into(),
++            Self::Long(bytes) => u32::from_ne_bytes(bytes[..4].try_into().unwrap()),
++        }
++    }
++
++    fn open(&self, filesystem: &OwnedFd) -> io::Result<OwnedFd> {
++        let (kind, bytes) = match self {
++            Self::Short { size, bytes } => (i32::from(bytes[1]), &bytes[2..2 + usize::from(*size)]),
++            Self::Long(bytes) => {
++                let kind = i32::from_ne_bytes(bytes[4..8].try_into().unwrap());
++                (kind, &bytes[8..])
++            }
++        };
++        #[repr(C, align(4))]
++        struct Handle([u8; 136]);
++        let mut handle = Handle([0; 136]);
++        handle.0[..4].copy_from_slice(&(bytes.len() as u32).to_ne_bytes());
++        handle.0[4..8].copy_from_slice(&kind.to_ne_bytes());
++        handle.0[8..8 + bytes.len()].copy_from_slice(bytes);
++        // SAFETY: The handle is as long as it says, and the descriptor is new.
++        unsafe {
++            let fd = libc::open_by_handle_at(
++                filesystem.as_raw_fd(),
++                (&raw mut handle).cast(),
++                libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NONBLOCK,
++            );
++            if fd < 0 {
++                return Err(io::Error::last_os_error());
++            }
++            Ok(OwnedFd::from_raw_fd(fd))
++        }
++    }
++}
++
++pub(super) fn mark(fan: &OwnedFd, how: u32, fd: &OwnedFd) -> io::Result<()> {
++    // SAFETY: Without a path, it's about the open directory.
++    let result = unsafe {
++        libc::fanotify_mark(
++            fan.as_raw_fd(),
++            how | libc::FAN_MARK_FILESYSTEM,
++            MASK & !libc::FAN_EVENT_ON_CHILD,
++            fd.as_raw_fd(),
++            std::ptr::null(),
++        )
++    };
++    if result == 0 {
++        Ok(())
++    } else {
++        Err(io::Error::last_os_error())
++    }
++}
++
++impl WholeLoop {
++    fn run(mut self) {
++        let mut events = mio::Events::with_capacity(4);
++        loop {
++            match self.poll.poll(&mut events, None) {
++                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
++                Err(error) => {
++                    self.handler.handle_event(Err(Error::io(error)));
++                    return;
++                }
++                Ok(()) => {}
++            }
++            for event in &events {
++                if event.token() == EVENTS {
++                    self.read_events();
++                    continue;
++                }
++                while let Ok(message) = self.messages.try_recv() {
++                    match message {
++                        Message::Stop => return,
++                        Message::Watch(root, tx) => _ = tx.send(self.watch(root)),
++                        Message::Unwatch(path, tx) => _ = tx.send(self.unwatch(&path)),
++                        Message::Paths(tx) => {
++                            let paths = self
++                                .roots
++                                .values()
++                                .map(|root| WatchedPath::new(root.requested.clone(), root.mode()));
++                            _ = tx.send(paths.collect());
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    fn watch(&mut self, root: Root) -> Result<()> {
++        // What happened until now isn't about this.
++        self.read_events();
++        let fail = |error| Err(Error::io_watch(error).add_path(root.requested.clone()));
++        let fd = match open_directory(&root.path) {
++            Ok(fd) => fd,
++            Err(error) => return fail(error),
++        };
++        let id = match Id::of_directory(&fd) {
++            Ok(id) => id,
++            Err(error) => return fail(error),
++        };
++        if !self.filesystems.contains_key(&id.filesystem()) {
++            // Perhaps this filesystem can't open by handle.
++            if let Err(error) = id
++                .open(&fd)
++                .and_then(|_| mark(&self.fan, libc::FAN_MARK_ADD, &fd))
++            {
++                return fail(error);
++            }
++            self.filesystems.insert(id.filesystem(), fd);
++        }
++        // Before anything in it can be missed.
++        self.stop_ignoring();
++        self.roots.insert(id, root);
++        Ok(())
++    }
++
++    fn unwatch(&mut self, path: &Path) -> Result<()> {
++        let root = self.roots.iter().find(|(_, root)| root.path == path);
++        let Some(id) = root.map(|(id, _)| id.clone()) else {
++            return Err(Error::watch_not_found().add_path(path.to_owned()));
++        };
++        self.remove_root(&id);
++        Ok(())
++    }
++
++    fn remove_root(&mut self, id: &Id) {
++        self.roots.remove(id);
++        let mut others = self.roots.keys();
++        if !others.any(|other| other.filesystem() == id.filesystem())
++            && let Some(fd) = self.filesystems.remove(&id.filesystem())
++        {
++            let _ = mark(&self.fan, libc::FAN_MARK_REMOVE, &fd);
++            self.places.clear();
++        }
++    }
++
++    // ---- The events
++
++    /// Reads everything that waits, after what is known already.
++    fn read_waiting(&mut self) {
++        let mut new = vec![];
++        loop {
++            // SAFETY: The kernel writes at most as much as fits.
++            let count = unsafe {
++                libc::read(
++                    self.fan.as_raw_fd(),
++                    self.buffer.as_mut_ptr().cast(),
++                    self.buffer.len(),
++                )
++            };
++            match usize::try_from(count) {
++                Ok(count) if count > 0 => parse(&self.buffer[..count], &mut new),
++                _ => break,
++            }
++        }
++        if new.is_empty() {
++            return;
++        }
++        self.has_overflowed |= new.iter().any(|event| event.is(libc::FAN_Q_OVERFLOW));
++        for event in sort_merged(new) {
++            if event.is(libc::FAN_ONDIR)
++                && event.is(libc::FAN_RENAME | libc::FAN_DELETE)
++                && let Some(item) = &event.item
++            {
++                let moves = self.moves.entry(item.clone()).or_default();
++                moves.push(self.events.len());
++            }
++            self.events.push(event);
++        }
++    }
++
++    fn read_events(&mut self) {
++        loop {
++            self.read_waiting();
++            if self.events.is_empty() {
++                break;
++            }
++            let mut index = 0;
++            while index < self.events.len() && !self.has_overflowed {
++                let event = self.events[index].clone();
++                self.handle(event, index);
++                index += 1;
++            }
++            let events = std::mem::take(&mut self.events);
++            self.moves.clear();
++            if std::mem::take(&mut self.has_overflowed) {
++                self.begin_again();
++            } else {
++                self.check_renames(&events);
++            }
++        }
++        // Nothing waits, so all of this can be found out again.
++        if self.places.len() > KEPT {
++            self.places = HashMap::new();
++        }
++        if self.noise.len() > KEPT {
++            self.noise = HashMap::new();
++        }
++    }
++
++    /// Events were lost.
++    fn begin_again(&mut self) {
++        self.places.clear();
++        for (id, root) in &self.roots {
++            let found = open_directory(&root.path).and_then(|fd| Id::of_directory(&fd));
++            if found.is_ok_and(|found| found == *id) {
++                continue;
++            }
++            let error = Error::path_not_found().add_path(root.requested.clone());
++            self.handler.handle_event(Err(error));
++        }
++        let event = Event::new(EventKind::Other).set_flag(Flag::Rescan);
++        self.handler.handle_event(Ok(event));
++    }
++
++    /// Where a directory was when the event at `index` happened.
++    fn place(&mut self, id: &Id, index: usize) -> Option<Place> {
++        if let Some(place) = self.places.get(id) {
++            return place.clone();
++        }
++        let mut tries = 0;
++        let place = loop {
++            let found = self.find(id);
++            // If something has happened to it since, that has been reported by now.
++            self.read_waiting();
++            let moves = self.moves.get(id).map_or(&[][..], Vec::as_slice);
++            // A directory can be in the event that's being handled as well, for an event about itself.
++            if let Some(next) = moves.iter().find(|next| **next > index) {
++                let next = &self.events[*next];
++                let place = if next.is(libc::FAN_RENAME) {
++                    &next.from
++                } else {
++                    &next.at
++                };
++                break place.clone();
++            }
++            match found {
++                Ok(place) => break place,
++                // It was just deleted, and the event comes in a moment. Unless another directory replaced it,
++                // as there is none for that.
++                Err(_) if tries < 6 && !self.has_overflowed => {
++                    std::thread::sleep(std::time::Duration::from_micros(50 << tries));
++                    tries += 1;
++                }
++                Err(error) => {
++                    log::debug!("fanotify: can't find a directory: {error}");
++                    break None;
++                }
++            }
++        };
++        self.places.insert(id.clone(), place.clone());
++        place
++    }
++
++    /// Where a directory is now, unless it's the top of the filesystem.
++    fn find(&self, id: &Id) -> io::Result<Option<Place>> {
++        let Some(filesystem) = self.filesystems.get(&id.filesystem()) else {
++            return Ok(None);
++        };
++        let fd = id.open(filesystem)?;
++        // SAFETY: The descriptor is new.
++        let above = unsafe {
++            let flags = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC;
++            let above = libc::openat(fd.as_raw_fd(), c"..".as_ptr(), flags);
++            if above < 0 {
++                return Err(io::Error::last_os_error());
++            }
++            OwnedFd::from_raw_fd(above)
++        };
++        let parent = Id::of_directory(&above)?;
++        if parent == *id || parent.filesystem() != id.filesystem() {
++            return Ok(None);
++        }
++        let path = std::fs::read_link(format!("/proc/self/fd/{}", fd.as_raw_fd()))?;
++        // While it's being renamed, it can be seen at the new place before that is reported. But the
++        // directory above is locked until then, also for listing it.
++        let mut some = [0_u8; 512];
++        // SAFETY: The kernel writes at most as much as fits.
++        unsafe {
++            libc::syscall(
++                libc::SYS_getdents64,
++                above.as_raw_fd(),
++                some.as_mut_ptr(),
++                some.len(),
++            )
++        };
++        let mut name = path.file_name().unwrap_or_default().as_bytes().to_vec();
++        if name.ends_with(b" (deleted)") && fd_is_deleted(&fd) {
++            return Err(io::Error::from_raw_os_error(libc::ESTALE));
++        }
++        name.shrink_to_fit();
++        Ok(Some((parent, OsString::from_vec(name))))
++    }
++
++    /// The path that's reported for a place, if it's watched.
++    fn path(&mut self, place: &Place, index: usize) -> Option<(PathBuf, Option<u64>)> {
++        let mut names = vec![place.1.clone()];
++        let mut id = place.0.clone();
++        // Not deeper than anything can be, in case it's a circle.
++        while names.len() < 1 << 12 {
++            if let Some(root) = self.roots.get(&id)
++                && (root.recursive || names.len() == 1)
++            {
++                let size = names.iter().map(|name| name.len() + 1).sum::<usize>();
++                let mut path = PathBuf::with_capacity(root.requested.as_os_str().len() + size);
++                path.push(&root.requested);
++                path.extend(names.iter().rev());
++                return Some((path, root.user_data));
++            }
++            let (above, name) = self.place(&id, index)?;
++            names.push(name);
++            id = above;
++        }
++        None
++    }
++
++    fn event(&mut self, kind: EventKind, place: &Place, index: usize) -> Option<Event> {
++        let (path, data) = self.path(place, index)?;
++        let event = Event::new(kind).add_path(path);
++        Some(match data {
++            Some(data) => event.set_user_data(data),
++            None => event,
++        })
++    }
++
++    fn send(&mut self, event: Event) {
++        if self.kinds.matches(&event.kind) {
++            self.handler.handle_event(Ok(event));
++        }
++    }
++
++    fn handle(&mut self, event: Raw, index: usize) {
++        let is_dir = event.is(libc::FAN_ONDIR);
++        if event.is(libc::FAN_RENAME) {
++            if let (Some(item), Some(from), Some(to)) = (&event.item, &event.from, &event.at) {
++                self.rename(item, from, to, index, is_dir);
++            }
++            return;
++        }
++        let Some(mut at) = event.at.clone() else {
++            return;
++        };
++        if at.1.is_empty() || at.1 == "." {
++            // About the directory itself.
++            if let Some(root) = self.roots.get(&at.0) {
++                if event.is(libc::FAN_ATTRIB) {
++                    let kind = EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any));
++                    self.send(root.event(kind));
++                }
++                return;
++            }
++            match self.place(&at.0, index) {
++                Some(place) => at = place,
++                None => return,
++            }
++        }
++        // One path for all that has been merged.
++        let Some(found) = self.event(EventKind::Any, &at, index) else {
++            if !is_dir {
++                self.ignore(&at.0);
++            }
++            return self.forget(&event);
++        };
++        let folder = |yes, no| if is_dir { yes } else { no };
++        let kinds = [
++            (
++                libc::FAN_CREATE,
++                folder(
++                    EventKind::Create(CreateKind::Folder),
++                    EventKind::Create(CreateKind::File),
++                ),
++            ),
++            (
++                libc::FAN_MODIFY,
++                EventKind::Modify(ModifyKind::Data(DataChange::Any)),
++            ),
++            (
++                libc::FAN_ATTRIB,
++                EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any)),
++            ),
++            (
++                libc::FAN_CLOSE_WRITE,
++                EventKind::Access(AccessKind::Close(AccessMode::Write)),
++            ),
++            (
++                libc::FAN_DELETE,
++                folder(
++                    EventKind::Remove(RemoveKind::Folder),
++                    EventKind::Remove(RemoveKind::File),
++                ),
++            ),
++        ];
++        for (mask, kind) in kinds {
++            if event.is(mask) {
++                let mut event = found.clone();
++                event.kind = kind;
++                self.send(event);
++            }
++        }
++        self.forget(&event);
++    }
++
++    /// The kernel can forget this again whenever it needs memory. That's why it doesn't cost any.
++    fn ignore(&mut self, id: &Id) {
++        let count = self.noise.entry(id.clone()).or_default();
++        *count = count.saturating_add(1);
++        if *count != NOISY {
++            return;
++        }
++        let Some(filesystem) = self.filesystems.get(&id.filesystem()) else {
++            return;
++        };
++        if let Ok(fd) = id.open(filesystem) {
++            let how = libc::FAN_MARK_ADD | libc::FAN_MARK_EVICTABLE | libc::FAN_MARK_IGNORE_SURV;
++            // SAFETY: Without a path, it's about the open directory.
++            let result = unsafe {
++                libc::fanotify_mark(
++                    self.fan.as_raw_fd(),
++                    how,
++                    NOISE,
++                    fd.as_raw_fd(),
++                    std::ptr::null(),
++                )
++            };
++            self.is_ignoring |= result == 0;
++        }
++    }
++
++    /// Something can be inside now that was ignored.
++    fn stop_ignoring(&mut self) -> bool {
++        self.noise.clear();
++        let was_ignoring = std::mem::take(&mut self.is_ignoring);
++        if was_ignoring {
++            // SAFETY: This is about all marks of directories, not those of filesystems.
++            unsafe {
++                libc::fanotify_mark(
++                    self.fan.as_raw_fd(),
++                    libc::FAN_MARK_FLUSH,
++                    0,
++                    libc::AT_FDCWD,
++                    std::ptr::null(),
++                )
++            };
++        }
++        was_ignoring
++    }
++
++    /// If it's about a directory that's gone.
++    fn forget(&mut self, event: &Raw) {
++        if event.is(libc::FAN_ONDIR)
++            && event.is(libc::FAN_DELETE)
++            && let Some(item) = &event.item
++        {
++            self.places.remove(item);
++            if let Some(root) = self.roots.get(item) {
++                self.send(root.event(EventKind::Remove(RemoveKind::Folder)));
++                self.remove_root(item);
++            }
++        }
++    }
++
++    fn rename(&mut self, item: &Id, from: &Place, to: &Place, index: usize, is_dir: bool) {
++        self.tracker = self.tracker.wrapping_add(1);
++        let tracker = self.tracker;
++        let name = |mode| EventKind::Modify(ModifyKind::Name(mode));
++        if let Some(root) = self.roots.get(item) {
++            self.send(root.event(name(RenameMode::From)));
++        }
++        let from_event = self.event(name(RenameMode::From), from, index);
++        let to_event = self.event(name(RenameMode::To), to, index);
++        if is_dir && let Some(place) = self.places.get_mut(item) {
++            *place = Some(to.clone());
++        }
++        let both = from_event.as_ref().zip(to_event.as_ref());
++        let both = both.map(|(from, to)| {
++            Event::new(name(RenameMode::Both))
++                .add_path(from.paths[0].clone())
++                .add_path(to.paths[0].clone())
++        });
++        let rescan = to_event
++            .as_ref()
++            .filter(|_| is_dir && from_event.is_none())
++            .map(|event| Event::new(EventKind::Other).add_path(event.paths[0].clone()));
++        for event in [from_event, to_event, both].into_iter().flatten() {
++            self.send(event.set_tracker(tracker));
++        }
++        if let Some(rescan) = rescan
++            && self.stop_ignoring()
++        {
++            // Until now, what happened in there may have been ignored.
++            self.handler.handle_event(Ok(rescan.set_flag(Flag::Rescan)));
++        }
++    }
++
++    /// Whether `item` is at a place now, if the directory of that place is there.
++    fn is_at(&self, place: &Place, item: &Id) -> Option<bool> {
++        let filesystem_fd = self.filesystems.get(&place.0.filesystem())?;
++        let fd = place.0.open(filesystem_fd).ok()?;
++        let name = CString::new(place.1.as_bytes()).ok()?;
++        let filesystem = filesystem(&fd).ok()?;
++        Some(Id::of(&fd, &name, filesystem).is_ok_and(|found| found == *item))
++    }
++
++    /// The same rename twice is one event, if both are waiting. So something can be where another event had
++    /// it, or be gone.
++    fn check_renames(&mut self, events: &[Raw]) {
++        let mut renames: HashMap<&Id, Vec<&Raw>> = HashMap::new();
++        for event in events.iter().filter(|event| event.is(libc::FAN_RENAME)) {
++            if let Some(item) = &event.item {
++                renames.entry(item).or_default().push(event);
++            }
++        }
++        for (item, events) in renames.into_iter().filter(|(_, events)| events.len() > 1) {
++            let is_dir = events[0].is(libc::FAN_ONDIR);
++            let Some(last) = events.last().and_then(|event| event.at.clone()) else {
++                continue;
++            };
++            if self.is_at(&last, item) != Some(false) {
++                continue;
++            }
++            let mut places = events.iter().flat_map(|event| [&event.from, &event.at]);
++            let place = places.find_map(|place| {
++                let place = place.as_ref()?;
++                (self.is_at(place, item) == Some(true)).then(|| place.clone())
++            });
++            if let Some(place) = place {
++                self.rename(item, &last, &place, usize::MAX, is_dir);
++            }
++        }
++    }
++}
++
++fn fd_is_deleted(fd: &OwnedFd) -> bool {
++    // SAFETY: The kernel fills it, if that works.
++    unsafe {
++        let mut stat: libc::stat = std::mem::zeroed();
++        libc::fstat(fd.as_raw_fd(), &mut stat) != 0 || stat.st_nlink == 0
++    }
++}
++
++/// Prototype of a [`Watcher`] that uses fanotify for whole filesystems, which needs root.
++#[derive(Debug)]
++pub struct WholeFanotifyWatcher(FanotifyWatcher);
++
++impl Watcher for WholeFanotifyWatcher {
++    fn new<F: EventHandler>(event_handler: F, config: Config) -> Result<Self> {
++        let (fan, poll, waker) = open_fan()?;
++        let (tx, rx) = mpsc::channel();
++        let event_loop = WholeLoop {
++            fan,
++            poll,
++            messages: rx,
++            handler: Box::new(event_handler),
++            kinds: config.event_kinds(),
++            roots: HashMap::new(),
++            filesystems: HashMap::new(),
++            places: HashMap::new(),
++            events: vec![],
++            moves: HashMap::new(),
++            has_overflowed: false,
++            noise: HashMap::new(),
++            is_ignoring: false,
++            buffer: vec![0; 1 << 16].into(),
++            tracker: 0,
++        };
++        FanotifyWatcher::start(tx, waker, move || event_loop.run()).map(Self)
++    }
++
++    fn watch(&mut self, path: &Path, recursive_mode: RecursiveMode) -> Result<()> {
++        self.0.watch(path, recursive_mode)
++    }
++
++    fn watch_with(&mut self, path: &Path, config: crate::WatchPathConfig) -> Result<()> {
++        self.0.watch_with(path, config)
++    }
++
++    fn unwatch(&mut self, path: &Path) -> Result<()> {
++        self.0.unwatch(path)
++    }
++
++    fn watched_paths(&self) -> Result<Vec<WatchedPath>> {
++        self.0.watched_paths()
++    }
++
++    fn kind() -> WatcherKind {
++        WatcherKind::Fanotify
++    }
++}
 diff --git a/notify/src/lib.rs b/notify/src/lib.rs
-index 4b63345..c327ca0 100644
+index 4b63345..b48b57d 100644
 --- a/notify/src/lib.rs
 +++ b/notify/src/lib.rs
 @@ -351,6 +351,8 @@ pub use crate::inotify::INotifyWatcher;
@@ -1105,7 +2150,7 @@ index 4b63345..c327ca0 100644
  ))]
  pub use crate::kqueue::KqueueWatcher;
 +#[cfg(target_os = "linux")]
-+pub use fanotify::FanotifyWatcher;
++pub use fanotify::{FanotifyWatcher, WholeFanotifyWatcher, open_filesystem};
  pub use null::NullWatcher;
  pub use poll::PollWatcher;
  #[cfg(target_os = "windows")]

@@ -1,0 +1,16 @@
+[package]
+name = "watch-cost"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# `run.sh` replaces this with a checkout.
+[dependencies]
+notify = { path = "/notify/notify" }
+libc = "0.2"
+
+[features]
+# For a Notify with the fanotify prototypes.
+fanotify = []
+
+[workspace]

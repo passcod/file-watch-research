@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds with the Notify of a checkout, as $TMPDIR/interleave-NAME:
 #
-#     run.sh NAME CHECKOUT [kqueue | fanotify]
+#     run.sh NAME CHECKOUT [kqueue | fanotify | fanotify-whole | fanotify-handed]
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=${TMPDIR:-/tmp}
@@ -10,7 +10,7 @@ rm -rf "$work"; mkdir -p "$work"
 cp -r "$here" "$work/interleave"; cp -r "$here/../notify-fuzz" "$work/notify-fuzz"
 notify=$2
 options=
-[ "${3:-}" != fanotify ] || options="--features fanotify"
+case "${3:-}" in fanotify*) options="--features $3" ;; esac
 if [ "${3:-}" = kqueue ]; then
   options="--features kqueue"
   notify=$work/notify

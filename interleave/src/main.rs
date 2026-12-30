@@ -4,12 +4,17 @@ mod plans;
 mod schedule;
 mod world;
 
-#[cfg(feature = "fanotify")]
+#[cfg(all(
+    feature = "fanotify",
+    not(any(feature = "fanotify-whole", feature = "fanotify-handed"))
+))]
 use notify::FanotifyWatcher as Backend;
 #[cfg(not(any(feature = "kqueue", feature = "fanotify")))]
 use notify::INotifyWatcher as Backend;
 #[cfg(feature = "kqueue")]
 use notify::KqueueWatcher as Backend;
+#[cfg(feature = "fanotify-whole")]
+use notify::WholeFanotifyWatcher as Backend;
 use notify::{Config, EventKindMask, RecursiveMode, Watcher};
 use notify_fuzz::{args::Args, ops::Op};
 use schedule::{Fault, Schedule};
@@ -29,6 +34,29 @@ const STARTS: [&[&str]; 6] = [
     &["a/", "b/"],
     &["a/", "a/a", "b"],
 ];
+
+#[cfg(feature = "fanotify-handed")]
+struct Backend(notify::FanotifyWatcher);
+
+#[cfg(feature = "fanotify-handed")]
+impl Watcher for Backend {
+    fn new<F: notify::EventHandler>(handler: F, config: Config) -> notify::Result<Self> {
+        let fan = notify::open_filesystem(&std::env::temp_dir())?;
+        notify::FanotifyWatcher::from_descriptor(fan, handler, config).map(Self)
+    }
+    fn watch(&mut self, path: &Path, mode: RecursiveMode) -> notify::Result<()> {
+        self.0.watch(path, mode)
+    }
+    fn unwatch(&mut self, path: &Path) -> notify::Result<()> {
+        self.0.unwatch(path)
+    }
+    fn watched_paths(&self) -> notify::Result<Vec<notify::WatchedPath>> {
+        self.0.watched_paths()
+    }
+    fn kind() -> notify::WatcherKind {
+        notify::WatcherKind::Fanotify
+    }
+}
 
 struct Outcome {
     made: Vec<bool>,
@@ -179,7 +207,12 @@ fn run(plan: &Plan, choices: Vec<bool>) -> Outcome {
         }),
     );
     let short = |path: &Path| path.strip_prefix(base).unwrap().display().to_string();
-    if cfg!(not(feature = "kqueue")) && root.is_dir() {
+    if cfg!(not(any(
+        feature = "kqueue",
+        feature = "fanotify-whole",
+        feature = "fanotify-handed"
+    ))) && root.is_dir()
+    {
         let inode =
             |path: &PathBuf| std::os::unix::fs::MetadataExt::ino(&fs::metadata(path).unwrap());
         let wanted: BTreeMap<_, _> = directories.iter().map(|path| (inode(path), path)).collect();
