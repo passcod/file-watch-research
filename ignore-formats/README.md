@@ -47,6 +47,10 @@ if they were Git's:
 
 - 7 repeat something other than any character, such as `^sift/sift[0-9]*/` and `^doc/\w+/\w+\.info$`. The `regex` crate can do these: this has it as a second engine, which agrees with the
   tools as well as the patterns do.
+  Git patterns could do them as well, but not as well:
+  - `[0-9]*` as no digit, one digit, two, and so on, up to a limit. That's one pattern for each length, or 256 for two `\w+` of up to 16.
+  - `/foo/*bar` and then `!/foo/*[!0-9]*bar`, which leaves out names with anything else in between. This has no limit, and it's exact for 6 of the 7. It goes wrong if a name can be read in two
+    ways, or if two parts of a rule overlap, such as in `stamp-(vti|\d+)`. The `!` can also include what another rule ignores.
 - 3 have a lookahead or a backreference, such as `^src/auto/(?!configure$)`. The `regex` crate doesn't have those. They're left out, with the reason.
 
 ## Not done
