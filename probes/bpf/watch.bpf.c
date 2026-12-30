@@ -16,6 +16,7 @@ struct dentry { struct dentry *d_parent; struct qstr d_name; struct inode *d_ino
 
 #define DEPTH 32
 #define SIZE 4096
+#define SEEN_BY_THE_KERNEL(value) asm volatile("" : "+r"(value))
 
 struct event { __u32 mask; __u32 cookie; __u32 start; char path[2 * SIZE]; };
 struct { __uint(type, BPF_MAP_TYPE_RINGBUF); __uint(max_entries, 1 << 24); } events SEC(".maps");
@@ -30,9 +31,14 @@ static __always_inline int prepend(struct event *event, const unsigned char *nam
 	__u32 start = event->start;
 	if (start < length + 1 || start > SIZE) return 0;
 	start -= length + 1;
-	if (start >= SIZE) return 0;
-	event->path[start] = '/';
-	bpf_probe_read_kernel(&event->path[start + 1], length & 255, name);
+	// The checks above are enough, but the kernel only believes what it can follow.
+	__u32 slash = start, text = start + 1;
+	SEEN_BY_THE_KERNEL(slash);
+	SEEN_BY_THE_KERNEL(text);
+	SEEN_BY_THE_KERNEL(length);
+	slash &= SIZE - 1; text &= SIZE - 1; length &= 255;
+	event->path[slash] = '/';
+	bpf_probe_read_kernel(&event->path[text], length, name);
 	event->start = start;
 	return 1;
 }
@@ -62,10 +68,12 @@ static __always_inline int tell(__u32 mask, __u32 cookie, struct dentry *dir, co
 		at = BPF_CORE_READ(at, d_parent);
 	}
 	__u32 start = event->start;
-	if (start >= SIZE) return 0;
+	SEEN_BY_THE_KERNEL(start);
+	start &= SIZE - 1;
 	struct { __u32 mask, cookie; } head = { mask, cookie };
 	__u32 size = SIZE - start;
-	if (size == 0 || size > SIZE - 8) return 0;
+	SEEN_BY_THE_KERNEL(size);
+	if (size > SIZE - 8) return 0;
 	// The head goes right behind the path.
 	*(typeof(head) *)&event->path[SIZE] = head;
 	if (bpf_ringbuf_output(&events, &event->path[start], size + 8, 0)) __sync_fetch_and_add(&lost, 1);
