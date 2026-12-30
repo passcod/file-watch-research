@@ -19,7 +19,7 @@ It wasn't made faster for the first column: it wakes the watcher for each event,
 
 - **What's good:** the path is the one at the time of the event, so nothing has to be repaired after renames, and no directory has to be
   known. What happens elsewhere stays in the kernel. Events aren't merged.
-- **Kernels:** it worked on 6.6 and 7.0. On 5.15 and 6.1 it couldn't be attached (error 524, not supported), with Ubuntu's mainline builds. 6.12 didn't finish.
+- **Kernels:** it worked on 6.6, 6.12, and 7.0. On 5.15 and 6.1 it couldn't be attached (error 524, not supported), with Ubuntu's mainline builds.
 - **It depends on the inside of the kernel.** Neither function is an interface, and their arguments have changed before. Since about 6.9 the kernel skips them if nobody
   watches anything on the filesystem, so this also needs one inotify watch that does nothing.
 - **It needs root**, or `CAP_BPF` and `CAP_PERFMON`. The sandbox that this was written in doesn't allow it, and containers usually don't either.
