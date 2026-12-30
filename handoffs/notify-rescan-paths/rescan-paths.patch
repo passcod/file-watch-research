@@ -167,3 +167,16 @@ index cdb367d..860ac63 100644
              );
          });
      }
+diff --git a/notify/src/windows/shared_watch_tests.rs b/notify/src/windows/shared_watch_tests.rs
+index 06e12d3..34cd3c6 100644
+--- a/notify/src/windows/shared_watch_tests.rs
++++ b/notify/src/windows/shared_watch_tests.rs
+@@ -287,7 +287,7 @@ fn shared_read_reports_loss_and_errors_for_each_subscription() {
+                     [PathBuf::from(format!(r"C:\watched\file{id}"))]
+                 );
+                 if code == ERROR_NOTIFY_ENUM_DIR {
+-                    assert!(received.iter().any(|result| matches!(result, Ok(event) if event.need_rescan() && event.user_data() == Some(id) && event.paths.is_empty())));
++                    assert!(received.iter().any(|result| matches!(result, Ok(event) if event.need_rescan() && event.user_data() == Some(id) && event.paths == errors[0].paths)));
+                 }
+             }
+             assert!(matches!(actions.try_recv().unwrap(), Action::Unwatch(0)));
