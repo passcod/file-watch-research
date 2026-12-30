@@ -1,6 +1,19 @@
 # Notify: leave out directories below a recursive watch
 
-**Ready to review.** Félix decided to submit this even though others have open pull requests, as those have stopped. [`directory-filter.patch`](directory-filter.patch) is for `git apply` on `main` at
+**Taken.** Reviewed and pushed as `directory-filter`, on `main`. What changed from the patch here:
+
+- Unwatching a directory that's left out, or changing it to a non-recursive watch, no longer hands it to the recursive watch above.
+- Polling only uses the filter for recursive watches. It also reports the creation and removal of a directory that's left out, as inotify does.
+- A link that's left out is no longer reported as a loop.
+- `Config` keeps `UnwindSafe` and `RefUnwindSafe`. Losing them would be a breaking change.
+
+**It doesn't combine with `inotify-rename-paths` as it is:** that keeps the watches of a renamed directory, also if its new name is left out.
+[`with-rename-paths.patch`](with-rename-paths.patch) goes on a merge of both. It fixes that, and makes the walk from notify-rs/notify#1152 report the
+directories that are left out. The merge has one conflict, in a comment. All of Notify's tests pass with it on Linux.
+
+The rest is as it was handed over.
+
+Félix decided to submit this even though others have open pull requests, as those have stopped. [`directory-filter.patch`](directory-filter.patch) is for `git apply` on `main` at
 `69fda31`.
 
 `Config::with_directory_filter` takes a function that says which directories a recursive watch goes into. inotify and polling don't watch or read

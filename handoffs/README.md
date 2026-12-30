@@ -39,7 +39,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-windows-file-case](notify-windows-file-case) | **Yes** | Notify | main | None | Ready to review |
 | [notify-rescan-paths](notify-rescan-paths) | **Yes** | Notify | main | None | Ready to review. Fixes a loss in the full debouncer on macOS |
 | [notify-outside-backends](notify-outside-backends) | **Yes**, after the first PRs | Notify | main | None | Ready to review. Small additions for backends in other crates |
-| [notify-directory-filter](notify-directory-filter) | **Yes** | Notify | main | None | Ready to review. Doesn't watch ignored directories, for inotify and polling. Others have open PRs for this that stopped: see its README |
+| [notify-directory-filter](notify-directory-filter) | Taken | Notify | main | `directory-filter`, on `main` | Reviewed and pushed with fixes, no pull request yet. Needs [a small patch](notify-directory-filter/with-rename-paths.patch) where it meets notify-rs/notify#1152 and `inotify-rename-paths` |
 | [notify-windows-journal](notify-windows-journal) | **Not yet**: comes after notify-rescan-paths | Notify | main | None | After Windows lost events, says which directories to look at. Works, also for ordinary users |
 | [notify-doc-gaps](notify-doc-gaps) | **Yes** | Notify | main | None | Ready to review |
 | [notify-watch-memory](notify-watch-memory) | **Yes** | Notify | `inotify-rename-paths` | None | Ready to review, after the rename fixes |
