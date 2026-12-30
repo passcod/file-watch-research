@@ -1,0 +1,16 @@
+[package]
+name = "ignore-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bstr = "1"
+gix-glob = "0.30"
+gix-ignore = "0.25"
+ignore = "0.4.35"
+ignore-files = { git = "https://github.com/watchexec/watchexec", branch = "ignore-files-on-gix" }
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
+
+[workspace]

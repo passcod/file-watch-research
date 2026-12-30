@@ -52,6 +52,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [event-order](event-order) | **Yes**, the crate's patch. Not yet: Watchexec's, unless the crate doesn't take it | async-priority-channel, or Watchexec | main of either | None | Ready to review: two patches, only one is needed |
 | [watchexec-restarted-events](watchexec-restarted-events) | Taken | Watchexec | main | `restarted-runs-get-every-event`, on `main` | Decided against; watchexec/watchexec#1266 fixes the needless restarts instead |
 | [watchexec-ignore-discovery](watchexec-ignore-discovery) | **Yes** | Watchexec | main | `ignore-discovery-order`, on `main` | Ready to review. Finds ignore files that were missed, and then agrees with Git |
+| [watchexec-ignore-gix](watchexec-ignore-gix) | **Yes** | Watchexec | `ignore-discovery-order` | `ignore-files-on-gix`, on `ignore-discovery-order` | Ready to review. Reads ignore files like Git does, and starts even if a rule makes no sense. Breaking for `ignore-files` |
 | [watchexec-watchman](watchexec-watchman) | No: decided against | Watchexec | main | `watchman-backend`, on an older `main` | Prototype, kept for reference |
 
 When something is picked up or submitted, please say so here.
