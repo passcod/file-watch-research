@@ -33,10 +33,10 @@ jobs:
           cd interleave; export TMPDIR=/dev/shm
           ./run.sh fan "$RUNNER_TEMP/notify" ${{ matrix.kind }} >/dev/null 2>&1
           ulimit -v 4000000
-          sudo=; [ ${{ matrix.kind }} = fanotify ] || sudo='sudo -E'
+          sudo=; [ ${{ matrix.kind }} = fanotify ] || sudo=sudo
           for part in $((${{ matrix.part }} * 4)) $((${{ matrix.part }} * 4 + 1)) $((${{ matrix.part }} * 4 + 2)) $((${{ matrix.part }} * 4 + 3)); do
-            sudo mkdir -p /t/$part; sudo mount -t tmpfs none /t/$part # Otherwise they see each other.
-            (TMPDIR=/t/$part timeout 2400 $sudo /dev/shm/interleave-fan --ops 3 --parts 64 --part $part >out-$part.txt 2>&1; echo "part $part: exit $?" >>out-$part.txt) &
+            sudo mkdir -p /t/$part; sudo mount -t tmpfs -o mode=777 none /t/$part # Otherwise they see each other.
+            (timeout 2400 $sudo env TMPDIR=/t/$part /dev/shm/interleave-fan --ops 3 --parts 64 --part $part >out-$part.txt 2>&1; echo "part $part: exit $?" >>out-$part.txt) &
           done
           wait
           cat out-*.txt; cat /dev/shm/*.now 2>/dev/null || true

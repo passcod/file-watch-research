@@ -1,9 +1,9 @@
 diff --git a/notify/src/fanotify.rs b/notify/src/fanotify.rs
 new file mode 100644
-index 0000000..3df4c70
+index 0000000..bd49c46
 --- /dev/null
 +++ b/notify/src/fanotify.rs
-@@ -0,0 +1,1506 @@
+@@ -0,0 +1,1503 @@
 +//! Prototype of a Watcher for Linux that uses fanotify, one directory at a time.
 +//!
 +//! This needs Linux 6.5, but no privileges. Compared with inotify:
@@ -731,9 +731,7 @@ index 0000000..3df4c70
 +        // Usually nothing has happened since it was marked, so what was found is all there is to know.
 +        // Otherwise, each entry is needed to tell which of the events are older than the listing.
 +        self.read_waiting();
-+        let is_quiet = self.waiting.is_empty()
-+            && self.report.is_empty()
-+            && !(self.is_whole && self.is_handling);
++        let is_quiet = self.waiting.is_empty() && self.report.is_empty() && !self.is_handling;
 +        if !is_quiet {
 +            for (name, item, _) in &mut found {
 +                *item = item.take().or_else(|| identify(name));
@@ -909,13 +907,12 @@ index 0000000..3df4c70
 +                self.begin_again();
 +            } else {
 +                let events = sort_merged(events);
-+                self.is_handling = true;
 +                for index in 0..events.len() {
++                    self.is_handling = index + 1 < events.len();
 +                    self.handle(&events, index);
 +                }
 +                self.check_renames(&events);
 +                self.enter_unwatched();
-+                self.is_handling = false;
 +                if std::mem::take(&mut self.is_mixed_up) {
 +                    log::debug!("fanotify: the tree doesn't fit with the events");
 +                    self.begin_again();
