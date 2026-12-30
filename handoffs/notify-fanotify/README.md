@@ -1,6 +1,6 @@
 # Notify: fanotify, with and without root
 
-**Prototypes to learn from**, not something to merge. They are now also [a crate of their own](../../notify-fanotify), which is where they should go on. [`fanotify.patch`](fanotify.patch) is for `git apply` on `main` at
+**Prototypes to learn from**, not something to merge. They are now also [a crate of their own](https://github.com/watchexec/notify-external/tree/main/crates/fanotify), which is where they should go on. [`fanotify.patch`](fanotify.patch) is for `git apply` on `main` at
 `69fda31`. It adds four things, and doesn't change what `RecommendedWatcher` is:
 
 | | What it is | Needs |

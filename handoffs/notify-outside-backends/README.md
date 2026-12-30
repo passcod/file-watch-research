@@ -4,7 +4,7 @@ Ready to review. [`outside-backends.patch`](outside-backends.patch) is for `git 
 [`notify-rescan-paths`](../notify-rescan-paths) before it (then with `--3way`, as both change the same list of imports).
 
 `Watcher` is a public trait, so other crates can have backends already. Two of them were written against Notify 9.0.1 as it's
-published, to see what's missing: [`notify-relay`](../../notify-relay) and [`notify-fanotify`](../../notify-fanotify). It's little:
+published, to see what's missing: [`notify-relay`](https://github.com/watchexec/notify-external/tree/main/crates/relay) and [`notify-fanotify`](https://github.com/watchexec/notify-external/tree/main/crates/fanotify). It's little:
 
 - **`WatcherKind::External(name)`**, as there is no kind they could return. `notify-relay` says `NullWatcher` now, and `notify-fanotify`
   says `Inotify`. The enum is `non_exhaustive`, so adding one breaks nothing.

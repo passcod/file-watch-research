@@ -26,12 +26,12 @@ And what of Watchexec's is already used by others, by recent downloads: `process
 | Part | Lines, without tests | Where it could be | Why |
 | --- | --- | --- | --- |
 | Walking and watching without ignored directories (`recursor.rs`) | 2,900 | **In Notify, as a hook** | From outside, there's always a gap when a directory is new or renamed. Notify's own walk has none, with `notify-watch-before-telling`. The hook is [about 140 lines](../handoffs/notify-directory-filter) with its documentation |
-| Which files are ignored (`ignore-files`, `filterer/ignore`) | 1,300 | **On top of Notify:** [`notify-ignore`](../notify-ignore) | Now it needs Tokio, and a search before watching. It's simpler if rules are read on the way |
-| Queue and throttle (`Backlog`, `throttle_collect`) | 300 | **On top of Notify:** [`notify-batch`](../notify-batch) | Useful for anything that runs something. Watchexec's also takes signals and keys, so it can't be replaced as it is |
+| Which files are ignored (`ignore-files`, `filterer/ignore`) | 1,300 | **On top of Notify:** [`notify-ignore`](https://github.com/watchexec/notify-external/tree/main/crates/ignore) | Now it needs Tokio, and a search before watching. It's simpler if rules are read on the way |
+| Queue and throttle (`Backlog`, `throttle_collect`) | 300 | **On top of Notify:** [`notify-batch`](https://github.com/watchexec/notify-external/tree/main/crates/batch) | Useful for anything that runs something. Watchexec's also takes signals and keys, so it can't be replaced as it is |
 | Watching a path that doesn't exist yet (guards in `recursor.rs`) | Part of the 2,900 | On top of Notify | Not tried. [`extended-notify`](https://crates.io/crates/extended-notify) has this too |
 | What changed while the first walk ran (`change_since`) | 100 | On top of Notify, or in it | Not tried |
 | Comparing contents | None in the library, only for filter programs | On top of Notify | Not tried. 7% write this themselves |
-| Events from elsewhere | None yet | [`notify-relay`](../notify-relay) | |
+| Events from elsewhere | None yet | [`notify-relay`](https://github.com/watchexec/notify-external/tree/main/crates/relay) | |
 | `supervisor`, `signals`, keyboard, `project-origins`, `bosion` | 5,500 | Stay as they are | Nothing to do with Notify. `supervisor` and `signals` are crates already |
 | Actions, jobs, `Filterer`, `Event` with tags, and the CLI | 9,000 | Watchexec | That's what Watchexec is: files, signals, and keys together, and what to do about them |
 

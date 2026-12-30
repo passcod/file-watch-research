@@ -3,7 +3,7 @@ name: outside-backends
 on:
   push:
     branches: [main]
-    paths: [notify-relay/**, notify-ignore/**, notify-batch/**, notify-fanotify/**, handoffs/notify-rescan-paths/*.patch, handoffs/notify-outside-backends/*.patch, handoffs/notify-directory-filter/*.patch, .github/workflows/outside-backends.yml]
+    paths: [handoffs/notify-rescan-paths/*.patch, handoffs/notify-outside-backends/*.patch, handoffs/notify-directory-filter/*.patch, .github/workflows/outside-backends.yml]
   workflow_dispatch:
 
 permissions:
@@ -16,23 +16,6 @@ concurrency:
 defaults: { run: { shell: bash } }
 
 jobs:
-  crates:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with: { persist-credentials: false }
-      - run: cd notify-relay; for i in 1 2 3; do cargo test 2>&1 | grep -A12 "^test \|^error\|panicked\|^warning" || true; done; cargo test >/dev/null 2>&1
-      - run: for crate in notify-ignore notify-batch; do (cd $crate; cargo test 2>&1 | grep -A12 "^test \|^error\|panicked\|^warning"; exit ${PIPESTATUS[0]}) || failed=1; done; [ -z "${failed:-}" ]
-      - if: runner.os == 'Linux'
-        run: |
-          cd notify-fanotify; cargo test 2>&1 | grep "^test \|panicked\|^error"
-          echo "== as root"; sudo env "PATH=$PATH" "HOME=$HOME" CARGO_TARGET_DIR=/tmp/target cargo test 2>&1 | grep "^test \|panicked\|^error"
-
   notify:
     strategy:
       fail-fast: false
@@ -57,7 +40,7 @@ jobs:
         with: { persist-credentials: false }
       - run: |
           set +e
-          (cd notify-relay; cargo build --release --example relay 2>&1 | tail -1); relay=$PWD/notify-relay/target/release/examples/relay
+          git clone -q https://github.com/watchexec/notify-external; (cd notify-external; cargo build --release -p notify-relay --example relay 2>&1 | tail -1); relay=$PWD/notify-external/target/release/examples/relay
           sudo apt-get update -q >/dev/null; for p in nfs-kernel-server cifs-utils samba "linux-modules-extra-$(uname -r)"; do sudo apt-get install -yq $p >/dev/null 2>&1 || echo "no $p"; done
           s=/srv/there; sudo mkdir -p $s /mnt/nfs /mnt/smb; sudo modprobe cifs; uname -r; sudo chmod 777 $s
           sudo exportfs -o rw,no_root_squash,insecure,fsid=9 127.0.0.1:$s

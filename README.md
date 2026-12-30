@@ -19,9 +19,7 @@ findings are leads until someone has checked them.
 - [`watch-cost`](watch-cost): time and memory of a watcher, with the kernel's memory.
 - [`fanotify-choice`](fanotify-choice): where fanotify works, on kernels from 5.15 to 7.0.
 - [`windows-gap`](windows-gap): makes Windows lose events, and checks what Notify says then.
-- [`notify-relay`](notify-relay): a Notify backend in a crate of its own, with a watcher in another process or on another machine.
-- [`notify-fanotify`](notify-fanotify): Notify backends in a crate of their own, for fanotify with and without root.
-- [`notify-ignore`](notify-ignore) and [`notify-batch`](notify-batch): parts of Watchexec, redesigned to go on top of Notify.
+- Backends and parts of Watchexec as crates of their own are now in [`watchexec/notify-external`](https://github.com/watchexec/notify-external).
 - [`watchexec-split`](watchexec-split): which parts of Watchexec could be used without it.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 

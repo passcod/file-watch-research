@@ -9,7 +9,7 @@ the others. In a project with 5,000 directories of its own and 45,000 in `node_m
 | | Watches | Start |
 | --- | --- | --- |
 | Now | 50,953 | 408 ms |
-| Without `node_modules`, with the rules from [`notify-ignore`](../../notify-ignore) | 5,052 | 46 ms |
+| Without `node_modules`, with the rules from [`notify-ignore`](https://github.com/watchexec/notify-external/tree/main/crates/ignore) | 5,052 | 46 ms |
 
 Each watch also holds about 1.3 KB in the kernel (see [`notify-fanotify`](../notify-fanotify)).
 
