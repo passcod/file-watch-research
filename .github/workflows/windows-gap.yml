@@ -29,9 +29,13 @@ jobs:
           cd "$GITHUB_WORKSPACE/windows-gap"; sed -i 's|/notify/notify|C:/notify/notify|' Cargo.toml
           export CARGO_TARGET_DIR=/c/target
           cargo build --release 2>&1 | tail -60; cp /c/target/release/windows-gap.exe /c/Users/Public/
+          # The other way to find new directories, which otherwise only a lot of changes would reach.
+          sed -i 's/const FEW: usize = 500;/const FEW: usize = 0;/' /c/notify/notify/src/windows/journal.rs
+          cargo build --release 2>&1 | tail -3; cp /c/target/release/windows-gap.exe /c/Users/Public/windows-gap-many.exe
+          sed -i 's/const FEW: usize = 0;/const FEW: usize = 500;/' /c/notify/notify/src/windows/journal.rs
       - name: As administrator
         run: |
-          cd /c/Users/Public; ./windows-gap random run 60; echo "== without the journal"; NOTIFY_NO_JOURNAL=1 ./windows-gap random run 20
+          cd /c/Users/Public; ./windows-gap random run 80; ./windows-gap-many random run 80; echo "== without the journal"; NOTIFY_NO_JOURNAL=1 ./windows-gap random run 20
           ./windows-gap cost cost; echo "== without the journal"; NOTIFY_NO_JOURNAL=1 ./windows-gap cost cost
       - name: As an ordinary user
         shell: pwsh

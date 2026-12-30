@@ -76,13 +76,13 @@ fn follow(root: &Path, tree: &mut Tree, event: &Event, counts: &mut Counts) {
                 remove(tree, &path);
             }
             for path in here {
-                // What was a file can be a directory now.
-                let same = tree
-                    .get(&path)
-                    .is_some_and(|content| content.is_none() == path.is_dir());
-                if !same {
-                    remove(tree, &path);
-                    add(tree, &path);
+                match look(&path) {
+                    // Known, and not named itself, so it's the same one.
+                    Some(None) if tree.get(&path) == Some(&None) => {}
+                    _ => {
+                        remove(tree, &path);
+                        add(tree, &path);
+                    }
                 }
             }
         }

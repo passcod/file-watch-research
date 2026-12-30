@@ -1,5 +1,5 @@
 diff --git a/notify/src/windows.rs b/notify/src/windows.rs
-index cdb367d..7692b20 100644
+index cdb367d..97bf957 100644
 --- a/notify/src/windows.rs
 +++ b/notify/src/windows.rs
 @@ -7,6 +7,8 @@
@@ -21,7 +21,7 @@ index cdb367d..7692b20 100644
  }
  
  struct ReadDirectoryRequest {
-@@ -269,6 +274,50 @@ impl ReadData {
+@@ -269,6 +274,47 @@ impl ReadData {
          });
      }
  
@@ -58,13 +58,10 @@ index cdb367d..7692b20 100644
 +            };
 +            normalize_path_separators(path, target.separator_style)
 +        };
-+        if !changes.directories.is_empty() {
++        // Without any, nothing was lost that's in here.
++        if !changes.is_empty() {
 +            let mut event = Event::new(EventKind::Other).set_flag(Flag::Rescan);
-+            event.paths = changes.directories.iter().map(path).collect();
-+            self.emit_event(target, Ok(event));
-+        }
-+        for file in &changes.files {
-+            let event = Event::new(EventKind::Modify(ModifyKind::Any)).add_path(path(file));
++            event.paths = changes.iter().map(path).collect();
 +            self.emit_event(target, Ok(event));
 +        }
 +    }
@@ -72,7 +69,7 @@ index cdb367d..7692b20 100644
      fn unwatch(&self) {
          self.stopping.set(true);
          let _ = self.action_tx.send(Action::Unwatch(self.id));
-@@ -561,6 +610,10 @@ impl ReadDirectoryChangesServer {
+@@ -561,6 +607,10 @@ impl ReadDirectoryChangesServer {
              event_handler: self.event_handler.clone(),
              event_kinds: self.event_kinds,
              action_tx: self.tx.clone(),
@@ -83,7 +80,7 @@ index cdb367d..7692b20 100644
          });
          let request = Box::new(ReadDirectoryRequest {
              overlapped: OVERLAPPED::default(),
-@@ -644,6 +697,7 @@ fn stop_watch(ws: &ReadData) {
+@@ -644,6 +694,7 @@ fn stop_watch(ws: &ReadData) {
  }
  
  fn start_read(mut request: Box<ReadDirectoryRequest>) -> io::Result<()> {
@@ -91,7 +88,7 @@ index cdb367d..7692b20 100644
      // The completed request and its buffer are reused; only OVERLAPPED state is reset.
      request.overlapped = OVERLAPPED::default();
  
-@@ -982,10 +1036,12 @@ unsafe extern "system" fn handle_event(
+@@ -982,10 +1033,12 @@ unsafe extern "system" fn handle_event(
      } else {
          collect_notifications(&request, bytes_written, &targets)
      };
@@ -105,12 +102,25 @@ index cdb367d..7692b20 100644
      } else if let Err(error) = dispatch_notifications(&data, &targets, pending) {
          data.emit_error(error);
          data.emit_rescan();
+diff --git a/notify/src/windows/extended_information_tests.rs b/notify/src/windows/extended_information_tests.rs
+index 3145513..aef5790 100644
+--- a/notify/src/windows/extended_information_tests.rs
++++ b/notify/src/windows/extended_information_tests.rs
+@@ -250,6 +250,8 @@ pub(super) fn request(
+             event_handler: Arc::new(Mutex::new(event_tx)),
+             event_kinds: EventKindMask::ALL,
+             action_tx,
++            journal: None,
++            positions: Default::default(),
+         }),
+     });
+     (request, event_rx, action_rx)
 diff --git a/notify/src/windows/journal.rs b/notify/src/windows/journal.rs
 new file mode 100644
-index 0000000..2512f8a
+index 0000000..78f1df5
 --- /dev/null
 +++ b/notify/src/windows/journal.rs
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,283 @@
 +//! Prototype: finds out from the change journal of NTFS what happened while events were lost.
 +//!
 +//! This doesn't need an administrator. An ordinary user gets records without names, but with the ID of
@@ -129,9 +139,9 @@ index 0000000..2512f8a
 +use windows_sys::Win32::{
 +    Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE},
 +    Storage::FileSystem::{
-+        CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_DESCRIPTOR, FILE_SHARE_DELETE,
-+        FILE_SHARE_READ, FILE_SHARE_WRITE, GetFinalPathNameByHandleW, GetVolumePathNameW,
-+        OPEN_EXISTING, OpenFileById,
++        BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_DESCRIPTOR,
++        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileInformationByHandle,
++        GetFinalPathNameByHandleW, GetVolumePathNameW, OPEN_EXISTING, OpenFileById,
 +    },
 +    System::IO::DeviceIoControl,
 +};
@@ -141,24 +151,16 @@ index 0000000..2512f8a
 +
 +const CREATED: u32 = 0x100;
 +const RENAMED_TO: u32 = 0x2000;
-+const DIRECTORY: u32 = 0x10;
-+
 +/// With more than this, everything has to be read again.
-+const MOST_FILES: usize = 50_000;
++const MOST: usize = 10_000;
++
++/// How many new things are looked up one by one, to see which of them are directories.
++const FEW: usize = 500;
 +
 +pub(super) struct Journal {
 +    volume: Handle,
 +    /// The watched directory, as Windows writes it.
 +    root: PathBuf,
-+}
-+
-+/// What has to be looked at again.
-+#[derive(Debug, Default)]
-+pub(super) struct Changes {
-+    /// Something in these was created, removed, or renamed. The ones above come first.
-+    pub(super) directories: Vec<PathBuf>,
-+    /// These exist, and changed, or are new here.
-+    pub(super) files: Vec<PathBuf>,
 +}
 +
 +struct Handle(HANDLE);
@@ -211,6 +213,17 @@ index 0000000..2512f8a
 +        }
 +    }
 +
++    fn id(&self) -> io::Result<u64> {
++        // SAFETY: Zeros are valid for this, and the kernel fills it.
++        unsafe {
++            let mut information: BY_HANDLE_FILE_INFORMATION = std::mem::zeroed();
++            if GetFileInformationByHandle(self.0, &mut information) == 0 {
++                return Err(io::Error::last_os_error());
++            }
++            Ok(u64::from(information.nFileIndexHigh) << 32 | u64::from(information.nFileIndexLow))
++        }
++    }
++
 +    fn control(&self, code: u32, input: &[u64], output: &mut [u64]) -> io::Result<usize> {
 +        let mut size = 0;
 +        // SAFETY: Both buffers are as long as it says.
@@ -233,11 +246,18 @@ index 0000000..2512f8a
 +    }
 +}
 +
++fn subdirectories(path: &Path) -> Vec<OsString> {
++    let entries = std::fs::read_dir(path).into_iter().flatten().flatten();
++    entries
++        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
++        .map(|entry| entry.file_name())
++        .collect()
++}
++
 +struct Record {
 +    file: u64,
 +    parent: u64,
 +    reason: u32,
-+    attributes: u32,
 +}
 +
 +impl Journal {
@@ -268,74 +288,68 @@ index 0000000..2512f8a
 +        Ok((output[0], output[2]))
 +    }
 +
-+    /// What happened in the watched directory since then. None if there's too much.
++    /// The directories in which something happened since then, below the watched one, and those above come
++    /// first. Anything directly in them can be new, gone, or changed. A directory that's new in its place is
++    /// named itself as well, as there can have been another one with that name. None if it's too much.
 +    pub(super) fn since(
 +        &self,
 +        (journal, start): (u64, u64),
 +        root: &Path,
-+    ) -> io::Result<Option<Changes>> {
++    ) -> io::Result<Option<Vec<PathBuf>>> {
 +        let mut records = vec![];
 +        self.read(journal, start, &mut records)?;
-+        let mut paths: HashMap<u64, Option<PathBuf>> = HashMap::new();
-+        let mut path = |id: u64| {
-+            let path = paths.entry(id).or_insert_with(|| {
-+                // Either it's gone, or it isn't for this user.
-+                let path = self.open_by_id(id).ok()?.path().ok()?;
-+                Some(path.strip_prefix(&self.root).ok()?.to_owned())
-+            });
-+            path.clone()
-+        };
-+        // Usually there are many for each file.
-+        let mut files: HashMap<u64, (u32, u32)> = HashMap::new();
++        // Usually there are many records for each file.
 +        let mut parents = HashSet::new();
++        let mut new = HashMap::new();
 +        for record in records {
-+            // Those that only changed don't matter to their directory.
-+            if record.reason & 0x3300 != 0 {
-+                parents.insert(record.parent);
++            parents.insert(record.parent);
++            if record.reason & (CREATED | RENAMED_TO) != 0 {
++                *new.entry(record.file).or_insert(0) |= record.reason;
 +            }
-+            let (reason, attributes) = files.entry(record.file).or_default();
-+            *reason |= record.reason;
-+            *attributes |= record.attributes;
 +        }
-+        let mut directories = BTreeSet::new();
-+        directories.extend(parents.into_iter().filter_map(&mut path));
-+        if files.len() > MOST_FILES {
-+            return Ok(None);
-+        }
-+        let mut changed = vec![];
-+        for (id, (reason, attributes)) in files {
-+            let Some(path) = path(id) else {
-+                continue;
-+            };
-+            if attributes & DIRECTORY == 0 {
-+                changed.push(path);
-+            } else if reason & RENAMED_TO != 0 {
-+                // Nothing that's inside has a record.
-+                let mut pending = vec![path];
-+                while let Some(path) = pending.pop() {
-+                    if directories.len() > MOST_FILES {
-+                        return Ok(None);
-+                    }
-+                    let entries = std::fs::read_dir(root.join(&path)).into_iter().flatten();
-+                    for entry in entries.flatten() {
-+                        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
-+                            pending.push(path.join(entry.file_name()));
-+                        } else {
-+                            changed.push(path.join(entry.file_name()));
-+                        }
-+                    }
-+                    directories.insert(path);
++        let path = |id: u64| {
++            // Either it's gone, or it isn't for this user, or it's elsewhere.
++            let path = self.open_by_id(id).ok()?.path().ok()?;
++            Some(path.strip_prefix(&self.root).ok()?.to_owned())
++        };
++        let mut directories: BTreeSet<_> = parents.into_iter().filter_map(path).collect();
++
++        // The records don't say what's a directory, for an ordinary user.
++        let mut replaced = vec![];
++        if new.len() <= FEW {
++            for (id, reason) in new {
++                if let Some(path) = path(id)
++                    && root.join(&path).is_dir()
++                {
++                    replaced.push((path, reason));
 +                }
-+            } else if reason & CREATED != 0 {
++            }
++        } else {
++            for directory in &directories {
++                for name in subdirectories(&root.join(directory)) {
++                    let path = directory.join(name);
++                    let id = Handle::open(&root.join(&path)).and_then(|handle| handle.id());
++                    if let Some(reason) = id.ok().and_then(|id| new.get(&id)) {
++                        replaced.push((path, *reason));
++                    }
++                }
++            }
++        }
++        for (path, reason) in replaced {
++            let mut pending = vec![path];
++            while let Some(path) = pending.pop() {
++                if directories.len() > MOST {
++                    return Ok(None);
++                }
++                if reason & RENAMED_TO != 0 {
++                    // There are no records for what came with it.
++                    let below = subdirectories(&root.join(&path)).into_iter();
++                    pending.extend(below.map(|name| path.join(name)));
++                }
 +                directories.insert(path);
 +            }
 +        }
-+        changed.sort();
-+        changed.dedup();
-+        Ok(Some(Changes {
-+            directories: directories.into_iter().collect(),
-+            files: changed,
-+        }))
++        Ok((directories.len() <= MOST).then(|| directories.into_iter().collect()))
 +    }
 +
 +    fn read(&self, journal: u64, mut start: u64, records: &mut Vec<Record>) -> io::Result<()> {
@@ -366,7 +380,6 @@ index 0000000..2512f8a
 +                    file: u64_at(8),
 +                    parent: u64_at(16),
 +                    reason: u32_at(40),
-+                    attributes: u32_at(52),
 +                });
 +                data = data.get(length..).unwrap_or_default();
 +            }

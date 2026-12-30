@@ -3,7 +3,7 @@
 One cheap experiment for each direction that had none, to see which deserve more. CI runs them on Linux, macOS, and
 Windows, and saves the output to the `results` branch.
 
-## fanotify (17): `fan.c`, `linux.py`, `unprivileged.py`
+## fanotify (17): `fan.c`, `linux.py`, `unprivileged.py`, `split.py`, `queue.py`
 
 | | Whole filesystem | One directory at a time |
 | --- | --- | --- |

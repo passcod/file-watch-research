@@ -16,6 +16,9 @@ findings are leads until someone has checked them.
 - [`fsevents-flags`](fsevents-flags): what macOS's FSEvents says, without Notify in between.
 - [`contract`](contract): a draft of what Notify could promise, and where that holds today.
 - [`pathwatch-claims`](pathwatch-claims): acts out another watcher's complaints about Notify, and sorts them.
+- [`watch-cost`](watch-cost): time and memory of a watcher, with the kernel's memory.
+- [`fanotify-choice`](fanotify-choice): where fanotify works, on kernels from 5.15 to 7.0.
+- [`windows-gap`](windows-gap): makes Windows lose events, and checks what Notify says then.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 
 Written with AI assistance: see [`handoffs`](handoffs) for which agent does what.
