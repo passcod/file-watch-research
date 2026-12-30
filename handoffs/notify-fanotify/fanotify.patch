@@ -1,9 +1,9 @@
 diff --git a/notify/src/fanotify.rs b/notify/src/fanotify.rs
 new file mode 100644
-index 0000000..4ea19e5
+index 0000000..70502b0
 --- /dev/null
 +++ b/notify/src/fanotify.rs
-@@ -0,0 +1,1085 @@
+@@ -0,0 +1,1092 @@
 +//! Prototype of a Watcher for Linux that uses fanotify, one directory at a time.
 +//!
 +//! This needs no privileges from Linux 5.17. Compared with inotify:
@@ -646,10 +646,17 @@ index 0000000..4ea19e5
 +            }
 +            let mut places = events.iter().flat_map(|event| [&event.from, &event.at]);
 +            let place = places
-+                .by_ref()
-+                .flatten()
-+                .find(|place| self.is_at(place, item) == Some(true))
-+                .cloned();
++                .find(|place| {
++                    let place = place.as_ref();
++                    place.is_some_and(|place| self.is_at(place, item) == Some(true))
++                })
++                .cloned()
++                .flatten();
++            let path = self.path(&last.0, &last.1, false);
++            if place.is_none() && path.is_some_and(|path| path.symlink_metadata().is_ok()) {
++                // Something else is there now, and reported.
++                continue;
++            }
 +            self.rename(
 +                item,
 +                Some(&last),
