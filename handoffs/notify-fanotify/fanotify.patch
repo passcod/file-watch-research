@@ -1,9 +1,9 @@
 diff --git a/notify/src/fanotify.rs b/notify/src/fanotify.rs
 new file mode 100644
-index 0000000..eb98476
+index 0000000..3df4c70
 --- /dev/null
 +++ b/notify/src/fanotify.rs
-@@ -0,0 +1,1489 @@
+@@ -0,0 +1,1506 @@
 +//! Prototype of a Watcher for Linux that uses fanotify, one directory at a time.
 +//!
 +//! This needs Linux 6.5, but no privileges. Compared with inotify:
@@ -228,7 +228,8 @@ index 0000000..eb98476
 +                OsStr::from_bytes(name.unwrap_or_default()).to_owned(),
 +            );
 +            match infos[0] {
-+                libc::FAN_EVENT_INFO_TYPE_FID => raw.item = Some(id),
++                // Overlayfs doesn't always know it for a deletion.
++                libc::FAN_EVENT_INFO_TYPE_FID if count > 0 => raw.item = Some(id),
 +                libc::FAN_EVENT_INFO_TYPE_OLD_DFID_NAME => raw.from = Some(place),
 +                libc::FAN_EVENT_INFO_TYPE_DFID_NAME
 +                | libc::FAN_EVENT_INFO_TYPE_NEW_DFID_NAME
@@ -685,7 +686,7 @@ index 0000000..eb98476
 +        let Some(path) = self.tree.path(id, OsStr::new(""), false) else {
 +            return false;
 +        };
-+        let refuse = |this: &mut Self, error: Error| {
++        let refuse = |this: &mut Self, id: &Id, error: Error| {
 +            let path = this.tree.path(id, OsStr::new(""), true);
 +            let error = error.add_path(path.unwrap_or_default());
 +            this.report.push(Err(error));
@@ -696,11 +697,11 @@ index 0000000..eb98476
 +        let fd = match open_directory(&path) {
 +            Ok(fd) => fd,
 +            Err(error) if is_gone(&error) => return false,
-+            Err(error) => return refuse(self, Error::io(error)),
++            Err(error) => return refuse(self, id, Error::io(error)),
 +        };
 +        let filesystem = match filesystem(&fd) {
 +            Ok(filesystem) => filesystem,
-+            Err(error) => return refuse(self, Error::io(error)),
++            Err(error) => return refuse(self, id, Error::io(error)),
 +        };
 +        let inside = match Id::of(&fd, c"", filesystem) {
 +            Ok(found) if found == *id => None,
@@ -710,12 +711,12 @@ index 0000000..eb98476
 +                Some(found)
 +            }
 +            Ok(_) => return false,
-+            Err(error) => return refuse(self, Error::io(error)),
++            Err(error) => return refuse(self, id, Error::io(error)),
 +        };
 +        let id = inside.as_ref().unwrap_or(id);
 +        let is_root = self.tree.get(id).unwrap().is_root;
 +        if let Err(error) = self.mark(&fd, is_root) {
-+            return refuse(self, mark_error(error));
++            return refuse(self, id, mark_error(error));
 +        }
 +        let recursive = self.is_recursive(id);
 +        let names = list(&fd);
@@ -1025,6 +1026,22 @@ index 0000000..eb98476
 +        let event = &events[index];
 +        let later = &events[index + 1..];
 +        let Some(item) = &event.item else {
++            if let Some(place) = event.at.as_ref()
++                && event.is(libc::FAN_DELETE)
++                && self.tree.contains(&place.0)
++            {
++                let folder = event.is(libc::FAN_ONDIR);
++                let kind = if folder {
++                    RemoveKind::Folder
++                } else {
++                    RemoveKind::File
++                };
++                self.tell(EventKind::Remove(kind), place);
++                if folder && let Some(item) = self.tree.child(place).cloned() {
++                    self.forget(&item);
++                }
++                return;
++            }
 +            return self.handle_self(event);
 +        };
 +        let is_dir = event.is(libc::FAN_ONDIR);
@@ -2211,10 +2228,10 @@ index 4b63345..20fa2ed 100644
      /// KQueue backend (bsd,optionally mac)
 diff --git a/notify/src/linux.rs b/notify/src/linux.rs
 new file mode 100644
-index 0000000..9851d50
+index 0000000..4e22dd4
 --- /dev/null
 +++ b/notify/src/linux.rs
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,188 @@
 +//! Prototype of a Watcher for Linux that chooses what it uses.
 +//!
 +//! This is decided for each path, by trying: whether fanotify works depends on the kernel, the privileges,
@@ -2295,6 +2312,8 @@ index 0000000..9851d50
 +                    | libc::ENOSYS
 +                    | libc::EOPNOTSUPP
 +                    | libc::EOVERFLOW
++                    // It can't open by handle, like overlayfs.
++                    | libc::ESTALE
 +            )
 +        ),
 +        _ => false,
