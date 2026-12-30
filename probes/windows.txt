@@ -1,7 +1,7 @@
 #define FSCTL_READ_UNPRIVILEGED_USN_JOURNAL      CTL_CODE(FILE_DEVICE_FILE_SYSTEM, 234,  METHOD_NEITHER, FILE_ANY_ACCESS) // READ_USN_JOURNAL_DATA, USN
 Usn Journal ID   : 0x01dd882033d40552
 First Usn        : 0x00000000d5000000
-Next Usn         : 0x00000000d784b470
+Next Usn         : 0x00000000d7860470
 Lowest Valid Usn : 0x0000000000000000
 Max Usn          : 0x00000fffffff0000
 Maximum Size     : 0x0000000002000000 (32.0 MB)
@@ -24,9 +24,9 @@ user: runneradmin | administrator: True
 using: unprivileged read, nothing. The journal goes back 42 MB
 records without a name: 957
 by ID: 152 of 152 that are there now have a record
-looking up 202 IDs: 5 ms, 152 are in the directory, 50 can't be opened ['?87']
+looking up 202 IDs: 12 ms, 152 are in the directory, 50 can't be opened ['?87']
 all reasons together: 0x80003302 (0x100 created, 0x200 removed, 0x1000 and 0x2000 renamed)
-957 records in 5.4 ms
+957 records in 11.9 ms
 created: 0 of 200, renamed: 0 of 100, removed: 0 of 50, directory: False
 directory of the renamed files, by ID: []
 names from elsewhere: 0
@@ -45,9 +45,9 @@ user: runneradmin | administrator: False
 using: unprivileged read, nothing. The journal goes back 35 MB
 records without a name: 957
 by ID: 152 of 152 that are there now have a record
-looking up 202 IDs: 6 ms, 152 are in the directory, 50 can't be opened ['?87']
+looking up 202 IDs: 7 ms, 152 are in the directory, 50 can't be opened ['?87']
 all reasons together: 0x80003302 (0x100 created, 0x200 removed, 0x1000 and 0x2000 renamed)
-957 records in 5.6 ms
+957 records in 6.6 ms
 created: 0 of 200, renamed: 0 of 100, removed: 0 of 50, directory: False
 directory of the renamed files, by ID: []
 names from elsewhere: 0
