@@ -1,6 +1,6 @@
 # Notify: fanotify, with and without root
 
-**Prototypes to learn from**, not something to merge. [`fanotify.patch`](fanotify.patch) is for `git apply` on `main` at
+**Prototypes to learn from**, not something to merge. They are now also [a crate of their own](../../notify-fanotify), which is where they should go on. [`fanotify.patch`](fanotify.patch) is for `git apply` on `main` at
 `69fda31`. It adds four things, and doesn't change what `RecommendedWatcher` is:
 
 | | What it is | Needs |
@@ -92,7 +92,8 @@ A daemon that has root anyway can use `WholeFanotifyWatcher` directly.
 
 - In Docker it's inotify, as the default rules block fanotify. With `CAP_SYS_ADMIN` it's fanotify.
 - If something is mounted in the tree that fanotify can't watch, inotify takes over for that part.
-- 5.4 and 5.10 didn't start in the test, so they weren't tried.
+- 5.4 and 5.10 didn't start in the test, so they weren't tried. The kernel's fanotify features were also
+  [added to 5.10.220 later](https://github.com/notify-rs/notify/issues/497), which is another reason to try instead of comparing versions.
 - It keeps all of the inotify code, so this doesn't make Notify simpler.
 - Using the whole filesystem whenever there's root may surprise people, because of the cost above. It could be an option.
 

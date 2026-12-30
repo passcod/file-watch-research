@@ -1,6 +1,6 @@
 # Notify: say where to look after Windows lost events
 
-**A prototype that works. It needs a decision before it's worth finishing**, see below. [`journal.patch`](journal.patch) is for `git apply` on
+**A prototype that works.** It builds on [`notify-rescan-paths`](../notify-rescan-paths), and needs one change for that, see below. [`journal.patch`](journal.patch) is for `git apply` on
 `main` at `69fda31`.
 
 When too much happens at once, `ReadDirectoryChangesW` drops everything that waits, and Notify can only say `Rescan`. NTFS keeps
@@ -40,11 +40,13 @@ the journal:
 So it pays off in big trees. While nothing is lost, there's one more call for each read, too little to measure. Notify's 111 tests on
 Windows pass.
 
-## To decide
+## To change
 
-- **How programs see it.** They treat `Rescan` as "everything" today, and still can. But should paths on it mean "only there"? FSEvents could use
-  the same, as it says below which directory something was lost.
-- Whether it's worth a file of about 300 lines with more `unsafe`.
+Paths on a rescan event mean "these and everything below them". The journal can say more: that only what's *directly* in a directory changed. A new
+file right in the watched directory would make it "everything" again. So this needs to be told apart, but programs that don't know about it still have to
+read enough. A hint in the event's `info` would do that, as FSEvents already has one there: `rescan: entries only`.
+
+Then it's a question whether that's worth about 300 lines with more `unsafe`, or if it's better off in a crate of its own as well.
 
 ## Not done
 

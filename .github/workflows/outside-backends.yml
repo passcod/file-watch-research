@@ -30,7 +30,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           cd notify-fanotify; cargo test 2>&1 | grep "^test \|panicked\|^error"
-          echo "== as root"; sudo -E env "PATH=$PATH" cargo test 2>&1 | grep "^test \|panicked\|^error"
+          echo "== as root"; sudo env "PATH=$PATH" "HOME=$HOME" CARGO_TARGET_DIR=/tmp/target cargo test 2>&1 | grep "^test \|panicked\|^error"
 
   notify:
     strategy:
@@ -45,7 +45,7 @@ jobs:
         with: { persist-credentials: false }
       - run: |
           git clone -q https://github.com/notify-rs/notify ../notify; here=$PWD; cd ../notify; git checkout -q 69fda31
-          git apply "$here"/handoffs/notify-rescan-paths/rescan-paths.patch; git apply "$here"/handoffs/notify-outside-backends/outside-backends.patch
+          git apply --index "$here"/handoffs/notify-rescan-paths/rescan-paths.patch; git -c user.name=x -c user.email=x@x commit -qm x; git apply --3way "$here"/handoffs/notify-outside-backends/outside-backends.patch 2>/dev/null
           cargo test --workspace --no-fail-fast 2>&1 | grep "FAILED\|panicked\|^error\|test result"; exit ${PIPESTATUS[0]}
 
   network:
@@ -55,8 +55,9 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - run: |
+          set +e
           (cd notify-relay; cargo build --release --example relay 2>&1 | tail -1); relay=$PWD/notify-relay/target/release/examples/relay
-          sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y nfs-kernel-server samba cifs-utils "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
+          sudo apt-get update -q >/dev/null; for p in nfs-kernel-server cifs-utils samba "linux-modules-extra-$(uname -r)"; do sudo apt-get install -yq $p >/dev/null 2>&1 || echo "no $p"; done
           s=/srv/there; sudo mkdir -p $s /mnt/nfs /mnt/smb; sudo chmod 777 $s
           sudo exportfs -o rw,no_root_squash,insecure,fsid=9 127.0.0.1:$s
           printf '[lab]\npath=%s\nread only=no\nforce user=root\n' $s | sudo tee -a /etc/samba/smb.conf >/dev/null

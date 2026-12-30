@@ -19,6 +19,8 @@ findings are leads until someone has checked them.
 - [`watch-cost`](watch-cost): time and memory of a watcher, with the kernel's memory.
 - [`fanotify-choice`](fanotify-choice): where fanotify works, on kernels from 5.15 to 7.0.
 - [`windows-gap`](windows-gap): makes Windows lose events, and checks what Notify says then.
+- [`notify-relay`](notify-relay): a Notify backend in a crate of its own, with a watcher in another process or on another machine.
+- [`notify-fanotify`](notify-fanotify): Notify backends in a crate of their own, for fanotify with and without root.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 
 Written with AI assistance: see [`handoffs`](handoffs) for which agent does what.
