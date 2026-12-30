@@ -1,6 +1,12 @@
 # Watchexec: read the ignore files of Mercurial, Bazaar, Darcs, and Fossil
 
-**Ready to review**: the branch `ignore-other-systems` in `watchexec/watchexec`, two commits on top of `ignore-files-on-gix` (watchexec/watchexec#1268).
+**Submitted** as watchexec/watchexec#1270. Where it differs from what is below, the pull request is right:
+
+- `.hgignore` is also read in the root of repositories below the project origin, as the origin can be a folder above the repository.
+- A rule has to be valid by itself. `)|(` was valid once it was put in a group, and ignored everything.
+- `a**` and `a++` are left out. `*.o` without `syntax: glob` is `.**.o`, which Mercurial refuses, but the `regex` crate reads as `.*.o`.
+- `?*?` is a regular expression now, as Git's patterns would match a single `é`.
+- `a{100000}` no longer takes very long: more than 4,096 pieces aren't translated.
 
 Watchexec reads all of these as if they were Git's. In a test with 82 real ignore files, it missed 42% of the files that Mercurial ignores, 15% for Bazaar, and 7% for Fossil. Now each rule is translated to patterns for
 Git, and matched by `gix-ignore` like the rest. How that works, and how it was compared with the tools, is in [`ignore-formats`](../../ignore-formats). Nothing is from `feat/homegrown-ignore-parsers`.

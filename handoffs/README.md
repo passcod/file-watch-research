@@ -53,7 +53,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [watchexec-restarted-events](watchexec-restarted-events) | Taken | Watchexec | main | `restarted-runs-get-every-event`, on `main` | Decided against; watchexec/watchexec#1266 fixes the needless restarts instead |
 | [watchexec-ignore-discovery](watchexec-ignore-discovery) | Taken | Watchexec | main | `ignore-discovery-order`, on `main` | Merged: watchexec/watchexec#1267, with a fix for a quadratic search |
 | [watchexec-ignore-gix](watchexec-ignore-gix) | Taken | Watchexec | `ignore-discovery-order` | `ignore-files-on-gix`, on `ignore-discovery-order` | Merged: watchexec/watchexec#1268, on watchexec/watchexec#1267. Breaking for `ignore-files` |
-| [watchexec-ignore-formats](watchexec-ignore-formats) | Taken | Watchexec | watchexec/watchexec#1268 | `ignore-other-systems`, on `ignore-files-on-gix` | Ready to review. Reads the ignore files of Mercurial, Bazaar, Darcs, and Fossil in their own syntax |
+| [watchexec-ignore-formats](watchexec-ignore-formats) | Taken | Watchexec | watchexec/watchexec#1268 | `ignore-other-systems`, on `ignore-files-on-gix` | Submitted as watchexec/watchexec#1270, with fixes: see its README |
 | [watchexec-watchman](watchexec-watchman) | No: decided against | Watchexec | main | `watchman-backend`, on an older `main` | Prototype, kept for reference |
 
 When something is picked up or submitted, please say so here.
