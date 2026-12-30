@@ -1,0 +1,67 @@
+name: outside-backends
+
+on:
+  push:
+    branches: [main]
+    paths: [notify-relay/**, notify-fanotify/**, handoffs/notify-rescan-paths/*.patch, handoffs/notify-outside-backends/*.patch, .github/workflows/outside-backends.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outside-backends
+  cancel-in-progress: true
+
+defaults: { run: { shell: bash } }
+
+jobs:
+  crates:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: cd notify-relay; for i in 1 2 3; do cargo test 2>&1 | grep -A12 "^test \|^error\|panicked\|^warning" || true; done; cargo test >/dev/null 2>&1
+      - if: runner.os == 'Linux'
+        run: |
+          cd notify-fanotify; cargo test 2>&1 | grep "^test \|panicked\|^error"
+          echo "== as root"; sudo -E env "PATH=$PATH" cargo test 2>&1 | grep "^test \|panicked\|^error"
+
+  notify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          git clone -q https://github.com/notify-rs/notify ../notify; here=$PWD; cd ../notify; git checkout -q 69fda31
+          git apply "$here"/handoffs/notify-rescan-paths/rescan-paths.patch; git apply "$here"/handoffs/notify-outside-backends/outside-backends.patch
+          cargo test --workspace --no-fail-fast 2>&1 | grep "FAILED\|panicked\|^error\|test result"; exit ${PIPESTATUS[0]}
+
+  network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          (cd notify-relay; cargo build --release --example relay 2>&1 | tail -1); relay=$PWD/notify-relay/target/release/examples/relay
+          sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y nfs-kernel-server samba cifs-utils "linux-modules-extra-$(uname -r)" >/dev/null 2>&1
+          s=/srv/there; sudo mkdir -p $s /mnt/nfs /mnt/smb; sudo chmod 777 $s
+          sudo exportfs -o rw,no_root_squash,insecure,fsid=9 127.0.0.1:$s
+          printf '[lab]\npath=%s\nread only=no\nforce user=root\n' $s | sudo tee -a /etc/samba/smb.conf >/dev/null
+          printf 'x\nx\n' | sudo smbpasswd -s -a root >/dev/null; sudo systemctl restart smbd
+          $relay serve 127.0.0.1:7777 $s &
+          sudo mount -t nfs -o vers=4.2 127.0.0.1:$s /mnt/nfs; sudo mount //127.0.0.1/lab /mnt/smb -t cifs -o user=root,pass=x,vers=3.1.1
+          sudo mkdir /mnt/smb0 /mnt/nfs0; sudo mount -t nfs -o vers=4.2,lookupcache=none,nosharecache 127.0.0.1:$s /mnt/nfs0; sudo mount //127.0.0.1/lab /mnt/smb0 -t cifs -o user=root,pass=x,vers=3.1.1,actimeo=0,nosharesock
+          for at in nfs nfs0 smb smb0; do echo "== $at"; sudo timeout 200 $relay check 127.0.0.1:7777 /mnt/$at $s; done

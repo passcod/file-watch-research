@@ -1,0 +1,205 @@
+diff --git a/notify-debouncer-full/CHANGELOG.md b/notify-debouncer-full/CHANGELOG.md
+index c481e8a..4878499 100644
+--- a/notify-debouncer-full/CHANGELOG.md
++++ b/notify-debouncer-full/CHANGELOG.md
+@@ -2,6 +2,7 @@
+ 
+ ## unreleased
+ 
++- FEATURE: add `new_debouncer_with` for watchers that need more than a configuration, such as backends from other crates
+ - FIX: [macOS] forget the path when `unwatch` fails with `ErrorKind::WatcherStopped`
+ - FIX: update the recursive mode when a path is watched again
+ - FIX: keep matching renames after unwatching a path below a recursive watch
+diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
+index 151db97..9785c8c 100644
+--- a/notify-debouncer-full/src/lib.rs
++++ b/notify-debouncer-full/src/lib.rs
+@@ -108,6 +108,9 @@ use notify::{
+     event::{ModifyKind, RemoveKind, RenameMode},
+ };
+ 
++/// What a debouncer's watcher gives its events to. See [`new_debouncer_with`].
++pub type WatcherEventHandler = Box<dyn FnMut(Result<Event, Error>) + Send>;
++
+ /// The set of requirements for watcher debounce event handling functions.
+ ///
+ /// # Example implementation
+@@ -1264,9 +1267,23 @@ impl<T: Watcher, C: FileIdCache> Drop for Debouncer<T, C> {
+ /// Returns an error if the tick rate of `config` exceeds its timeout, or if the watcher
+ /// cannot be created.
+ pub fn new_debouncer_opt<F: DebounceEventHandler, T: Watcher, C: FileIdCache + Send + 'static>(
++    config: Config,
++    event_handler: F,
++    file_id_cache: C,
++) -> Result<Debouncer<T, C>, Error> {
++    new_debouncer_with(config, event_handler, file_id_cache, T::new)
++}
++
++/// Creates a new debounced watcher with custom configuration, for a watcher that needs more than that.
++///
++/// `new_watcher` gets the event handler and the configuration that the watcher has to use. This is for
++/// backends from other crates, for which [`Watcher::new`] may not be enough, such as those that need a
++/// connection. For others, use [`new_debouncer_opt`].
++pub fn new_debouncer_with<F: DebounceEventHandler, T: Watcher, C: FileIdCache + Send + 'static>(
+     config: Config,
+     mut event_handler: F,
+     file_id_cache: C,
++    new_watcher: impl FnOnce(WatcherEventHandler, notify::Config) -> Result<T, Error>,
+ ) -> Result<Debouncer<T, C>, Error> {
+     let Config {
+         timeout,
+@@ -1297,8 +1314,8 @@ pub fn new_debouncer_opt<F: DebounceEventHandler, T: Watcher, C: FileIdCache + S
+     };
+ 
+     let data_c = data.clone();
+-    let watcher = T::new(
+-        move |e: Result<Event, Error>| {
++    let watcher = new_watcher(
++        Box::new(move |e: Result<Event, Error>| {
+             let mut lock = data_c.inner.lock().unwrap();
+             let was_idle = lock.is_idle();
+             match e {
+@@ -1311,7 +1328,7 @@ pub fn new_debouncer_opt<F: DebounceEventHandler, T: Watcher, C: FileIdCache + S
+             if was_idle && !lock.is_idle() {
+                 data_c.changed.notify_one();
+             }
+-        },
++        }),
+         notify_config,
+     )?;
+ 
+@@ -2195,6 +2212,45 @@ mod tests {
+         debouncer.stop();
+     }
+ 
++    #[test]
++    fn a_watcher_can_need_more_than_a_configuration() {
++        struct Connected {
++            address: &'static str,
++            handler: WatcherEventHandler,
++        }
++
++        impl Watcher for Connected {
++            fn new<F: notify::EventHandler>(_: F, _: notify::Config) -> Result<Self, Error> {
++                Err(Error::generic("no address"))
++            }
++
++            fn watch(&mut self, path: &Path, _: RecursiveMode) -> Result<(), Error> {
++                let path = path.join(self.address);
++                (self.handler)(Ok(Event::new(EventKind::Any).add_path(path)));
++                Ok(())
++            }
++
++            fn unwatch(&mut self, _: &Path) -> Result<(), Error> {
++                Ok(())
++            }
++
++            fn kind() -> WatcherKind {
++                WatcherKind::External("connected")
++            }
++        }
++
++        let (tx, rx) = std::sync::mpsc::channel();
++        let config = Config::default().with_timeout(Duration::from_millis(20));
++        let mut debouncer = new_debouncer_with(config, tx, NoCache, |handler, _| {
++            let address = "address";
++            Ok(Connected { address, handler })
++        })
++        .unwrap();
++        debouncer.watch("watch", RecursiveMode::Recursive).unwrap();
++        let events = rx.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
++        assert_eq!(events[0].paths, [Path::new("watch/address")]);
++    }
++
+     #[test]
+     fn a_pending_destination_is_delivered_without_a_normal_queue()
+     -> Result<(), Box<dyn std::error::Error>> {
+diff --git a/notify-debouncer-mini/CHANGELOG.md b/notify-debouncer-mini/CHANGELOG.md
+index cfc199b..7fa6d0d 100644
+--- a/notify-debouncer-mini/CHANGELOG.md
++++ b/notify-debouncer-mini/CHANGELOG.md
+@@ -2,6 +2,7 @@
+ 
+ ## unreleased
+ 
++- FEATURE: add `new_debouncer_with` for watchers that need more than a configuration, such as backends from other crates
+ ## debouncer-mini 0.8.0 (2026-11-21)
+ 
+ This release uses notify 9.0.0 and requires Rust 1.91. For an updated event handler, see the [0.7 to 0.8 migration guide](../docs/UPGRADING_V8_TO_V9.md#5-mini-debouncer-notifications).
+diff --git a/notify-debouncer-mini/src/lib.rs b/notify-debouncer-mini/src/lib.rs
+index 909b1fe..56e3634 100644
+--- a/notify-debouncer-mini/src/lib.rs
++++ b/notify-debouncer-mini/src/lib.rs
+@@ -85,6 +85,9 @@ pub use notify_types::debouncer_mini::{DebouncedEvent, DebouncedEventBatch, Debo
+ 
+ use notify::{Error, Event, EventKindMask, RecommendedWatcher, Watcher};
+ 
++/// What a debouncer's watcher gives its events to. See [`new_debouncer_with`].
++pub type WatcherEventHandler = Box<dyn FnMut(Result<Event, Error>) + Send>;
++
+ /// The set of requirements for watcher debounce event handling functions.
+ ///
+ /// # Example implementation
+@@ -373,8 +376,21 @@ impl<T: Watcher> Drop for Debouncer<T> {
+ 
+ /// Creates a new debounced watcher with custom configuration.
+ pub fn new_debouncer_opt<F: DebounceEventHandler, T: Watcher>(
++    config: Config,
++    event_handler: F,
++) -> Result<Debouncer<T>, Error> {
++    new_debouncer_with(config, event_handler, T::new)
++}
++
++/// Creates a new debounced watcher with custom configuration, for a watcher that needs more than that.
++///
++/// `new_watcher` gets the event handler and the configuration that the watcher has to use. This is for
++/// backends from other crates, for which [`Watcher::new`] may not be enough, such as those that need a
++/// connection. For others, use [`new_debouncer_opt`].
++pub fn new_debouncer_with<F: DebounceEventHandler, T: Watcher>(
+     config: Config,
+     mut event_handler: F,
++    new_watcher: impl FnOnce(WatcherEventHandler, notify::Config) -> Result<T, Error>,
+ ) -> Result<Debouncer<T>, Error> {
+     let (tx, rx) = std::sync::mpsc::channel();
+ 
+@@ -406,12 +422,12 @@ pub fn new_debouncer_opt<F: DebounceEventHandler, T: Watcher>(
+         })?;
+ 
+     let tx_c = tx.clone();
+-    let watcher = T::new(
+-        move |e: Result<Event, Error>| {
++    let watcher = new_watcher(
++        Box::new(move |e: Result<Event, Error>| {
+             // send failure can't be handled, would need a working channel to signal that
+             // also probably means that we're in the process of shutting down
+             let _ = tx_c.send(InnerEvent::NotifyEvent(e));
+-        },
++        }),
+         config.notify_config,
+     )?;
+ 
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index dbc1972..d0c9c5d 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -2,6 +2,7 @@
+ 
+ ## unreleased
+ 
++- FEATURE: add `WatcherKind::External` for backends from other crates
+ - FEATURE: [macOS] add `ErrorKind::WatcherStopped` for a failed change that also stopped the existing watches
+ - FIX: [poll] report scan errors with the path as it was watched, such as a relative root
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+diff --git a/notify/src/lib.rs b/notify/src/lib.rs
+index 4b63345..2f2ceb8 100644
+--- a/notify/src/lib.rs
++++ b/notify/src/lib.rs
+@@ -479,6 +479,8 @@ pub enum WatcherKind {
+     ReadDirectoryChangesWatcher,
+     /// Fake watcher for testing
+     NullWatcher,
++    /// A backend from another crate, with its name
++    External(&'static str),
+ }
+ 
+ /// Type that can deliver file activity notifications

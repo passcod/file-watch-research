@@ -1,0 +1,169 @@
+diff --git a/notify-debouncer-full/CHANGELOG.md b/notify-debouncer-full/CHANGELOG.md
+index c481e8a..d73af7b 100644
+--- a/notify-debouncer-full/CHANGELOG.md
++++ b/notify-debouncer-full/CHANGELOG.md
+@@ -5,6 +5,7 @@
+ - FIX: [macOS] forget the path when `unwatch` fails with `ErrorKind::WatcherStopped`
+ - FIX: update the recursive mode when a path is watched again
+ - FIX: keep matching renames after unwatching a path below a recursive watch
++- FIX: merge rescan events that are pending together, instead of dropping the paths of the earlier ones
+ 
+ ## debouncer-full 0.8.0 (2026-11-21)
+ 
+diff --git a/notify-debouncer-full/src/lib.rs b/notify-debouncer-full/src/lib.rs
+index 151db97..423c40d 100644
+--- a/notify-debouncer-full/src/lib.rs
++++ b/notify-debouncer-full/src/lib.rs
+@@ -105,7 +105,7 @@ use file_id::FileId;
+ use notify::{
+     Error, ErrorKind, Event, EventKind, EventKindMask, PathOp, RecommendedWatcher, RecursiveMode,
+     UpdatePathsError, WatchedPath, Watcher, WatcherKind,
+-    event::{ModifyKind, RemoveKind, RenameMode},
++    event::{Flag, ModifyKind, RemoveKind, RenameMode},
+ };
+ 
+ /// The set of requirements for watcher debounce event handling functions.
+@@ -411,6 +411,29 @@ pub(crate) struct DebounceDataInner<T> {
+     waits: bool,
+ }
+ 
++/// One rescan event for everything that either of them is about.
++fn merge_rescans(pending: Event, mut event: Event) -> Event {
++    if pending.user_data() != event.user_data() {
++        // It's about more than one watch.
++        event = Event {
++            kind: event.kind,
++            paths: event.paths,
++            attrs: Default::default(),
++        }
++        .set_flag(Flag::Rescan);
++    }
++    if pending.paths.is_empty() || event.paths.is_empty() {
++        // Without paths, it's about everything.
++        event.paths.clear();
++        return event;
++    }
++    event.paths.extend(pending.paths);
++    // The ones above come first, and stand for those below.
++    event.paths.sort();
++    event.paths.dedup_by(|path, above| path.starts_with(above));
++    event
++}
++
+ impl<T: FileIdCache> DebounceDataInner<T> {
+     pub(crate) fn new(cache: T, timeout: Duration) -> Self {
+         Self {
+@@ -703,6 +726,10 @@ impl<T: FileIdCache> DebounceDataInner<T> {
+         if event.need_rescan() {
+             let roots = self.roots.make_contiguous();
+             self.cache.rescan(roots);
++            let event = match self.rescan_event.take() {
++                Some(pending) => merge_rescans(pending.event, event),
++                None => event,
++            };
+             self.rescan_event = Some(DebouncedEvent { event, time: now() });
+             return;
+         }
+@@ -1738,6 +1765,8 @@ mod tests {
+             "emit_close_events_only_once",
+             "emit_modify_event_after_close_event",
+             "emit_needs_rescan_event",
++            "merge_rescan_events",
++            "merge_rescan_events_without_paths",
+             "read_file_id_without_create_event",
+             "sort_events_chronologically",
+             "sort_events_with_reordering"
+diff --git a/notify-debouncer-full/test_cases/merge_rescan_events.hjson b/notify-debouncer-full/test_cases/merge_rescan_events.hjson
+new file mode 100644
+index 0000000..c40e46a
+--- /dev/null
++++ b/notify-debouncer-full/test_cases/merge_rescan_events.hjson
+@@ -0,0 +1,16 @@
++{
++    state: {}
++    events: [
++        { kind: "other", paths: ["/watch/b/below"], flags: ["rescan"], time: 1 }
++        { kind: "other", paths: ["/watch/a"], flags: ["rescan"], time: 2 }
++        { kind: "other", paths: ["/watch/b"], flags: ["rescan"], time: 3 }
++    ]
++    expected: {
++        rescan_event: { kind: "other", paths: ["/watch/a", "/watch/b"], flags: ["rescan"], time: 3 }
++        events: {
++            long: [
++                { kind: "other", paths: ["/watch/a", "/watch/b"], flags: ["rescan"], time: 3 }
++            ]
++        }
++    }
++}
+diff --git a/notify-debouncer-full/test_cases/merge_rescan_events_without_paths.hjson b/notify-debouncer-full/test_cases/merge_rescan_events_without_paths.hjson
+new file mode 100644
+index 0000000..6f2a074
+--- /dev/null
++++ b/notify-debouncer-full/test_cases/merge_rescan_events_without_paths.hjson
+@@ -0,0 +1,15 @@
++{
++    state: {}
++    events: [
++        { kind: "other", flags: ["rescan"], time: 1 }
++        { kind: "other", paths: ["/watch/a"], flags: ["rescan"], time: 2 }
++    ]
++    expected: {
++        rescan_event: { kind: "other", flags: ["rescan"], time: 2 }
++        events: {
++            long: [
++                { kind: "other", flags: ["rescan"], time: 2 }
++            ]
++        }
++    }
++}
+diff --git a/notify-types/src/event.rs b/notify-types/src/event.rs
+index 1a17323..6eb3a93 100644
+--- a/notify-types/src/event.rs
++++ b/notify-types/src/event.rs
+@@ -725,12 +725,15 @@ pub enum Flag {
+     /// An application that simply reacts to file changes may not care about this. An application
+     /// that keeps an in-memory representation of the filesystem will need to care, and will need
+     /// to refresh that representation directly from the filesystem.
++    ///
++    /// If the event has [paths](Event::paths), only these and everything below them can be affected. A
++    /// path can also be above a watched one. Without paths, it's everything that is watched.
+     Rescan,
+ }
+ 
+ impl Event {
+     /// Returns whether some events may have been missed. If true, you should assume any file or
+-    /// folder might have been modified.
++    /// folder might have been modified, or only those at and below [`Event::paths`] if there are any.
+     ///
+     /// See [`Flag::Rescan`] for more information.
+     #[must_use]
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index dbc1972..d930e17 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -3,6 +3,7 @@
+ ## unreleased
+ 
+ - FEATURE: [macOS] add `ErrorKind::WatcherStopped` for a failed change that also stopped the existing watches
++- CHANGE: [windows] rescan events have the path of the watch that lost events
+ - FIX: [poll] report scan errors with the path as it was watched, such as a relative root
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+ - FIX: [macOS] keep existing watches when FSEvents cannot start a stream for the changed paths
+diff --git a/notify/src/windows.rs b/notify/src/windows.rs
+index cdb367d..860ac63 100644
+--- a/notify/src/windows.rs
++++ b/notify/src/windows.rs
+@@ -262,9 +262,12 @@ impl ReadData {
+ 
+     fn emit_rescan(&self) {
+         self.targets.borrow().for_each(|target| {
++            // Each watch has a buffer of its own, so nothing is lost for the others.
+             self.emit_event(
+                 target,
+-                Ok(Event::new(EventKind::Other).set_flag(Flag::Rescan)),
++                Ok(Event::new(EventKind::Other)
++                    .set_flag(Flag::Rescan)
++                    .add_path(target.reported_path.clone())),
+             );
+         });
+     }
