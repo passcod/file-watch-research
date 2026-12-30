@@ -1,0 +1,44 @@
+name: fanotify-choice
+
+on:
+  push:
+    branches: [main]
+    paths: [fanotify-choice/**, .github/workflows/fanotify-choice.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fanotify-choice
+  cancel-in-progress: true
+
+jobs:
+  kernel:
+    strategy:
+      fail-fast: false
+      matrix:
+        kernel: [v5.4, v5.10, v5.15, v5.17, v6.1, v6.4, v6.6, v6.12, v6.15, own]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y btrfs-progs xfsprogs dosfstools bindfs qemu-system-x86 udev python3-pip virtiofsd busybox-static >/dev/null 2>&1
+          git clone -q https://github.com/notify-rs/notify /tmp/notify
+          (cd /tmp/notify; git checkout -q 69fda31; git apply "$GITHUB_WORKSPACE"/handoffs/notify-fanotify/fanotify.patch
+           sed -i 's/pub type RecommendedWatcher = INotifyWatcher;/pub type RecommendedWatcher = LinuxWatcher;/' notify/src/lib.rs)
+          export CARGO_TARGET_DIR=/tmp/target
+          (cd fanotify-choice; sed -i 's|/notify/notify|/tmp/notify/notify|' Cargo.toml; cargo build --release 2>&1 | tail -1)
+          (cd notify-fuzz; { echo; echo '[patch."https://github.com/notify-rs/notify"]'; for c in notify notify-types notify-debouncer-full file-id; do echo "$c = { path = \"/tmp/notify/$c\" }"; done; } >>Cargo.toml; cargo build --release 2>&1 | tail -1)
+          mkdir -p bin; cp /tmp/target/release/fanotify-choice /tmp/target/release/real bin; cp fanotify-choice/filesystems.sh bin
+          if [ ${{ matrix.kernel }} = own ]; then
+            sudo sh bin/filesystems.sh $PWD/bin/fanotify-choice $PWD/bin/real
+            echo "== Docker, as root there"; sudo docker run --rm -v $PWD/bin:/bin2 ubuntu:24.04 /bin2/fanotify-choice /tmp /dev/shm
+            echo "== Docker with CAP_SYS_ADMIN"; sudo docker run --rm --cap-add SYS_ADMIN -v $PWD/bin:/bin2 ubuntu:24.04 /bin2/fanotify-choice /tmp /dev/shm
+            exit
+          fi
+          sudo pip install --break-system-packages -q virtme-ng 2>&1 | tail -1
+          sudo chmod 666 /dev/kvm
+          timeout 1200 sudo -E vng -r ${{ matrix.kernel }} --user root --memory 4G --cpus 4 --disable-microvm -- sh $PWD/bin/filesystems.sh $PWD/bin/fanotify-choice $PWD/bin/real </dev/null 2>&1 | tail -120

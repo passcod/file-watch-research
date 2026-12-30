@@ -1495,10 +1495,10 @@ index 0000000..eb98476
 +}
 diff --git a/notify/src/fanotify/whole.rs b/notify/src/fanotify/whole.rs
 new file mode 100644
-index 0000000..e89ca78
+index 0000000..5822d7b
 --- /dev/null
 +++ b/notify/src/fanotify/whole.rs
-@@ -0,0 +1,642 @@
+@@ -0,0 +1,675 @@
 +//! Prototype of a Watcher for Linux that watches whole filesystems with fanotify, which needs root.
 +//!
 +//! There is one mark for each filesystem, so nothing has to be listed, and no directory has to be known
@@ -1508,7 +1508,7 @@ index 0000000..e89ca78
 +//!
 +//! What has been found out is kept while it's useful, and can be forgotten whenever nothing waits.
 +//!
-+//! Not done: links aren't followed, other filesystems that are mounted inside aren't watched, and only the
++//! Not done: links aren't followed, it refuses a directory with mounts inside, and only the
 +//! nearest of overlapping watches gets an event.
 +
 +use super::*;
@@ -1653,6 +1653,9 @@ index 0000000..e89ca78
 +            Ok(id) => id,
 +            Err(error) => return fail(error),
 +        };
++        if has_mounts(&root.path) {
++            return fail(io::Error::from_raw_os_error(libc::EXDEV));
++        }
 +        if !self.filesystems.contains_key(&id.filesystem()) {
 +            // Perhaps this filesystem can't open by handle.
 +            if let Err(error) = id
@@ -2085,6 +2088,36 @@ index 0000000..e89ca78
 +    }
 +}
 +
++/// Whether something is mounted inside, which can be another filesystem.
++fn has_mounts(path: &Path) -> bool {
++    let path = path.canonicalize().unwrap_or_else(|_| path.to_owned());
++    let mounts = std::fs::read("/proc/self/mountinfo").unwrap_or_default();
++    mounts.split(|byte| *byte == b'\n').any(|line| {
++        // Special characters are written as octal numbers there.
++        let mount = line.split(|byte| *byte == b' ').nth(4).unwrap_or_default();
++        let mut name = vec![];
++        let mut index = 0;
++        while index < mount.len() {
++            let octal = mount
++                .get(index + 1..index + 4)
++                .filter(|_| mount[index] == b'\\');
++            let octal = octal.and_then(|text| std::str::from_utf8(text).ok());
++            match octal.and_then(|text| u8::from_str_radix(text, 8).ok()) {
++                Some(byte) => {
++                    name.push(byte);
++                    index += 4;
++                }
++                None => {
++                    name.push(mount[index]);
++                    index += 1;
++                }
++            }
++        }
++        let name = Path::new(OsStr::from_bytes(&name));
++        name != path && name.starts_with(&path)
++    })
++}
++
 +fn fd_is_deleted(fd: &OwnedFd) -> bool {
 +    // SAFETY: The kernel fills it, if that works.
 +    unsafe {
@@ -2142,28 +2175,32 @@ index 0000000..e89ca78
 +    }
 +}
 diff --git a/notify/src/lib.rs b/notify/src/lib.rs
-index 4b63345..b48b57d 100644
+index 4b63345..20fa2ed 100644
 --- a/notify/src/lib.rs
 +++ b/notify/src/lib.rs
-@@ -351,6 +351,8 @@ pub use crate::inotify::INotifyWatcher;
+@@ -351,6 +351,10 @@ pub use crate::inotify::INotifyWatcher;
      all(target_os = "macos", feature = "macos_kqueue")
  ))]
  pub use crate::kqueue::KqueueWatcher;
 +#[cfg(target_os = "linux")]
 +pub use fanotify::{FanotifyWatcher, WholeFanotifyWatcher, open_filesystem};
++#[cfg(target_os = "linux")]
++pub use linux::{Choice, LinuxWatcher};
  pub use null::NullWatcher;
  pub use poll::PollWatcher;
  #[cfg(target_os = "windows")]
-@@ -376,6 +378,8 @@ pub mod kqueue;
+@@ -376,6 +380,10 @@ pub mod kqueue;
  #[cfg(target_os = "windows")]
  pub mod windows;
  
 +#[cfg(target_os = "linux")]
 +pub mod fanotify;
++#[cfg(target_os = "linux")]
++pub mod linux;
  pub mod null;
  pub mod poll;
  
-@@ -469,6 +473,8 @@ impl EventHandler for std::sync::mpsc::Sender<Result<Event>> {
+@@ -469,6 +477,8 @@ impl EventHandler for std::sync::mpsc::Sender<Result<Event>> {
  pub enum WatcherKind {
      /// Inotify backend (Linux, Android, and FreeBSD 14.5+)
      Inotify,
@@ -2172,3 +2209,195 @@ index 4b63345..b48b57d 100644
      /// FS-Event backend (mac)
      Fsevent,
      /// KQueue backend (bsd,optionally mac)
+diff --git a/notify/src/linux.rs b/notify/src/linux.rs
+new file mode 100644
+index 0000000..9851d50
+--- /dev/null
++++ b/notify/src/linux.rs
+@@ -0,0 +1,186 @@
++//! Prototype of a Watcher for Linux that chooses what it uses.
++//!
++//! This is decided for each path, by trying: whether fanotify works depends on the kernel, the privileges,
++//! the sandbox, and the filesystem, so its version doesn't say enough. inotify works everywhere.
++
++use crate::{
++    Config, Error, ErrorKind, Event, EventHandler, FanotifyWatcher, INotifyWatcher, RecursiveMode,
++    Result, WatchPathConfig, WatchedPath, Watcher, WatcherKind, WholeFanotifyWatcher,
++    paths::absolute_path,
++};
++use std::{
++    path::{Path, PathBuf},
++    sync::{Arc, Mutex, Weak},
++};
++
++type Handler = Arc<Mutex<dyn EventHandler>>;
++
++/// Prototype of a [`Watcher`] that uses fanotify where it can, and otherwise inotify.
++#[derive(Debug)]
++pub struct LinuxWatcher {
++    whole: Option<WholeFanotifyWatcher>,
++    tree: Option<FanotifyWatcher>,
++    inotify: Arc<Mutex<INotifyWatcher>>,
++    /// The absolute path, and what it was watched with.
++    paths: Vec<(PathBuf, Choice)>,
++}
++
++/// What [`LinuxWatcher`] uses for a path.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Choice {
++    /// fanotify for the whole filesystem, as root.
++    WholeFanotify,
++    /// fanotify for each directory.
++    Fanotify,
++    /// inotify.
++    Inotify,
++}
++
++/// Gives events to the program. What fanotify can't watch inside a tree is left to inotify, like another
++/// filesystem that is mounted there.
++struct Forward {
++    handler: Handler,
++    inotify: Weak<Mutex<INotifyWatcher>>,
++}
++
++impl EventHandler for Forward {
++    fn handle_event(&mut self, mut event: Result<Event>) {
++        if let Err(error) = &event
++            && is_unsupported(error)
++            && let [path] = &error.paths[..]
++            && let Some(inotify) = self.inotify.upgrade()
++        {
++            let result = inotify
++                .lock()
++                .unwrap()
++                .watch(path, RecursiveMode::Recursive);
++            match result {
++                Ok(()) => return,
++                Err(error) => event = Err(error),
++            }
++        }
++        self.handler.lock().unwrap().handle_event(event);
++    }
++}
++
++/// Whether inotify could still work.
++fn is_unsupported(error: &Error) -> bool {
++    match &error.kind {
++        // They have limits of their own.
++        ErrorKind::MaxFilesWatch => true,
++        ErrorKind::Io(error) => matches!(
++            error.raw_os_error(),
++            Some(
++                libc::EPERM
++                    | libc::EINVAL
++                    | libc::ENODEV
++                    | libc::EXDEV
++                    | libc::ENOSYS
++                    | libc::EOPNOTSUPP
++                    | libc::EOVERFLOW
++            )
++        ),
++        _ => false,
++    }
++}
++
++impl LinuxWatcher {
++    /// What each path is watched with.
++    pub fn choices(&self) -> &[(PathBuf, Choice)] {
++        &self.paths
++    }
++
++    fn try_watch(&mut self, path: &Path, config: WatchPathConfig, choice: Choice) -> Result<()> {
++        let unavailable = || Error::io(std::io::Error::from_raw_os_error(libc::ENOSYS));
++        match choice {
++            Choice::WholeFanotify => {
++                let watcher = self.whole.as_mut().ok_or_else(unavailable)?;
++                watcher.watch_with(path, config)
++            }
++            Choice::Fanotify => {
++                let watcher = self.tree.as_mut().ok_or_else(unavailable)?;
++                watcher.watch_with(path, config)
++            }
++            Choice::Inotify => self.inotify.lock().unwrap().watch_with(path, config),
++        }
++    }
++}
++
++impl Watcher for LinuxWatcher {
++    fn new<F: EventHandler>(event_handler: F, config: Config) -> Result<Self> {
++        let handler: Handler = Arc::new(Mutex::new(event_handler));
++        let to_program = handler.clone();
++        let inotify = INotifyWatcher::new(
++            move |event| to_program.lock().unwrap().handle_event(event),
++            config.clone(),
++        )?;
++        let inotify = Arc::new(Mutex::new(inotify));
++        let forward = || Forward {
++            handler: handler.clone(),
++            inotify: Arc::downgrade(&inotify),
++        };
++        Ok(Self {
++            whole: WholeFanotifyWatcher::new(forward(), config.clone()).ok(),
++            tree: FanotifyWatcher::new(forward(), config).ok(),
++            inotify,
++            paths: vec![],
++        })
++    }
++
++    fn watch(&mut self, path: &Path, recursive_mode: RecursiveMode) -> Result<()> {
++        self.watch_with(path, WatchPathConfig::new(recursive_mode))
++    }
++
++    fn watch_with(&mut self, path: &Path, config: WatchPathConfig) -> Result<()> {
++        let absolute = absolute_path(path)?;
++        let is_directory = absolute
++            .symlink_metadata()
++            .is_ok_and(|metadata| metadata.is_dir());
++        let mut choices = [Choice::WholeFanotify, Choice::Fanotify, Choice::Inotify]
++            .into_iter()
++            .filter(|choice| is_directory || *choice == Choice::Inotify);
++        loop {
++            let choice = choices.next().unwrap();
++            match self.try_watch(path, config.clone(), choice) {
++                Err(error) if choice != Choice::Inotify && is_unsupported(&error) => {
++                    log::debug!("{} can't use {choice:?}: {error}", path.display());
++                }
++                Err(error) => return Err(error),
++                Ok(()) => {
++                    self.paths.retain(|(known, _)| *known != absolute);
++                    self.paths.push((absolute, choice));
++                    return Ok(());
++                }
++            }
++        }
++    }
++
++    fn unwatch(&mut self, path: &Path) -> Result<()> {
++        let absolute = absolute_path(path)?;
++        let index = self.paths.iter().position(|(known, _)| *known == absolute);
++        let Some(index) = index else {
++            return Err(Error::watch_not_found().add_path(path.to_owned()));
++        };
++        match self.paths.remove(index).1 {
++            Choice::WholeFanotify => self.whole.as_mut().unwrap().unwatch(path),
++            Choice::Fanotify => self.tree.as_mut().unwrap().unwatch(path),
++            Choice::Inotify => self.inotify.lock().unwrap().unwatch(path),
++        }
++    }
++
++    fn watched_paths(&self) -> Result<Vec<WatchedPath>> {
++        let mut all = vec![];
++        if let Some(watcher) = &self.whole {
++            all.extend(watcher.watched_paths()?);
++        }
++        if let Some(watcher) = &self.tree {
++            all.extend(watcher.watched_paths()?);
++        }
++        all.extend(self.inotify.lock().unwrap().watched_paths()?);
++        Ok(all)
++    }
++
++    fn kind() -> WatcherKind {
++        WatcherKind::Fanotify
++    }
++}
