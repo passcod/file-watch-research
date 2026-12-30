@@ -1,0 +1,1762 @@
+diff --git a/notify/CHANGELOG.md b/notify/CHANGELOG.md
+index bf4318d213..65814449ee 100644
+--- a/notify/CHANGELOG.md
++++ b/notify/CHANGELOG.md
+@@ -2,6 +2,7 @@ # Changelog
+ 
+ ## unreleased
+ 
++- FEATURE: add `Config::with_directory_filter` to leave out directories below recursive watches, such as `node_modules`; inotify, kqueue and polling don't watch or read them
+ - FEATURE: [macOS] add `ErrorKind::WatcherStopped` for a failed change that also stopped the existing watches
+ - FIX: [poll] report scan errors with the path as it was watched, such as a relative root
+ - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
+diff --git a/notify/src/config.rs b/notify/src/config.rs
+index 7e38eb993f..8d8575a6c6 100644
+--- a/notify/src/config.rs
++++ b/notify/src/config.rs
+@@ -2,7 +2,11 @@
+ 
+ use notify_types::event::EventKindMask;
+ use std::{
++    fmt,
++    hash::{Hash, Hasher},
++    panic::{RefUnwindSafe, UnwindSafe},
+     path::{Path, PathBuf},
++    sync::Arc,
+     time::Duration,
+ };
+ 
+@@ -79,6 +83,9 @@ pub struct Config {
+ 
+     /// See [Config::with_fsevent_latency]
+     fsevent_latency: Duration,
++
++    /// See [Config::with_directory_filter]
++    directory_filter: Option<DirectoryFilter>,
+ }
+ 
+ impl Config {
+@@ -261,6 +268,47 @@ pub fn fsevent_latency(&self) -> Duration {
+     pub fn fsevent_latency(&self) -> Duration {
+         self.fsevent_latency
+     }
++
++    /// Leave out directories below recursive watches, such as build output or dependencies.
++    /// Nothing below a directory that is left out is reported.
++    ///
++    /// With inotify, kqueue, and [`PollWatcher`](crate::PollWatcher), what is left out isn't watched
++    /// or read either. In a large tree, this makes adding the watch faster, and it uses fewer
++    /// inotify watches or, with kqueue, fewer file descriptors. FSEvents and Windows always watch
++    /// the whole tree, so there Notify drops the events instead.
++    ///
++    /// - The filter gets the absolute path of a directory below the watched path, spelled the way
++    ///   the watched path was. It is asked about a directory before those below it, and not about
++    ///   those below a directory that it leaves out. It can be asked about a directory repeatedly,
++    ///   and about one that no longer exists.
++    /// - A symbolic link to a directory is asked about by the path of the link, if links are followed.
++    /// - A path that is itself passed to [`Watcher::watch`](crate::Watcher::watch) is never left out,
++    ///   even if it's below another recursive watch. The filter applies below it as usual.
++    /// - The creation, removal and renaming of a directory that is left out are still reported.
++    /// - The filter should always give the same answer for the same path. It should also be fast,
++    ///   and it must not call the watcher, which waits for it.
++    ///
++    /// This can't be changed during runtime. By default, nothing is left out.
++    ///
++    /// # Example
++    ///
++    /// ```rust
++    /// use notify::{Config, DirectoryFilter};
++    ///
++    /// let config = Config::default()
++    ///     .with_directory_filter(DirectoryFilter::new(|path| !path.ends_with("node_modules")));
++    /// ```
++    #[must_use]
++    pub fn with_directory_filter(mut self, filter: DirectoryFilter) -> Self {
++        self.directory_filter = Some(filter);
++        self
++    }
++
++    /// Returns current setting
++    #[must_use]
++    pub fn directory_filter(&self) -> Option<&DirectoryFilter> {
++        self.directory_filter.as_ref()
++    }
+ }
+ 
+ impl Default for Config {
+@@ -275,10 +323,75 @@ fn default() -> Self {
+             windows_path_separator_style: WindowsPathSeparatorStyle::Auto,
+             windows_extended_information: false,
+             fsevent_latency: Duration::ZERO,
++            directory_filter: None,
+         }
+     }
+ }
+ 
++/// Decides which directories a recursive watch enters. See [`Config::with_directory_filter`].
++#[derive(Clone)]
++pub struct DirectoryFilter(Arc<dyn Fn(&Path) -> bool + Send + Sync>);
++
++impl DirectoryFilter {
++    /// Creates a filter from a function that returns `false` for the directories to leave out.
++    #[must_use]
++    pub fn new(accepts: impl Fn(&Path) -> bool + Send + Sync + 'static) -> Self {
++        Self(Arc::new(accepts))
++    }
++
++    /// Returns whether a recursive watch enters the directory at `path`, an absolute path.
++    ///
++    /// This is for backends, which should also enter the watched paths that it returns `false` for.
++    #[must_use]
++    pub fn accepts(&self, path: &Path) -> bool {
++        (self.0)(path)
++    }
++
++    /// Returns whether a recursive watch of `root` enters the directory that contains `relative`,
++    /// for the backends that get events for the whole tree.
++    #[cfg(any(
++        test,
++        target_os = "windows",
++        all(target_os = "macos", not(feature = "macos_kqueue"))
++    ))]
++    pub(crate) fn accepts_parents(&self, root: &Path, relative: &Path) -> bool {
++        let mut path = root.to_path_buf();
++        relative
++            .parent()
++            .into_iter()
++            .flat_map(Path::components)
++            .all(|name| {
++                path.push(name);
++                self.accepts(&path)
++            })
++    }
++}
++
++impl fmt::Debug for DirectoryFilter {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        f.debug_struct("DirectoryFilter").finish_non_exhaustive()
++    }
++}
++
++/// A filter is only equal to its clones.
++impl PartialEq for DirectoryFilter {
++    fn eq(&self, other: &Self) -> bool {
++        Arc::ptr_eq(&self.0, &other.0)
++    }
++}
++
++impl Eq for DirectoryFilter {}
++
++impl Hash for DirectoryFilter {
++    fn hash<H: Hasher>(&self, state: &mut H) {
++        Arc::as_ptr(&self.0).cast::<()>().hash(state);
++    }
++}
++
++// Without these, `Config` would lose both traits, which would be a breaking change.
++impl UnwindSafe for DirectoryFilter {}
++impl RefUnwindSafe for DirectoryFilter {}
++
+ /// Single watch backend configuration
+ ///
+ /// This contains some settings that may relate to only one specific backend,
+@@ -464,6 +577,59 @@ fn config_default_event_kinds_excludes_close_nowrite() {
+     }
+ 
+     #[test]
++    fn a_config_with_a_filter_is_equal_to_its_clones() {
++        fn hash(config: &Config) -> u64 {
++            let mut hasher = std::hash::DefaultHasher::new();
++            config.hash(&mut hasher);
++            hasher.finish()
++        }
++        let with_filter =
++            || Config::default().with_directory_filter(DirectoryFilter::new(|_| true));
++
++        let config = with_filter();
++        assert_eq!(config, config.clone());
++        assert_eq!(hash(&config), hash(&config.clone()));
++        assert_ne!(config, with_filter());
++        assert_ne!(config, Config::default());
++    }
++
++    #[test]
++    fn a_filter_is_asked_about_each_directory_until_it_leaves_one_out() {
++        let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
++        let filter = DirectoryFilter::new({
++            let asked = asked.clone();
++            move |path| {
++                asked.lock().unwrap().push(path.to_path_buf());
++                !path.ends_with("target")
++            }
++        });
++        let root = Path::new("root").join("target");
++        let check = |relative: &[&str], accepts, directories: &[&[&str]]| {
++            let relative: PathBuf = relative.iter().collect();
++            assert_eq!(filter.accepts_parents(&root, &relative), accepts);
++            let directories: Vec<_> = directories
++                .iter()
++                .map(|names| root.join(names.iter().collect::<PathBuf>()))
++                .collect();
++            assert_eq!(std::mem::take(&mut *asked.lock().unwrap()), directories);
++        };
++        check(&[], true, &[]);
++        check(&["target"], true, &[]);
++        check(&["a", "b", "file"], true, &[&["a"], &["a", "b"]]);
++        check(
++            &["a", "target", "b", "file"],
++            false,
++            &[&["a"], &["a", "target"]],
++        );
++    }
++
++    #[test]
++    fn config_is_unwind_safe() {
++        fn check<T: Send + Sync + UnwindSafe + RefUnwindSafe>() {}
++        check::<Config>();
++    }
++
++    #[test]
+     fn config_with_event_kinds() {
+         let mask = EventKindMask::CREATE | EventKindMask::REMOVE;
+         let config = Config::default().with_event_kinds(mask);
+diff --git a/notify/src/fsevent.rs b/notify/src/fsevent.rs
+index 3343a4ae0a..0cfba8ec11 100644
+--- a/notify/src/fsevent.rs
++++ b/notify/src/fsevent.rs
+@@ -35,8 +35,8 @@
+ 
+ use crate::paths::{absolute_path, reported_path};
+ use crate::{
+-    Config, Error, ErrorKind, EventHandler, EventKindMask, RecursiveMode, Result, Sender,
+-    WatchedPath, Watcher, unbounded,
++    Config, DirectoryFilter, Error, ErrorKind, EventHandler, EventKindMask, RecursiveMode, Result,
++    Sender, WatchedPath, Watcher, unbounded,
+ };
+ use crate::{PathOp, event::*};
+ use objc2_core_foundation as cf;
+@@ -103,6 +103,7 @@ pub struct FsEventWatcher {
+     // Mirrors `watches` for subtree lookups; paths sort by component.
+     watch_paths: BTreeSet<PathBuf>,
+     event_kinds: EventKindMask,
++    directory_filter: Option<DirectoryFilter>,
+     // Kept across stream replacements and dropped after the final stream is released.
+     path_reservation: FseventsPathReservation,
+ }
+@@ -121,6 +122,8 @@ struct WatchInfo {
+ struct WatchInfo {
+     is_recursive: bool,
+     reported_path: PathBuf,
++    // The path that the user asked for, for the filter. Events have the canonical path instead.
++    absolute_path: PathBuf,
+     user_data: Option<u64>,
+     // Exclusive lower bound for events at this path and its direct children.
+     since: fs::FSEventStreamEventId,
+@@ -433,6 +436,7 @@ struct StreamContextInfo {
+     event_handler: Arc<Mutex<dyn EventHandler>>,
+     recursive_info: Arc<Mutex<HashMap<PathBuf, WatchInfo>>>,
+     event_kinds: EventKindMask,
++    directory_filter: Option<DirectoryFilter>,
+     stop_flag: Arc<AtomicBool>,
+ }
+ 
+@@ -456,6 +460,7 @@ fn from_event_handler(
+         event_handler: Arc<Mutex<dyn EventHandler>>,
+         event_kinds: EventKindMask,
+         latency: cf::CFTimeInterval,
++        directory_filter: Option<DirectoryFilter>,
+     ) -> Result<Self> {
+         Ok(FsEventWatcher {
+             since_when: None,
+@@ -468,6 +473,7 @@ fn from_event_handler(
+             watches: HashMap::new(),
+             watch_paths: BTreeSet::new(),
+             event_kinds,
++            directory_filter,
+             path_reservation: FseventsPathReservation::new(&ACTIVE_FSEVENTS_PATHS),
+         })
+     }
+@@ -841,6 +847,7 @@ fn watch_entry(
+             info: WatchInfo {
+                 is_recursive,
+                 reported_path: path.to_path_buf(),
++                absolute_path: absolute_path(path)?,
+                 user_data: config.user_data(),
+                 since,
+                 deep_since,
+@@ -953,6 +960,7 @@ fn run(&mut self) -> Result<()> {
+             event_handler: self.event_handler.clone(),
+             recursive_info: recursive_info.clone(),
+             event_kinds: self.event_kinds,
++            directory_filter: self.directory_filter.clone(),
+             stop_flag: stop_flag.clone(),
+         }));
+ 
+@@ -1355,8 +1363,20 @@ unsafe fn callback_impl(
+         // Most FSEvents flags produce one Event; move the reported path in that case.
+         let mut event_path = Some(reported_path(watch_path, &watch_info.reported_path, path));
+         let user_data = watch_info.user_data;
++        // A rescan can concern a watch below a directory that is left out.
++        let filtered = info
++            .directory_filter
++            .as_ref()
++            .filter(|_| !flag.contains(StreamFlags::MUST_SCAN_SUBDIRS))
++            .zip(path.strip_prefix(watch_path).ok())
++            .map(|(filter, relative)| (filter, watch_info.absolute_path.clone(), relative));
+         // Do not hold the watch information lock while invoking user code.
+         drop(recursive_info);
++        if let Some((filter, root, relative)) = filtered
++            && !filter.accepts_parents(&root, relative)
++        {
++            continue;
++        }
+         let single_translated_event = translated_count == 1;
+ 
+         log::trace!("FSEvent: path = `{}`, flag = {:?}", path.display(), flag);
+@@ -1401,6 +1421,7 @@ fn new<F: EventHandler>(event_handler: F, config: Config) -> Result<Self> {
+             Arc::new(Mutex::new(event_handler)),
+             config.event_kinds(),
+             config.fsevent_latency().as_secs_f64(),
++            config.directory_filter().cloned(),
+         )
+     }
+ 
+@@ -1517,6 +1538,7 @@ fn watch_info(is_recursive: bool) -> WatchInfo {
+         WatchInfo {
+             is_recursive,
+             reported_path: PathBuf::from("/reported"),
++            absolute_path: PathBuf::from("/reported"),
+             user_data: None,
+             since: 0,
+             deep_since: 0,
+@@ -2506,6 +2528,15 @@ fn run_callback_with_ids(
+         recursive_info: HashMap<PathBuf, WatchInfo>,
+         events: &[(&[u8], u32, fs::FSEventStreamEventId)],
+     ) -> Vec<crate::Result<Event>> {
++        run_callback_with_filter(recursive_info, events, None)
++    }
++
++    /// [`run_callback_with_ids`] for a watcher with a filter.
++    fn run_callback_with_filter(
++        recursive_info: HashMap<PathBuf, WatchInfo>,
++        events: &[(&[u8], u32, fs::FSEventStreamEventId)],
++        directory_filter: Option<DirectoryFilter>,
++    ) -> Vec<crate::Result<Event>> {
+         use std::ffi::CString;
+         use std::ptr;
+ 
+@@ -2516,6 +2547,7 @@ fn run_callback_with_filter(
+             event_handler,
+             recursive_info: Arc::new(Mutex::new(recursive_info)),
+             event_kinds: EventKindMask::ALL,
++            directory_filter,
+             stop_flag: Arc::default(),
+         });
+         let context_ptr = Box::into_raw(context) as *mut libc::c_void;
+@@ -2556,6 +2588,50 @@ fn run_callback_with_filter(
+     }
+ 
+     #[test]
++    fn events_below_a_directory_that_the_filter_leaves_out_are_dropped() {
++        // The filter gets the path that was asked for, here through a link to `/private/tmp`.
++        let filter = DirectoryFilter::new(|path| {
++            assert!(path.starts_with("/tmp"), "{path:?}");
++            !path.ends_with("target")
++        });
++        let watch = |path: &str, is_recursive| WatchInfo {
++            reported_path: PathBuf::from(path),
++            absolute_path: PathBuf::from(path),
++            ..watch_info(is_recursive)
++        };
++        let recursive_info = HashMap::from([
++            ("/private/tmp/target".into(), watch("/tmp/target", true)),
++            (
++                "/private/tmp/target/target/kept".into(),
++                watch("/tmp/target/target/kept", true),
++            ),
++        ]);
++        let created = (StreamFlags::ITEM_CREATED | StreamFlags::IS_FILE).bits();
++        let rescan = StreamFlags::MUST_SCAN_SUBDIRS.bits();
++        for (path, flags, is_reported) in [
++            ("/private/tmp/target/file", created, true),
++            ("/private/tmp/target/a/b/file", created, true),
++            ("/private/tmp/target/target", created, true),
++            ("/private/tmp/target/target/file", created, false),
++            ("/private/tmp/target/a/target/b/file", created, false),
++            ("/private/tmp/target/target/kept/a/file", created, true),
++            (
++                "/private/tmp/target/target/kept/target/file",
++                created,
++                false,
++            ),
++            ("/private/tmp/target/target/x", rescan, true),
++        ] {
++            let events = run_callback_with_filter(
++                recursive_info.clone(),
++                &[(path.as_bytes(), flags, 1)],
++                Some(filter.clone()),
++            );
++            assert_eq!(!events.is_empty(), is_reported, "{path}: {events:?}");
++        }
++    }
++
++    #[test]
+     fn callback_impl_delivers_rescan_for_ancestor_recovery_paths() {
+         let mut recursive_info = HashMap::new();
+         recursive_info.insert(
+@@ -4033,6 +4109,7 @@ unsafe extern "C-unwind" fn perform(info: *mut libc::c_void) {
+             event_handler,
+             recursive_info: Arc::default(),
+             event_kinds: EventKindMask::ALL,
++            directory_filter: None,
+             stop_flag: handle.stop_flag.clone(),
+         });
+         // The source owns its context and is released along with the runloop.
+diff --git a/notify/src/inotify.rs b/notify/src/inotify.rs
+index d801711c46..cc13628248 100644
+--- a/notify/src/inotify.rs
++++ b/notify/src/inotify.rs
+@@ -6,8 +6,8 @@
+ 
+ use super::event::*;
+ use super::{
+-    Config, Error, ErrorKind, EventHandler, PathOp, RecursiveMode, Result, UpdatePathsError,
+-    WatchPathConfig, WatchedPath, Watcher,
++    Config, DirectoryFilter, Error, ErrorKind, EventHandler, PathOp, RecursiveMode, Result,
++    UpdatePathsError, WatchPathConfig, WatchedPath, Watcher,
+ };
+ use crate::paths::{WatchPath, absolute_path, reported_path};
+ use crate::walk::{
+@@ -136,6 +136,7 @@ struct EventLoop {
+     /// than the walk, which can have missed what the event moved.
+     has_older_events: bool,
+     follow_links: bool,
++    directory_filter: Option<DirectoryFilter>,
+     event_kind_mask: EventKindMask,
+ }
+ 
+@@ -404,6 +405,8 @@ enum Walked {
+     Directory(WatchPath),
+     /// Anything else, found only by a walk that reports files.
+     File(WatchPath),
++    /// A directory below the start of the walk that the filter leaves out.
++    LeftOut(WatchPath),
+ }
+ 
+ /// Whether the watches at `path` are about to be removed, because another entry was there before.
+@@ -503,6 +506,7 @@ pub fn new(
+             unwalked_rename: None,
+             has_older_events: false,
+             follow_links: config.follow_symlinks(),
++            directory_filter: config.directory_filter().cloned(),
+             event_kind_mask: config.event_kinds(),
+         };
+         Ok(event_loop)
+@@ -1268,9 +1272,7 @@ fn add_watch(
+                     // before removal so we can rebuild that inherited coverage below.
+                     let inherited_recursive_root =
+                         if !requested_is_recursive && path_is_dir && watch.metadata.is_recursive {
+-                            recursive_user_watch_ancestor(&path.absolute, |ancestor| {
+-                                self.watches.get(ancestor).map(|watch| &watch.metadata)
+-                            })
++                            self.covering_watch(&path.absolute)
+                         } else {
+                             None
+                         };
+@@ -1300,11 +1302,13 @@ fn add_watch(
+         }
+ 
+         let barriers = self.walk_barriers.clone();
++        let filter = self.directory_filter.clone();
+         let entries = walk_dirs(
+             path.absolute.clone(),
+             path.clone(),
+             self.follow_links,
+             &barriers,
++            filter.as_ref(),
+             Vec::new(),
+             None,
+             /*report_files*/ false,
+@@ -1320,14 +1324,33 @@ fn add_watch(
+         )
+     }
+ 
++    /// Returns the recursive user watch above the directory at `path` that also watches `path`.
++    ///
++    /// It does when it watches the parent, as for a new entry, and the filter accepts `path`.
++    fn covering_watch(&self, path: &Path) -> Option<WatchPath> {
++        self.watches
++            .get(path.parent()?)
++            .filter(|parent| parent.metadata.is_recursive)?;
++        if let Some(filter) = &self.directory_filter
++            && !filter.accepts(path)
++        {
++            return None;
++        }
++        recursive_user_watch_ancestor(path, |ancestor| {
++            self.watches.get(ancestor).map(|watch| &watch.metadata)
++        })
++    }
++
+     /// Watches the directories at and below `path` for `root`, the recursive user watch above it.
+     fn add_inherited_watches(&mut self, path: PathBuf, root: WatchPath) -> Result<()> {
+         let barriers = self.walk_barriers.clone();
++        let filter = self.directory_filter.clone();
+         let entries = walk_dirs(
+             path.clone(),
+             root.clone(),
+             self.follow_links,
+             &barriers,
++            filter.as_ref(),
+             walked_ancestors(&path, &self.watches),
+             None,
+             /*report_files*/ false,
+@@ -1345,6 +1368,7 @@ fn add_discovered_dir(
+         report_created: bool,
+     ) -> Result<()> {
+         let barriers = self.walk_barriers.clone();
++        let filter = self.directory_filter.clone();
+         // The walk starts below the recursive watch that covers `path`. A link back to a directory
+         // above `path` is a loop, as it is in a walk of the whole watch.
+         let entries = walk_dirs(
+@@ -1352,6 +1376,7 @@ fn add_discovered_dir(
+             path.clone(),
+             self.follow_links,
+             &barriers,
++            filter.as_ref(),
+             walked_ancestors(&path.absolute, &self.watches),
+             Some(listings),
+             report_created,
+@@ -1385,6 +1410,13 @@ fn add_watches_for_paths<I>(
+             }
+             let mut created_path = None;
+             let path = match path {
++                Ok(Walked::LeftOut(path)) => {
++                    if report_created {
++                        let path = roots.entry(path.absolute, None);
++                        self.report_found(CreateKind::Folder, path);
++                    }
++                    continue;
++                }
+                 Ok(Walked::File(path)) => {
+                     // The entry of a directory that also has a watch of its own is reported here
+                     // too, because the directory reports its creation.
+@@ -1619,18 +1651,7 @@ fn unwatch(&mut self, path: PathBuf) -> Result<()> {
+                 && self.follow_links
+                 && metadata(&path).is_ok_and(|metadata| metadata.is_dir())
+         };
+-        // A recursive watch covers `path` when it watches the parent, as it does for a new entry.
+-        let root = path
+-            .parent()
+-            .filter(|_| is_entered)
+-            .and_then(|parent| self.watches.get(parent))
+-            .filter(|parent| parent.metadata.is_recursive)
+-            .and_then(|_| {
+-                recursive_user_watch_ancestor(&path, |ancestor| {
+-                    self.watches.get(ancestor).map(|watch| &watch.metadata)
+-                })
+-            });
+-        let Some(root) = root else {
++        let Some(root) = is_entered.then(|| self.covering_watch(&path)).flatten() else {
+             return self.remove_watch(path, false);
+         };
+         if !is_walked {
+@@ -1732,6 +1753,10 @@ fn move_watches(
+                 && !watch.metadata.is_user_watch
+                 && self.paths[&watch.watch_descriptor].len() == 1
+         };
++        // The filter can give another answer for any new path, also for one that has no watch yet.
++        if self.directory_filter.is_some() {
++            return None;
++        }
+         let parent = self.watches.get(to.parent()?)?;
+         if !self.watches.get(from)?.is_dir || !parent.metadata.is_recursive {
+             return None;
+@@ -2033,16 +2058,19 @@ fn list_entries(
+ /// Yields the directories to watch below `from`, and the errors that hid part of the tree.
+ ///
+ /// Each directory is named the way `root` was asked for, and `barriers` are the paths the walk
+-/// must not descend into. Dropping the walk's errors would leave whole subtrees unwatched with
+-/// nothing to notice, the same silence a failed watch used to cause. `above` contains the
+-/// directories above `from` that a walk of the recursive watch passed through to reach `from`.
++/// must not descend into. It does not descend into the directories that `filter` leaves out either.
++/// Dropping the walk's errors would leave whole subtrees unwatched with nothing to notice, the same
++/// silence a failed watch used to cause. `above` contains the directories above `from` that a walk
++/// of the recursive watch passed through to reach `from`.
+ /// With `report_files`, the walk also yields everything else that it finds below `from`, provided
+ /// that `listings` keeps files.
++#[expect(clippy::too_many_arguments)]
+ fn walk_dirs(
+     from: PathBuf,
+     root: WatchPath,
+     follow_links: bool,
+     barriers: &HashSet<PathBuf>,
++    filter: Option<&DirectoryFilter>,
+     above: Vec<PathBuf>,
+     mut listings: Option<&mut Listings>,
+     report_files: bool,
+@@ -2069,8 +2097,10 @@ enum Step {
+                     if barriers.contains(&path.absolute) {
+                         continue;
+                     }
+-                    // Recheck descendant types after enumeration. The root that a user asked
+-                    // for is always followed; a root below a recursive watch is one of its entries.
++                    // The root that a user asked for is always followed, and never left out. A root
++                    // below a recursive watch is one of its entries.
++                    let is_requested = ancestors.is_empty() && above.is_empty();
++                    // Recheck descendant types after enumeration.
+                     let mut metadata = match symlink_metadata(&path.absolute) {
+                         Ok(metadata) => metadata,
+                         Err(err) => {
+@@ -2081,7 +2111,7 @@ enum Step {
+                         }
+                     };
+                     let is_symlink = metadata.file_type().is_symlink();
+-                    if is_symlink && (follow_links || (ancestors.is_empty() && above.is_empty())) {
++                    if is_symlink && (follow_links || is_requested) {
+                         metadata = match std::fs::metadata(&path.absolute) {
+                             Ok(metadata) => metadata,
+                             // A dangling link is an entry like any other.
+@@ -2108,6 +2138,13 @@ enum Step {
+                         }
+                         continue;
+                     }
++                    if !is_requested && filter.is_some_and(|filter| !filter.accepts(&path.absolute))
++                    {
++                        if !ancestors.is_empty() {
++                            return Some(Ok(Walked::LeftOut(path)));
++                        }
++                        continue;
++                    }
+                     let identity = (metadata.dev(), metadata.ino());
+                     // A bind mount can share an ancestor's inode without forming a symlink loop.
+                     if is_symlink
+@@ -2423,6 +2460,124 @@ fn unwatch_mixed_descriptors_keeps_outside_aliases_live() {
+         assert!(event_loop.paths.is_empty());
+     }
+ 
++    /// A tree with `src` and `target/debug`, and an event loop that leaves out every `target`.
++    fn tree_with_a_directory_left_out() -> (
++        tempfile::TempDir,
++        PathBuf,
++        EventLoop,
++        mpsc::Receiver<crate::Result<Event>>,
++    ) {
++        let tmpdir = tempfile::tempdir().unwrap();
++        let root = tmpdir.path().join("root");
++        std::fs::create_dir_all(root.join("target/debug")).unwrap();
++        std::fs::create_dir(root.join("src")).unwrap();
++        let (tx, rx) = mpsc::channel();
++        let filter = crate::DirectoryFilter::new(|path| !path.ends_with("target"));
++        let config = Config::default().with_directory_filter(filter);
++        let inotify = super::inotify_sys::Inotify::init().unwrap();
++        let event_loop = EventLoop::new(inotify, Box::new(tx), &config).unwrap();
++        (tmpdir, root, event_loop, rx)
++    }
++
++    fn watched(event_loop: &EventLoop) -> Vec<&Path> {
++        event_loop
++            .watch_paths
++            .iter()
++            .map(PathBuf::as_path)
++            .collect()
++    }
++
++    #[test]
++    fn a_directory_left_out_is_reported_but_not_what_is_below_it() {
++        let (_tmpdir, root, mut event_loop, rx) = tree_with_a_directory_left_out();
++        watch(&mut event_loop, &root, recursive_watch());
++        assert_eq!(watched(&event_loop), [&root, &root.join("src")]);
++
++        // One appears on its own, and the walk of a new directory finds another.
++        std::fs::create_dir_all(root.join("src/target/below")).unwrap();
++        std::fs::create_dir_all(root.join("new/target/below")).unwrap();
++        std::fs::write(root.join("target/debug/file"), "").unwrap();
++        let created: Vec<_> = drain_events(&mut event_loop, &rx)
++            .into_iter()
++            .filter(|event| event.kind.is_create())
++            .flat_map(|event| event.paths)
++            .collect();
++        for path in ["src/target", "new/target"] {
++            assert!(created.contains(&root.join(path)), "{created:?}");
++        }
++        assert!(
++            !created.iter().any(|path| path.ends_with("below")),
++            "{created:?}"
++        );
++        assert_eq!(
++            watched(&event_loop),
++            [&root, &root.join("new"), &root.join("src")]
++        );
++    }
++
++    #[test]
++    fn a_renamed_directory_is_watched_when_the_filter_accepts_its_new_name() {
++        let (_tmpdir, root, mut event_loop, rx) = tree_with_a_directory_left_out();
++        watch(&mut event_loop, &root, recursive_watch());
++
++        std::fs::rename(root.join("target"), root.join("kept")).unwrap();
++        std::fs::rename(root.join("src"), root.join("target")).unwrap();
++        drain_events(&mut event_loop, &rx);
++        assert_eq!(
++            watched(&event_loop),
++            [&root, &root.join("kept"), &root.join("kept/debug")]
++        );
++    }
++
++    #[test]
++    fn a_watched_directory_is_never_left_out() {
++        let (_tmpdir, root, mut event_loop, _rx) = tree_with_a_directory_left_out();
++        let target = root.join("target");
++        watch(&mut event_loop, &target, recursive_watch());
++        assert_eq!(watched(&event_loop), [&target, &target.join("debug")]);
++    }
++
++    #[test]
++    fn a_directory_left_out_is_watched_only_while_the_user_watches_it() {
++        for config in [recursive_watch(), non_recursive_watch()] {
++            for path in ["target", "target/debug"] {
++                let (_tmpdir, root, mut event_loop, _rx) = tree_with_a_directory_left_out();
++                let path = root.join(path);
++                watch(&mut event_loop, &root, recursive_watch());
++                watch(&mut event_loop, &path, config.clone());
++                assert!(event_loop.watches.contains_key(&path));
++
++                event_loop.unwatch(path).unwrap();
++                assert_eq!(watched(&event_loop), [&root, &root.join("src")]);
++            }
++        }
++    }
++
++    #[test]
++    fn a_directory_left_out_can_change_to_a_non_recursive_watch() {
++        for path in ["target", "target/debug"] {
++            let (_tmpdir, root, mut event_loop, _rx) = tree_with_a_directory_left_out();
++            let path = root.join(path);
++            std::fs::create_dir(path.join("below")).unwrap();
++            watch(&mut event_loop, &root, recursive_watch());
++            watch(&mut event_loop, &path, recursive_watch());
++            watch(&mut event_loop, &path, non_recursive_watch());
++
++            assert_eq!(watched(&event_loop), [&root, &root.join("src"), &path]);
++            assert!(!event_loop.watches[&path].metadata.is_recursive);
++        }
++    }
++
++    #[test]
++    fn a_link_that_the_filter_leaves_out_is_not_followed_or_reported_as_a_loop() {
++        let (_tmpdir, root, mut event_loop, rx) = tree_with_a_directory_left_out();
++        std::os::unix::fs::symlink(&root, root.join("src/target")).unwrap();
++        watch(&mut event_loop, &root, recursive_watch());
++
++        assert_eq!(watched(&event_loop), [&root, &root.join("src")]);
++        assert!(rx.try_iter().all(|event| event.is_ok()));
++    }
++
+     #[test]
+     fn walk_errors_use_the_same_owners_as_watches() {
+         let tmp = tempfile::tempdir().unwrap();
+@@ -2973,6 +3128,7 @@ fn recursive_walk_reports_loops_without_skipping_directory_aliases() {
+             WatchPath::from_parts(root, reported.clone(), None),
+             true,
+             &barriers,
++            None,
+             Vec::new(),
+             None,
+             false,
+@@ -3081,6 +3237,7 @@ fn recursive_walk_visits_directory_aliases_under_a_parent_link() {
+             WatchPath::from_parts(root, reported.clone(), None),
+             true,
+             &barriers,
++            None,
+             Vec::new(),
+             None,
+             false,
+@@ -3127,6 +3284,7 @@ fn recursive_walk_honors_follow_symlinks_after_directory_replacement() {
+                 WatchPath::new(&root, None).unwrap(),
+                 follow_links,
+                 &barriers,
++                None,
+                 Vec::new(),
+                 None,
+                 false,
+@@ -3727,7 +3885,7 @@ fn directory(entry: Walked) -> WatchPath {
+     fn directory(entry: Walked) -> WatchPath {
+         match entry {
+             Walked::Directory(path) => path,
+-            Walked::File(path) => panic!("found a file: {path:?}"),
++            Walked::File(path) | Walked::LeftOut(path) => panic!("not a directory: {path:?}"),
+         }
+     }
+ 
+diff --git a/notify/src/kqueue.rs b/notify/src/kqueue.rs
+index 4766cf14ec..b52b2aa389 100644
+--- a/notify/src/kqueue.rs
++++ b/notify/src/kqueue.rs
+@@ -6,8 +6,8 @@
+ 
+ use super::event::*;
+ use super::{
+-    Config, Error, ErrorKind, EventHandler, EventKindMask, RecursiveMode, Result, WatchedPath,
+-    Watcher,
++    Config, DirectoryFilter, Error, ErrorKind, EventHandler, EventKindMask, RecursiveMode, Result,
++    WatchedPath, Watcher,
+ };
+ use crate::paths::{WatchPath, absolute_path, reported_path};
+ use crate::walk::{
+@@ -20,7 +20,7 @@
+ use crate::{Receiver, Sender, unbounded};
+ use kqueue::{EventData, EventFilter, FilterFlag, Ident};
+ use std::collections::{BTreeSet, HashMap, HashSet};
+-use std::fs::metadata;
++use std::fs::{metadata, symlink_metadata};
+ use std::io;
+ use std::os::unix::fs::MetadataExt;
+ use std::os::unix::io::AsRawFd;
+@@ -50,6 +50,7 @@ struct EventLoop {
+     /// without scanning every watch.
+     watch_paths: BTreeSet<PathBuf>,
+     follow_symlinks: bool,
++    directory_filter: Option<DirectoryFilter>,
+     event_kinds: EventKindMask,
+ }
+ 
+@@ -97,8 +98,7 @@ pub fn new(
+     pub fn new(
+         kqueue: kqueue::Watcher,
+         event_handler: Box<dyn EventHandler>,
+-        follow_symlinks: bool,
+-        event_kinds: EventKindMask,
++        config: &Config,
+     ) -> Result<Self> {
+         let (event_loop_tx, event_loop_rx) = unbounded::<EventLoopMsg>();
+         let poll = mio::Poll::new()?;
+@@ -120,8 +120,9 @@ pub fn new(
+             event_handler,
+             watches: HashMap::new(),
+             watch_paths: BTreeSet::new(),
+-            follow_symlinks,
+-            event_kinds,
++            follow_symlinks: config.follow_symlinks(),
++            directory_filter: config.directory_filter().cloned(),
++            event_kinds: config.event_kinds(),
+         };
+         Ok(event_loop)
+     }
+@@ -230,6 +231,18 @@ fn handle_kqueue(&mut self) {
+                 } => {
+                     let path = PathBuf::from(path);
+                     let watch = self.watches.get(&path);
++                    // What changes in a directory that is left out changes the directory too.
++                    if matches!(
++                        data,
++                        kqueue::Vnode::Write
++                            | kqueue::Vnode::Extend
++                            | kqueue::Vnode::Truncate
++                            | kqueue::Vnode::Link
++                    ) && watch.is_some_and(|watch| !watch.is_recursive && !watch.is_user_watch)
++                        && self.leaves_out(&path)
++                    {
++                        continue;
++                    }
+                     let event_path = watch
+                         .map(|watch| watch.reported_path.clone())
+                         .unwrap_or_else(|| path.clone());
+@@ -559,9 +572,7 @@ fn add_watch_entries(
+                 // before removal so we can rebuild that inherited coverage below.
+                 let inherited_recursive_root =
+                     if !requested_is_recursive && path_is_dir && watch.is_recursive {
+-                        recursive_user_watch_ancestor(&path.absolute, |ancestor| {
+-                            self.watches.get(ancestor)
+-                        })
++                        self.covering_watch(&path.absolute)
+                     } else {
+                         None
+                     };
+@@ -593,6 +604,30 @@ fn add_watch_entries(
+         Ok(self.watches.len() > watch_count)
+     }
+ 
++    /// Returns the recursive user watch above `path` that also watches `path`.
++    ///
++    /// It does when its walk entered the parent, as it does for a new entry.
++    fn covering_watch(&self, path: &Path) -> Option<WatchPath> {
++        self.watches
++            .get(path.parent()?)
++            .filter(|parent| parent.is_recursive)?;
++        recursive_user_watch_ancestor(path, |ancestor| self.watches.get(ancestor))
++    }
++
++    /// Whether `path` is a directory that a recursive watch above it does not enter, because of the
++    /// filter. Its own watch reports when it is removed or renamed.
++    fn leaves_out(&self, path: &Path) -> bool {
++        let Some(filter) = &self.directory_filter else {
++            return false;
++        };
++        let metadata = if self.follow_symlinks {
++            metadata(path)
++        } else {
++            symlink_metadata(path)
++        };
++        metadata.is_ok_and(|metadata| metadata.is_dir()) && !filter.accepts(path)
++    }
++
+     fn add_recursive_watch(
+         &mut self,
+         root: WatchPath,
+@@ -614,7 +649,8 @@ fn add_recursive_watch(
+         Ok(())
+     }
+ 
+-    /// Add one walk entry, returning whether to skip its directory after a failed registration.
++    /// Add one walk entry, returning whether to skip its directory, because the filter leaves it out
++    /// or after a failed registration.
+     fn add_walk_entry(
+         &mut self,
+         entry: walkdir::Result<walkdir::DirEntry>,
+@@ -622,18 +658,40 @@ fn add_walk_entry(
+         is_user_watch: bool,
+         errors: &mut WatchErrors,
+     ) -> Result<bool> {
+-        let (depth, absolute, result, is_dir) = match entry {
++        // The path that a user asked for is never left out.
++        let leaves_out = |path: &Path, depth| {
++            !(is_user_watch && depth == 0)
++                && self
++                    .directory_filter
++                    .as_ref()
++                    .is_some_and(|filter| !filter.accepts(path))
++        };
++        // The walk fails on a link that loops before the filter can leave it out. It has not entered
++        // the link, so skipping a directory now would skip the one that contains the link.
++        let entry = match entry {
++            Err(err)
++                if err.loop_ancestor().is_some()
++                    && err.path().is_some_and(|path| leaves_out(path, err.depth())) =>
++            {
++                Ok((err.depth(), false, true, err.path().unwrap().to_path_buf()))
++            }
++            Err(err) => Err(err),
+             Ok(entry) => {
+-                let depth = entry.depth();
+                 let is_dir = entry.file_type().is_dir();
+-                let absolute = entry.into_path();
++                let is_left_out = is_dir && leaves_out(entry.path(), entry.depth());
++                Ok((entry.depth(), is_dir, is_left_out, entry.into_path()))
++            }
++        };
++        let (depth, absolute, result, skip_directory) = match entry {
++            Ok((depth, is_dir, is_left_out, absolute)) => {
+                 let path = roots.entry(absolute.clone(), self.watches.get(&absolute));
+                 // The watch records whether the walk enters the path: a directory, a link that
+                 // the walk follows, or the path that a user asked for. Later decisions rely on
+                 // the record, because the path can become unreadable.
+-                let is_entered = is_dir || (is_user_watch && depth == 0);
++                let is_entered = (is_dir && !is_left_out) || (is_user_watch && depth == 0);
+                 let result = self.add_single_watch(path, is_entered, is_user_watch && depth == 0);
+-                (depth, Some(absolute), result, is_dir)
++                let skip_directory = is_dir && (is_left_out || result.is_err());
++                (depth, Some(absolute), result, skip_directory)
+             }
+             Err(err) => {
+                 let depth = err.depth();
+@@ -654,7 +712,6 @@ fn add_walk_entry(
+                 (depth, absolute, Err(error), false)
+             }
+         };
+-        let skip_directory = is_dir && result.is_err();
+         if let Err(err) = result {
+             // WalkDir can yield the root and then a depth-zero error from reading it.
+             errors.handle(err, absolute.as_deref(), is_user_watch && depth == 0)?;
+@@ -740,16 +797,7 @@ fn unwatch(&mut self, path: PathBuf) -> Result<()> {
+             // A watch that a recursive walk added is part of the recursive watch above it.
+             return Err(Error::watch_not_found().add_path(path));
+         }
+-        // A recursive watch covers `path` when its walk entered the parent, as it does for a new
+-        // entry.
+-        let root = path
+-            .parent()
+-            .and_then(|parent| self.watches.get(parent))
+-            .filter(|parent| parent.is_recursive)
+-            .and_then(|_| {
+-                recursive_user_watch_ancestor(&path, |ancestor| self.watches.get(ancestor))
+-            });
+-        let Some(root) = root else {
++        let Some(root) = self.covering_watch(&path) else {
+             return self.remove_watch(path, false);
+         };
+         let path = walked_path(&path);
+@@ -757,15 +805,14 @@ fn unwatch(&mut self, path: PathBuf) -> Result<()> {
+         let is_link =
+             |path: &PathBuf| std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_symlink());
+         let (owned, _) = watch_removal_paths(false, self.descendants(&path));
+-        if !self.follow_symlinks {
+-            // The walk of the recursive watch watches a link but does not enter it.
+-            if is_link(&path) {
+-                self.remove_descendants(&path, false)?;
+-                if let Some(watch) = self.watches.get_mut(&path) {
+-                    watch.is_recursive = false;
+-                }
++        if (!self.follow_symlinks && is_link(&path)) || self.leaves_out(&path) {
++            // The walk of the recursive watch watches a link that it does not follow, and a
++            // directory that the filter leaves out, but does not enter them.
++            self.remove_descendants(&path, false)?;
++            if let Some(watch) = self.watches.get_mut(&path) {
++                watch.is_recursive = false;
+             }
+-        } else {
++        } else if self.follow_symlinks {
+             // The walk of `path` followed the links to the directories above it. To the walk of
+             // the recursive watch, which passes through those directories, such a link is a loop.
+             let above: Vec<_> = path
+@@ -871,13 +918,9 @@ fn map_kqueue_io_error(error: io::Error) -> Error {
+ }
+ 
+ impl KqueueWatcher {
+-    fn from_event_handler(
+-        event_handler: Box<dyn EventHandler>,
+-        follow_symlinks: bool,
+-        event_kinds: EventKindMask,
+-    ) -> Result<Self> {
++    fn from_event_handler(event_handler: Box<dyn EventHandler>, config: &Config) -> Result<Self> {
+         let kqueue = kqueue::Watcher::new()?;
+-        let event_loop = EventLoop::new(kqueue, event_handler, follow_symlinks, event_kinds)?;
++        let event_loop = EventLoop::new(kqueue, event_handler, config)?;
+         let channel = event_loop.event_loop_tx.clone();
+         let waker = event_loop.event_loop_waker.clone();
+         event_loop.run()?;
+@@ -923,11 +966,7 @@ impl Watcher for KqueueWatcher {
+ impl Watcher for KqueueWatcher {
+     /// Create a new watcher.
+     fn new<F: EventHandler>(event_handler: F, config: Config) -> Result<Self> {
+-        Self::from_event_handler(
+-            Box::new(event_handler),
+-            config.follow_symlinks(),
+-            config.event_kinds(),
+-        )
++        Self::from_event_handler(Box::new(event_handler), &config)
+     }
+ 
+     fn watch(&mut self, path: &Path, recursive_mode: RecursiveMode) -> Result<()> {
+@@ -977,23 +1016,196 @@ fn test_event_loop() -> std::result::Result<EventLoop, Box<dyn std::error::Error
+         Ok(EventLoop::new(
+             kqueue,
+             Box::new(|_| {}),
+-            false,
+-            EventKindMask::ALL,
++            &Config::default()
++                .with_follow_symlinks(false)
++                .with_event_kinds(EventKindMask::ALL),
+         )?)
+     }
+ 
+     fn recording_event_loop() -> (EventLoop, std::sync::mpsc::Receiver<Result<Event>>) {
+         let (tx, rx) = std::sync::mpsc::channel();
+-        let event_loop = EventLoop::new(
+-            kqueue::Watcher::new().unwrap(),
+-            Box::new(tx),
+-            true,
+-            EventKindMask::ALL,
+-        )
+-        .unwrap();
++        let config = Config::default().with_event_kinds(EventKindMask::ALL);
++        let event_loop =
++            EventLoop::new(kqueue::Watcher::new().unwrap(), Box::new(tx), &config).unwrap();
+         (event_loop, rx)
+     }
+ 
++    /// A tree with `src/file` and `target/debug`, and an event loop that leaves out every `target`.
++    fn tree_with_a_directory_left_out() -> (
++        tempfile::TempDir,
++        PathBuf,
++        EventLoop,
++        std::sync::mpsc::Receiver<Result<Event>>,
++    ) {
++        let tmpdir = tempfile::tempdir().unwrap();
++        let root = tmpdir.path().join("root");
++        std::fs::create_dir_all(root.join("target/debug")).unwrap();
++        std::fs::create_dir(root.join("src")).unwrap();
++        std::fs::write(root.join("src/file"), "").unwrap();
++        let (tx, rx) = std::sync::mpsc::channel();
++        let config = Config::default().with_directory_filter(crate::DirectoryFilter::new(|path| {
++            !path.ends_with("target")
++        }));
++        let kqueue = kqueue::Watcher::new().unwrap();
++        let event_loop = EventLoop::new(kqueue, Box::new(tx), &config).unwrap();
++        (tmpdir, root, event_loop, rx)
++    }
++
++    fn watch(event_loop: &mut EventLoop, path: &Path, is_recursive: bool) {
++        event_loop
++            .add_watch(WatchPath::new(path, None).unwrap(), is_recursive, true)
++            .unwrap();
++    }
++
++    /// The watched paths below `root`, and whether what is below each is watched too.
++    fn watched(event_loop: &EventLoop, root: &Path) -> Vec<(String, bool)> {
++        subtree(&event_loop.watch_paths, root)
++            .map(|path| {
++                let name = path.strip_prefix(root).unwrap().to_str().unwrap();
++                (name.to_owned(), event_loop.watches[path].is_recursive)
++            })
++            .collect()
++    }
++
++    fn entries<const N: usize>(entries: [(&str, bool); N]) -> [(String, bool); N] {
++        entries.map(|(name, is_recursive)| (name.to_owned(), is_recursive))
++    }
++
++    fn drain_events(
++        event_loop: &mut EventLoop,
++        rx: &std::sync::mpsc::Receiver<Result<Event>>,
++    ) -> Vec<Event> {
++        for _ in 0..5 {
++            std::thread::sleep(Duration::from_millis(50));
++            event_loop.handle_kqueue();
++        }
++        rx.try_iter().map(Result::unwrap).collect()
++    }
++
++    #[test]
++    fn a_directory_left_out_is_reported_but_not_entered() {
++        let (_tmpdir, root, mut event_loop, rx) = tree_with_a_directory_left_out();
++        watch(&mut event_loop, &root, true);
++        assert_eq!(
++            watched(&event_loop, &root),
++            entries([
++                ("", true),
++                ("src", true),
++                ("src/file", false),
++                ("target", false)
++            ])
++        );
++
++        let target = root.join("target");
++        std::fs::write(target.join("file"), "").unwrap();
++        std::fs::create_dir(target.join("new")).unwrap();
++        std::fs::remove_dir(target.join("debug")).unwrap();
++        let events = drain_events(&mut event_loop, &rx);
++        assert!(
++            events
++                .iter()
++                .all(|event| event.kind
++                    == EventKind::Modify(ModifyKind::Metadata(MetadataKind::Any))),
++            "{events:?}"
++        );
++
++        // A new one is left out too.
++        std::fs::create_dir_all(root.join("src/target/below")).unwrap();
++        let events = drain_events(&mut event_loop, &rx);
++        let new = root.join("src/target");
++        assert!(events.iter().any(|event| event.paths == [new.clone()]));
++        assert_eq!(
++            watched(&event_loop, &root.join("src")),
++            entries([("", true), ("file", false), ("target", false)])
++        );
++
++        std::fs::rename(&target, root.join("kept")).unwrap();
++        let events = drain_events(&mut event_loop, &rx);
++        assert!(events.iter().any(|event| event.paths == [target.clone()]));
++        assert_eq!(
++            watched(&event_loop, &root.join("kept")),
++            entries([("", true), ("file", false), ("new", true)])
++        );
++        assert!(!event_loop.watches.contains_key(&target));
++    }
++
++    #[test]
++    fn a_directory_left_out_is_entered_only_while_the_user_watches_it() {
++        let without = entries([
++            ("", true),
++            ("src", true),
++            ("src/file", false),
++            ("target", false),
++        ]);
++        for is_recursive in [true, false] {
++            for path in ["target", "target/debug"] {
++                let (_tmpdir, root, mut event_loop, _rx) = tree_with_a_directory_left_out();
++                let path = root.join(path);
++                watch(&mut event_loop, &root, true);
++                watch(&mut event_loop, &path, is_recursive);
++                assert_eq!(event_loop.watches[&path].is_recursive, is_recursive);
++                if is_recursive {
++                    std::fs::write(path.join("below"), "").unwrap();
++                    watch(&mut event_loop, &path, true);
++                    assert!(event_loop.watches.contains_key(&path.join("below")));
++                }
++                // The walk of the watch above does not change what the user asked for.
++                watch(&mut event_loop, &root, true);
++                assert_eq!(event_loop.watches[&path].is_recursive, is_recursive);
++
++                event_loop.unwatch(path).unwrap();
++                assert_eq!(watched(&event_loop, &root), without);
++            }
++        }
++    }
++
++    #[test]
++    fn a_directory_left_out_can_change_to_a_non_recursive_watch() {
++        for path in ["target", "target/debug"] {
++            let (_tmpdir, root, mut event_loop, rx) = tree_with_a_directory_left_out();
++            let path = root.join(path);
++            std::fs::create_dir(path.join("below")).unwrap();
++            watch(&mut event_loop, &root, true);
++            watch(&mut event_loop, &path, true);
++            watch(&mut event_loop, &path, false);
++            assert_eq!(watched(&event_loop, &path), entries([("", false)]));
++
++            // Its own changes are reported now that the user watches it.
++            std::fs::write(path.join("file"), "").unwrap();
++            let events = drain_events(&mut event_loop, &rx);
++            assert!(
++                events.iter().any(|event| event.kind
++                    == EventKind::Modify(ModifyKind::Data(DataChange::Any))
++                    && event.paths == [path.clone()]),
++                "{events:?}"
++            );
++        }
++    }
++
++    #[test]
++    fn a_link_that_the_filter_leaves_out_is_not_followed_or_reported_as_a_loop() {
++        let (_tmpdir, root, mut event_loop, rx) = tree_with_a_directory_left_out();
++        std::os::unix::fs::symlink(&root, root.join("src/target")).unwrap();
++        // Directories list their entries in any order, so have some on both sides of the link.
++        for name in ["a", "b", "y", "z"] {
++            std::fs::write(root.join("src").join(name), "").unwrap();
++        }
++        watch(&mut event_loop, &root, true);
++        assert_eq!(
++            watched(&event_loop, &root.join("src")),
++            entries([
++                ("", true),
++                ("a", false),
++                ("b", false),
++                ("file", false),
++                ("target", false),
++                ("y", false),
++                ("z", false),
++            ])
++        );
++        assert!(rx.try_iter().all(|event| event.is_ok()));
++    }
++
+     #[test]
+     fn rescan_errors_keep_the_directory_user_data() {
+         let tmp = tempfile::tempdir().unwrap();
+diff --git a/notify/src/lib.rs b/notify/src/lib.rs
+index 4b63345a58..b865a89548 100644
+--- a/notify/src/lib.rs
++++ b/notify/src/lib.rs
+@@ -170,6 +170,9 @@
+ //! features (or enable `macos_fsevent`) and do not enable `macos_kqueue`. Enabling `macos_kqueue`
+ //! also changes [`RecommendedWatcher`] to kqueue, even when `macos_fsevent` is enabled.
+ //!
++//! To use fewer descriptors, leave out directories that you don't need with
++//! [`Config::with_directory_filter`].
++//!
+ //! During a recursive kqueue watch, missing children are skipped. Other child errors, such as
+ //! permission failures or symbolic link cycles, are sent to the event handler while the walk
+ //! continues through the rest of the tree. A successful `watch()` can therefore leave some
+@@ -207,6 +210,8 @@
+ //! sudo sysctl -p
+ //! ```
+ //!
++//! To use fewer watches, leave out directories that you don't need with [`Config::with_directory_filter`].
++//!
+ //! Note that the [`PollWatcher`] is not restricted by this limitation, so it may be an alternative if your users can't increase the limit.
+ //!
+ //! ### Watching large directories
+@@ -301,7 +306,8 @@
+ #![deny(missing_docs)]
+ 
+ pub use config::{
+-    Config, PathOp, RecursiveMode, WatchPathConfig, WatchedPath, WindowsPathSeparatorStyle,
++    Config, DirectoryFilter, PathOp, RecursiveMode, WatchPathConfig, WatchedPath,
++    WindowsPathSeparatorStyle,
+ };
+ pub use error::{Error, ErrorKind, Result, UpdatePathsError};
+ pub use notify_types::event::{self, Event, EventKind, EventKindMask};
+@@ -742,8 +748,9 @@ mod tests {
+     use tempfile::tempdir;
+ 
+     use super::{
+-        Config, Error, ErrorKind, Event, NullWatcher, PathOp, PollWatcher, RecommendedWatcher,
+-        RecursiveMode, Result, StdResult, WatchPathConfig, WatchedPath, Watcher, WatcherKind,
++        Config, DirectoryFilter, Error, ErrorKind, Event, EventKindMask, NullWatcher, PathOp,
++        PollWatcher, RecommendedWatcher, RecursiveMode, Result, StdResult, WatchPathConfig,
++        WatchedPath, Watcher, WatcherKind,
+     };
+     use crate::test::*;
+ 
+@@ -1118,6 +1125,46 @@ fn watched_paths_reflect_watch_and_unwatch()
+     }
+ 
+     #[test]
++    fn nothing_below_a_directory_that_the_filter_leaves_out_is_reported() {
++        let tmpdir = testdir();
++        // The root has a name that is left out, which only matters below it.
++        let root = tmpdir.path().join("target");
++        let target = root.join("target");
++        std::fs::create_dir_all(target.join("debug")).expect("create dirs");
++        let filter = DirectoryFilter::new(|path| !path.ends_with("target"));
++        let config = Config::default()
++            .with_event_kinds(EventKindMask::CORE)
++            .with_directory_filter(filter);
++        let (mut watcher, mut rx) = channel_with_config::<RecommendedWatcher>(
++            ChannelConfig::default().with_watcher_config(config),
++        );
++        watcher.watch_recursively(&root);
++
++        std::fs::write(target.join("file"), "").expect("write");
++        std::fs::write(target.join("debug").join("file"), "").expect("write");
++        std::fs::create_dir(target.join("new")).expect("create dir");
++        std::fs::remove_file(target.join("file")).expect("remove");
++        let last = root.join("last");
++        std::fs::write(&last, "").expect("write");
++        for event in rx.iter().take_while(|event| !event.paths.contains(&last)) {
++            for path in &event.paths {
++                assert!(!path.starts_with(&target), "{event:?}");
++            }
++        }
++
++        // The directory itself is still reported.
++        std::fs::rename(&target, tmpdir.path().join("moved")).expect("rename");
++        assert!(rx.iter().any(|event| event.paths.contains(&target)));
++
++        // It is entered when the user asks for it.
++        std::fs::create_dir(&target).expect("create dir");
++        watcher.watch_recursively(&target);
++        let file = target.join("file");
++        std::fs::write(&file, "").expect("write");
++        assert!(rx.iter().any(|event| event.paths.contains(&file)));
++    }
++
++    #[test]
+     fn rewatching_same_path_replaces_recursive_mode()
+     -> std::result::Result<(), Box<dyn std::error::Error>> {
+         let dir = tempdir()?;
+diff --git a/notify/src/poll.rs b/notify/src/poll.rs
+index 20fc1a6ca3..75d9503116 100644
+--- a/notify/src/poll.rs
++++ b/notify/src/poll.rs
+@@ -72,7 +72,7 @@ fn handle_event(&mut self, _event: ScanEvent) {}
+ use data::{DataBuilder, WatchData};
+ mod data {
+     use crate::{
+-        EventHandler, RecursiveMode,
++        DirectoryFilter, EventHandler, RecursiveMode,
+         event::{CreateKind, DataChange, Event, EventKind, MetadataKind, ModifyKind, RemoveKind},
+         paths::{WatchPath, reported_path},
+     };
+@@ -105,6 +105,7 @@ pub(super) struct DataBuilder {
+         emitter: EventEmitter,
+         scan_emitter: Option<Box<RefCell<dyn ScanEventHandler>>>,
+         compare_contents: bool,
++        directory_filter: Option<DirectoryFilter>,
+ 
+         // current timestamp for building Data.
+         now: Instant,
+@@ -116,6 +117,7 @@ pub(super) fn new<F, G>(
+             compare_content: bool,
+             scan_emitter: Option<G>,
+             event_kinds: EventKindMask,
++            directory_filter: Option<DirectoryFilter>,
+         ) -> Self
+         where
+             F: EventHandler,
+@@ -134,6 +136,7 @@ pub(super) fn new<F, G>(
+                 emitter: EventEmitter::new(event_handler, event_kinds),
+                 scan_emitter,
+                 compare_contents: compare_content,
++                directory_filter,
+                 now: Instant::now(),
+             }
+         }
+@@ -315,11 +318,8 @@ fn scan_all_path_data(
+             // so we can use single logic to do the both file & dir's jobs.
+             //
+             // See: https://docs.rs/walkdir/2.0.1/walkdir/struct.WalkDir.html#method.new
+-            WalkDir::new(root.clone())
+-                .follow_links(follow_symlinks)
+-                .max_depth(Self::dir_scan_depth(is_recursive))
+-                .into_iter()
+-                .filter_map(move |entry_res| {
++            Self::walk(data_builder, &root, is_recursive, follow_symlinks).filter_map(
++                move |(entry_res, is_left_out)| {
+                     let entry = match entry_res {
+                         Ok(entry) => entry,
+                         Err(err) => {
+@@ -358,7 +358,11 @@ fn scan_all_path_data(
+                                 }
+                             }
+                             let meta_path = MetaPath::from_parts_unchecked(path, metadata);
+-                            let data_path = data_builder.build_path_data(&meta_path);
++                            let mut data_path = data_builder.build_path_data(&meta_path);
++                            if is_left_out {
++                                // It changes with the entries of the directory.
++                                data_path.mtime = 0;
++                            }
+ 
+                             Some((meta_path.into_path(), data_path))
+                         }
+@@ -370,7 +374,54 @@ fn scan_all_path_data(
+                             None
+                         }
+                     }
+-                })
++                },
++            )
++        }
++
++        /// Walks `root`, without entering the directories that the filter leaves out. Returns
++        /// whether each entry is such a directory.
++        fn walk<'a>(
++            data_builder: &'a DataBuilder,
++            root: &Path,
++            is_recursive: bool,
++            follow_symlinks: bool,
++        ) -> impl Iterator<Item = (walkdir::Result<walkdir::DirEntry>, bool)> + use<'a> {
++            let mut walk = WalkDir::new(root)
++                .follow_links(follow_symlinks)
++                .max_depth(Self::dir_scan_depth(is_recursive))
++                .into_iter();
++            // A watch that isn't recursive enters no directory below the root, so it asks nothing.
++            let filter = data_builder
++                .directory_filter
++                .as_ref()
++                .filter(|_| is_recursive);
++            let leaves_out = move |path: &Path| filter.is_some_and(|filter| !filter.accepts(path));
++
++            std::iter::from_fn(move || {
++                loop {
++                    let entry = walk.next()?;
++                    let is_left_out = match &entry {
++                        // The root is never left out, because the user asked for it.
++                        Ok(entry) => {
++                            entry.depth() > 0
++                                && entry.file_type().is_dir()
++                                && leaves_out(entry.path())
++                        }
++                        // The walk fails on a link that loops before the filter can leave it out.
++                        Err(err) if err.loop_ancestor().is_some() => {
++                            if err.path().is_some_and(leaves_out) {
++                                continue;
++                            }
++                            false
++                        }
++                        Err(_) => false,
++                    };
++                    if is_left_out {
++                        walk.skip_current_dir();
++                    }
++                    return Some((entry, is_left_out));
++                }
++            })
+         }
+ 
+         /// Spells the path of a failed entry as the watch does. The walk already does so when
+@@ -694,6 +745,7 @@ fn with_opt<F: EventHandler, G: ScanEventHandler>(
+             config.compare_contents(),
+             scan_callback,
+             config.event_kinds(),
++            config.directory_filter().cloned(),
+         );
+ 
+         let (tx, rx) = unbounded::<PollMessage>();
+@@ -1505,6 +1557,108 @@ fn create_write_overwrite() {
+         rx.wait_unordered([expected(&overwritten_file).modify_data_any()]);
+     }
+ 
++    /// Watches `root` with a filter that leaves out every `target`. Only polls when asked to.
++    fn watch_without_targets(
++        root: &Path,
++        mode: RecursiveMode,
++    ) -> (PollWatcher, mpsc::Receiver<crate::Result<Event>>) {
++        let (tx, rx) = mpsc::channel();
++        let filter = crate::DirectoryFilter::new(|path| !path.ends_with("target"));
++        let config = Config::default()
++            .with_manual_polling()
++            .with_directory_filter(filter);
++        let mut watcher = PollWatcher::new(tx, config).unwrap();
++        watcher.watch(root, mode).unwrap();
++        (watcher, rx)
++    }
++
++    /// Polls once, and returns the paths and kinds of the events, sorted by path.
++    fn poll_events(
++        watcher: &PollWatcher,
++        rx: &mpsc::Receiver<crate::Result<Event>>,
++    ) -> Vec<(std::path::PathBuf, EventKind)> {
++        watcher.poll_blocking().unwrap();
++        let mut events: Vec<_> = rx
++            .try_iter()
++            .map(Result::unwrap)
++            .map(|event| (event.paths[0].clone(), event.kind))
++            // The second in which a directory changed decides whether this is reported.
++            .filter(|(path, kind)| path.ends_with("target") || !kind.is_modify())
++            .collect();
++        events.sort_by(|a, b| a.0.cmp(&b.0));
++        events
++    }
++
++    /// Makes the next change in the directory at `path` change its modification time by seconds.
++    #[cfg(unix)]
++    fn set_old_mtime(path: &Path) {
++        let old = std::time::UNIX_EPOCH + Duration::from_secs(1_000_000_000);
++        fs::File::open(path).unwrap().set_modified(old).unwrap();
++    }
++
++    #[test]
++    fn directories_that_the_filter_leaves_out_are_not_scanned() {
++        let tmpdir = tempfile::tempdir().unwrap();
++        // The root has a name that's left out, which only matters below it.
++        let root = tmpdir.path().join("target");
++        let target = root.join("target");
++        fs::create_dir_all(target.join("debug")).unwrap();
++        #[cfg(unix)]
++        set_old_mtime(&target);
++        let (watcher, rx) = watch_without_targets(&root, RecursiveMode::Recursive);
++
++        let new = root.join("new");
++        fs::write(target.join("file"), "").unwrap();
++        fs::write(target.join("debug/file"), "").unwrap();
++        fs::create_dir_all(new.join("target/below")).unwrap();
++        fs::write(new.join("file"), "").unwrap();
++        let folder = EventKind::Create(CreateKind::Folder);
++        let file = EventKind::Create(CreateKind::File);
++        assert_eq!(
++            poll_events(&watcher, &rx),
++            [
++                (new.clone(), folder),
++                (new.join("file"), file),
++                (new.join("target"), folder),
++            ]
++        );
++
++        fs::remove_dir_all(&target).unwrap();
++        assert_eq!(
++            poll_events(&watcher, &rx),
++            [(target, EventKind::Remove(RemoveKind::Folder))]
++        );
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn a_non_recursive_watch_does_not_use_the_filter() {
++        let tmpdir = tempfile::tempdir().unwrap();
++        let target = tmpdir.path().join("target");
++        fs::create_dir(&target).unwrap();
++        set_old_mtime(&target);
++        let (watcher, rx) = watch_without_targets(tmpdir.path(), RecursiveMode::NonRecursive);
++
++        fs::write(target.join("file"), "").unwrap();
++        assert_eq!(
++            poll_events(&watcher, &rx),
++            [(
++                target,
++                EventKind::Modify(ModifyKind::Metadata(MetadataKind::WriteTime))
++            )]
++        );
++    }
++
++    #[cfg(unix)]
++    #[test]
++    fn a_link_that_the_filter_leaves_out_is_not_reported_as_a_loop() {
++        let tmpdir = tempfile::tempdir().unwrap();
++        std::os::unix::fs::symlink(tmpdir.path(), tmpdir.path().join("target")).unwrap();
++        let (watcher, rx) = watch_without_targets(tmpdir.path(), RecursiveMode::Recursive);
++
++        assert_eq!(poll_events(&watcher, &rx), []);
++    }
++
+     #[test]
+     fn poll_watcher_respects_event_kind_mask() {
+         use crate::{Config, Watcher};
+diff --git a/notify/src/windows/extended_information_tests.rs b/notify/src/windows/extended_information_tests.rs
+index 3145513261..b24124cab6 100644
+--- a/notify/src/windows/extended_information_tests.rs
++++ b/notify/src/windows/extended_information_tests.rs
+@@ -249,6 +249,7 @@ pub(super) fn request(
+             read_directory_changes_ex: extended.then_some(fail_extended_read),
+             event_handler: Arc::new(Mutex::new(event_tx)),
+             event_kinds: EventKindMask::ALL,
++            directory_filter: None,
+             action_tx,
+         }),
+     });
+@@ -446,6 +447,47 @@ fn masks_filter_mixed_notification_batches_in_both_formats() {
+ }
+ 
+ #[test]
++fn events_below_a_directory_that_the_filter_leaves_out_are_dropped() {
++    let dir = tempdir().unwrap();
++    std::fs::create_dir(dir.path().join("target")).unwrap();
++    for extended in [false, true] {
++        let (mut request, events, _) = request(extended);
++        let data = Rc::get_mut(&mut request.data).unwrap();
++        data.dir = dir.path().to_path_buf();
++        data.is_recursive = true;
++        data.directory_filter = Some(DirectoryFilter::new(|path| !path.ends_with("target")));
++        for (name, action, is_reported) in [
++            (r"file", FILE_ACTION_MODIFIED, true),
++            (r"a\b\file", FILE_ACTION_MODIFIED, true),
++            (r"target", FILE_ACTION_REMOVED, true),
++            (r"target", FILE_ACTION_RENAMED_OLD_NAME, true),
++            (r"target", FILE_ACTION_MODIFIED, false),
++            (r"target\file", FILE_ACTION_ADDED, false),
++            (r"a\target\b\file", FILE_ACTION_REMOVED, false),
++        ] {
++            let attributes = if name == "target" {
++                FILE_ATTRIBUTE_DIRECTORY
++            } else {
++                0
++            };
++            let encoded: Vec<u16> = name.encode_utf16().collect();
++            let bytes = record(extended, action, attributes, &encoded);
++            for (dst, src) in request.buffer.iter_mut().zip(bytes.chunks(4)) {
++                let mut word = [0; 4];
++                word[..src.len()].copy_from_slice(src);
++                *dst = u32::from_le_bytes(word);
++            }
++            process_notifications(&request, bytes.len() as u32).unwrap();
++            assert_eq!(
++                events.try_iter().count(),
++                usize::from(is_reported),
++                "{name}, action={action}, extended={extended}"
++            );
++        }
++    }
++}
++
++#[test]
+ fn standard_create_classification_waits_until_dispatch() {
+     let dir = tempdir().unwrap();
+     let path = dir.path().join("a");
+diff --git a/notify/src/windows/shared_watch_tests.rs b/notify/src/windows/shared_watch_tests.rs
+index 06e12d3f99..891d67265b 100644
+--- a/notify/src/windows/shared_watch_tests.rs
++++ b/notify/src/windows/shared_watch_tests.rs
+@@ -16,6 +16,7 @@ fn server(extended: bool) -> (ReadDirectoryChangesServer, mpsc::Receiver<Result<
+             rx,
+             event_handler: Arc::new(Mutex::new(event_tx)),
+             event_kinds: EventKindMask::ALL,
++            directory_filter: None,
+             cmd_tx,
+             watches: HashMap::new(),
+             directories: HashMap::new(),
+diff --git a/notify/src/windows.rs b/notify/src/windows.rs
+index cdb367d3e2..f59f2bacd3 100644
+--- a/notify/src/windows.rs
++++ b/notify/src/windows.rs
+@@ -10,7 +10,8 @@
+ use crate::paths::{WatchPath, absolute_path};
+ use crate::{BoundSender, Config, Receiver, Sender, bounded, unbounded};
+ use crate::{
+-    Error, EventHandler, RecursiveMode, Result, WatchedPath, Watcher, WindowsPathSeparatorStyle,
++    DirectoryFilter, Error, EventHandler, RecursiveMode, Result, WatchedPath, Watcher,
++    WindowsPathSeparatorStyle,
+ };
+ use crate::{WatcherKind, event::*};
+ use std::cell::{Cell, RefCell};
+@@ -218,6 +219,7 @@ struct ReadData {
+     read_directory_changes_ex: Option<ReadDirectoryChangesExFn>,
+     event_handler: Arc<Mutex<dyn EventHandler>>,
+     event_kinds: EventKindMask,
++    directory_filter: Option<DirectoryFilter>,
+     action_tx: Sender<Action>,
+ }
+ 
+@@ -269,6 +271,26 @@ fn emit_rescan(&self) {
+         });
+     }
+ 
++    /// Whether the filter leaves out what changed. A directory that is left out is still reported,
++    /// but Windows also modifies it when its entries change.
++    fn leaves_out(&self, notification: &Notification) -> bool {
++        let Some(filter) = self.directory_filter.as_ref().filter(|_| self.is_recursive) else {
++            return false;
++        };
++        if !filter.accepts_parents(&self.dir, Path::new(&notification.name)) {
++            return true;
++        }
++        if notification.action != FILE_ACTION_MODIFIED {
++            return false;
++        }
++        let path = self.dir.join(&notification.name);
++        let is_directory = notification.attributes.map_or_else(
++            || path.is_dir(),
++            |attributes| attributes & FILE_ATTRIBUTE_DIRECTORY != 0,
++        );
++        is_directory && !filter.accepts(&path)
++    }
++
+     fn unwatch(&self) {
+         self.stopping.set(true);
+         let _ = self.action_tx.send(Action::Unwatch(self.id));
+@@ -315,6 +337,7 @@ struct ReadDirectoryChangesServer {
+     rx: Receiver<Action>,
+     event_handler: Arc<Mutex<dyn EventHandler>>,
+     event_kinds: EventKindMask,
++    directory_filter: Option<DirectoryFilter>,
+     cmd_tx: Sender<Result<PathBuf>>,
+     watches: HashMap<PathBuf, WatchState>,
+     directories: HashMap<u64, Rc<ReadData>>,
+@@ -328,6 +351,7 @@ fn start(
+     fn start(
+         event_handler: Arc<Mutex<dyn EventHandler>>,
+         event_kinds: EventKindMask,
++        directory_filter: Option<DirectoryFilter>,
+         cmd_tx: Sender<Result<PathBuf>>,
+         wakeup_sem: Arc<WakeupSem>,
+         read_directory_changes_ex: Option<ReadDirectoryChangesExFn>,
+@@ -343,6 +367,7 @@ fn start(
+                         rx: action_rx,
+                         event_handler,
+                         event_kinds,
++                        directory_filter,
+                         cmd_tx,
+                         watches: HashMap::new(),
+                         directories: HashMap::new(),
+@@ -560,6 +585,7 @@ fn open_directory(
+             read_directory_changes_ex: self.read_directory_changes_ex,
+             event_handler: self.event_handler.clone(),
+             event_kinds: self.event_kinds,
++            directory_filter: self.directory_filter.clone(),
+             action_tx: self.tx.clone(),
+         });
+         let request = Box::new(ReadDirectoryRequest {
+@@ -895,6 +921,9 @@ fn dispatch_notifications(
+             target,
+             notification,
+         } = pending?;
++        if data.leaves_out(&notification) {
++            continue;
++        }
+         let Some(kind) = notification_kind(&notification, &data.dir) else {
+             continue;
+         };
+@@ -1012,6 +1041,7 @@ fn create(
+     fn create(
+         event_handler: Arc<Mutex<dyn EventHandler>>,
+         event_kinds: EventKindMask,
++        directory_filter: Option<DirectoryFilter>,
+         windows_path_separator_style: WindowsPathSeparatorStyle,
+         read_directory_changes_ex: Option<ReadDirectoryChangesExFn>,
+     ) -> Result<ReadDirectoryChangesWatcher> {
+@@ -1026,6 +1056,7 @@ fn create(
+         let action_tx = ReadDirectoryChangesServer::start(
+             event_handler,
+             event_kinds,
++            directory_filter,
+             cmd_tx,
+             wakeup_sem.clone(),
+             read_directory_changes_ex,
+@@ -1105,6 +1136,7 @@ fn new<F: EventHandler>(event_handler: F, config: Config) -> Result<Self> {
+         Self::create(
+             event_handler,
+             config.event_kinds(),
++            config.directory_filter().cloned(),
+             config.windows_path_separator_style(),
+             read_directory_changes_ex,
+         )

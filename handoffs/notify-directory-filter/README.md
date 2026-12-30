@@ -1,17 +1,23 @@
 # Notify: leave out directories below a recursive watch
 
-**Taken.** Reviewed and pushed as `directory-filter`, on `main`. What changed from the patch here:
+**Taken.** Pushed as `directory-filter`, on `main`. It goes further than the patch here, so where they differ, the branch is right:
 
+- **It works with every backend.** kqueue doesn't open what is left out: with 500 directories and 4,500 files, of which 450 and 4,050 are left out,
+  FreeBSD uses 514 file descriptors instead of 5,014. FSEvents and Windows still watch everything, but Notify drops the events.
+- The creation, removal and renaming of a directory that's left out are reported everywhere, also with polling, and also when inotify finds it in a new directory.
 - Unwatching a directory that's left out, or changing it to a non-recursive watch, no longer hands it to the recursive watch above.
-- Polling only uses the filter for recursive watches. It also reports the creation and removal of a directory that's left out, as inotify does.
+- Polling only uses the filter for recursive watches.
 - A link that's left out is no longer reported as a loop.
 - `Config` keeps `UnwindSafe` and `RefUnwindSafe`. Losing them would be a breaking change.
 
-**It doesn't combine with `inotify-rename-paths` as it is:** that keeps the watches of a renamed directory, also if its new name is left out.
-[`with-rename-paths.patch`](with-rename-paths.patch) goes on a merge of both. It fixes that, and makes the walk from notify-rs/notify#1152 report the
-directories that are left out. The merge has one conflict, in a comment. All of Notify's tests pass with it on Linux.
+**Other branches:** it merges with notify-rs/notify#1153 and `fsevents-removal-order` as it is. It conflicts with two others, and needs more than fixing the conflicts:
 
-The rest is as it was handed over.
+- [`on-inotify-rename-paths.patch`](on-inotify-rename-paths.patch) is the filter for `inotify-rename-paths`, which contains notify-rs/notify#1152. With a filter, watches
+  aren't moved when a directory is renamed, as the filter can give another answer for the new path. Tested on Linux.
+- [`on-kqueue-new-entries.patch`](on-kqueue-new-entries.patch) is the filter for `kqueue-new-entries`. The check for replaced entries has to know that a directory that's left
+  out isn't entered. Tested on FreeBSD and NetBSD.
+
+The rest is as it was handed over, before the changes above.
 
 Félix decided to submit this even though others have open pull requests, as those have stopped. [`directory-filter.patch`](directory-filter.patch) is for `git apply` on `main` at
 `69fda31`.
