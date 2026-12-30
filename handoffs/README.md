@@ -37,6 +37,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-fsevents-root-returns](notify-fsevents-root-returns) | No: decided against | Notify | main | None | Following a path is for the layer above, see [contract](../contract) |
 | [notify-poll-unreadable](notify-poll-unreadable) | **Yes** | Notify | main | None | Ready to review: a bug fix, and a second patch that can be left out |
 | [notify-windows-file-case](notify-windows-file-case) | **Yes** | Notify | main | None | Ready to review |
+| [notify-windows-journal](notify-windows-journal) | No: decide how programs should see it first | Notify | main | None | After Windows lost events, says which directories to look at. Works, also for ordinary users |
 | [notify-doc-gaps](notify-doc-gaps) | **Yes** | Notify | main | None | Ready to review |
 | [notify-watch-memory](notify-watch-memory) | **Yes** | Notify | `inotify-rename-paths` | None | Ready to review, after the rename fixes |
 | [notify-sync](notify-sync) | Not yet: discuss with the maintainers first | Notify | notify-rs/notify#1152 | None | Prototype, works on everything but FSEvents |

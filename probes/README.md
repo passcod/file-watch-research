@@ -40,6 +40,8 @@ An ordinary user can read it with `FSCTL_READ_UNPRIVILEGED_USN_JOURNAL`, though 
 an administrator. There's a catch: the records have no names, only file IDs. All 152 files that were left had a record,
 and could be looked up by ID, 202 lookups in 13 ms. The 50 that were removed couldn't, so one has to know their IDs
 from before. On this machine, the journal went back 32 MB.
+For what was lost while watching, the ID of the directory is enough: see
+[`notify-windows-journal`](../handoffs/notify-windows-journal).
 
 ## Watching from a token (8): `history.py`
 
