@@ -3,7 +3,7 @@ name: outside-backends
 on:
   push:
     branches: [main]
-    paths: [notify-relay/**, notify-fanotify/**, handoffs/notify-rescan-paths/*.patch, handoffs/notify-outside-backends/*.patch, .github/workflows/outside-backends.yml]
+    paths: [notify-relay/**, notify-ignore/**, notify-batch/**, notify-fanotify/**, handoffs/notify-rescan-paths/*.patch, handoffs/notify-outside-backends/*.patch, handoffs/notify-directory-filter/*.patch, .github/workflows/outside-backends.yml]
   workflow_dispatch:
 
 permissions:
@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - run: cd notify-relay; for i in 1 2 3; do cargo test 2>&1 | grep -A12 "^test \|^error\|panicked\|^warning" || true; done; cargo test >/dev/null 2>&1
+      - run: for crate in notify-ignore notify-batch; do (cd $crate; cargo test 2>&1 | grep -A12 "^test \|^error\|panicked\|^warning"; exit ${PIPESTATUS[0]}) || failed=1; done; [ -z "${failed:-}" ]
       - if: runner.os == 'Linux'
         run: |
           cd notify-fanotify; cargo test 2>&1 | grep "^test \|panicked\|^error"
@@ -45,7 +46,7 @@ jobs:
         with: { persist-credentials: false }
       - run: |
           git clone -q https://github.com/notify-rs/notify ../notify; here=$PWD; cd ../notify; git checkout -q 69fda31
-          git apply --index "$here"/handoffs/notify-rescan-paths/rescan-paths.patch; git -c user.name=x -c user.email=x@x commit -qm x; git apply --3way "$here"/handoffs/notify-outside-backends/outside-backends.patch 2>/dev/null
+          git apply --index "$here"/handoffs/notify-rescan-paths/rescan-paths.patch; git -c user.name=x -c user.email=x@x commit -qm x; git apply --3way "$here"/handoffs/notify-outside-backends/outside-backends.patch 2>/dev/null; git -c user.name=x -c user.email=x@x commit -qam x; git apply --3way "$here"/handoffs/notify-directory-filter/directory-filter.patch 2>/dev/null; git status -s
           cargo test --workspace --no-fail-fast 2>&1 | grep "FAILED\|panicked\|^error\|test result"; exit ${PIPESTATUS[0]}
 
   network:

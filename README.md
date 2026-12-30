@@ -21,6 +21,8 @@ findings are leads until someone has checked them.
 - [`windows-gap`](windows-gap): makes Windows lose events, and checks what Notify says then.
 - [`notify-relay`](notify-relay): a Notify backend in a crate of its own, with a watcher in another process or on another machine.
 - [`notify-fanotify`](notify-fanotify): Notify backends in a crate of their own, for fanotify with and without root.
+- [`notify-ignore`](notify-ignore) and [`notify-batch`](notify-batch): parts of Watchexec, redesigned to go on top of Notify.
+- [`watchexec-split`](watchexec-split): which parts of Watchexec could be used without it.
 - [`handoffs`](handoffs): patches which are ready to be picked up, with their context.
 
 Written with AI assistance: see [`handoffs`](handoffs) for which agent does what.

@@ -39,6 +39,7 @@ Once something is taken, its branch replaces the patch in the folder.
 | [notify-windows-file-case](notify-windows-file-case) | **Yes** | Notify | main | None | Ready to review |
 | [notify-rescan-paths](notify-rescan-paths) | **Yes** | Notify | main | None | Ready to review. Fixes a loss in the full debouncer on macOS |
 | [notify-outside-backends](notify-outside-backends) | **Yes**, after the first PRs | Notify | main | None | Ready to review. Small additions for backends in other crates |
+| [notify-directory-filter](notify-directory-filter) | No: others have open PRs for this, so talk about it first | Notify | main | None | Doesn't watch ignored directories. Works for inotify and polling |
 | [notify-windows-journal](notify-windows-journal) | **Not yet**: comes after notify-rescan-paths | Notify | main | None | After Windows lost events, says which directories to look at. Works, also for ordinary users |
 | [notify-doc-gaps](notify-doc-gaps) | **Yes** | Notify | main | None | Ready to review |
 | [notify-watch-memory](notify-watch-memory) | **Yes** | Notify | `inotify-rename-paths` | None | Ready to review, after the rename fixes |
