@@ -35,7 +35,8 @@ jobs:
           ulimit -v 4000000
           sudo=; [ ${{ matrix.kind }} = fanotify ] || sudo='sudo -E'
           for part in $((${{ matrix.part }} * 4)) $((${{ matrix.part }} * 4 + 1)) $((${{ matrix.part }} * 4 + 2)) $((${{ matrix.part }} * 4 + 3)); do
-            (timeout 2400 $sudo /dev/shm/interleave-fan --ops 3 --parts 64 --part $part >out-$part.txt 2>&1; echo "part $part: exit $?" >>out-$part.txt) &
+            sudo mkdir -p /t/$part; sudo mount -t tmpfs none /t/$part # Otherwise they see each other.
+            (TMPDIR=/t/$part timeout 2400 $sudo /dev/shm/interleave-fan --ops 3 --parts 64 --part $part >out-$part.txt 2>&1; echo "part $part: exit $?" >>out-$part.txt) &
           done
           wait
           cat out-*.txt; cat /dev/shm/*.now 2>/dev/null || true
