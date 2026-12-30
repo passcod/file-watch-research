@@ -1,13 +1,13 @@
 
 === whole-filesystem fanotify ===
 7.0.0-1024-azure | 4 cores
-ext4: 500 of 500 files in new directories, path right for 1970 of 1970 events
-btrfs: 500 of 500 files in new directories, path right for 1949 of 1949 events
+ext4: 500 of 500 files in new directories, path right for 1958 of 1958 events
+btrfs: 500 of 500 files in new directories, path right for 1963 of 1963 events
 btrfs, marking a subvolume: mark: Invalid cross-device link
-xfs: 500 of 500 files in new directories, path right for 1994 of 1994 events
-tmpfs: 500 of 500 files in new directories, path right for 1970 of 1970 events
+xfs: 500 of 500 files in new directories, path right for 1995 of 1995 events
+tmpfs: 500 of 500 files in new directories, path right for 1968 of 1968 events
 overlayfs: mark: Operation not supported
-overlayfs with nfs_export: 500 of 500 files in new directories, path right for 1807 of 1807 events
+overlayfs with nfs_export: 500 of 500 files in new directories, path right for 1801 of 1801 events
 
 === what a rename looks like ===
    create+dir | /tmp/probes/ext4 | x
@@ -21,10 +21,10 @@ overlayfs with nfs_export: 500 of 500 files in new directories, path right for 1
 
 === time to begin, 50,000 directories ===
 fanotify: ready, 1 ms
-inotify: ready, 899 ms
+inotify: ready, 829 ms
 
 === noise: changes elsewhere on the filesystem ===
-18354 events for one file, 18353 from elsewhere, 0 overflows
+18351 events for one file, 18351 from elsewhere, 0 overflows
 
 === fanotify without privileges, in a user namespace ===
 unshare: write failed /proc/self/uid_map: Operation not permitted
