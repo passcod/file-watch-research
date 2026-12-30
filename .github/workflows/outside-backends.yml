@@ -46,7 +46,7 @@ jobs:
         with: { persist-credentials: false }
       - run: |
           git clone -q https://github.com/notify-rs/notify ../notify; here=$PWD; cd ../notify; git checkout -q 69fda31
-          git apply --index "$here"/handoffs/notify-rescan-paths/rescan-paths.patch; git -c user.name=x -c user.email=x@x commit -qm x; git apply --3way "$here"/handoffs/notify-outside-backends/outside-backends.patch 2>/dev/null; git -c user.name=x -c user.email=x@x commit -qam x; git apply --3way "$here"/handoffs/notify-directory-filter/directory-filter.patch 2>/dev/null; git status -s
+          git apply --index "$here"/handoffs/notify-rescan-paths/rescan-paths.patch; git -c user.name=x -c user.email=x@x commit -qm x; git apply --3way "$here"/handoffs/notify-outside-backends/outside-backends.patch 2>/dev/null; git -c user.name=x -c user.email=x@x commit -qam x; git apply --3way --exclude=notify/CHANGELOG.md "$here"/handoffs/notify-directory-filter/directory-filter.patch 2>/dev/null; git status -s
           cargo test --workspace --no-fail-fast 2>&1 | grep "FAILED\|panicked\|^error\|test result"; exit ${PIPESTATUS[0]}
 
   network:
