@@ -1,7 +1,7 @@
 # ignore-formats
 
 Reads the ignore files of Mercurial, Bazaar, Darcs, and Fossil by translating them into patterns for Git, so that `gix-ignore` can do the matching. **A
-prototype**, to see if Watchexec could do that. It works.
+prototype**, to see if Watchexec could do that. It works, and goes on in [`handoffs/watchexec-ignore-formats`](../handoffs/watchexec-ignore-formats), where `?` is also right for characters that aren't ASCII.
 
 | | Rule | For Git |
 | --- | --- | --- |
