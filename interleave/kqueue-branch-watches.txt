@@ -1,4 +1,4 @@
-5478 sequences of 2, 72198 runs, 46s
+5478 sequences of 2, 72198 runs, 72s
 
 C1 left over: 8 sequences, 24 runs. First:
   start ["a/", "a/a"], 17 steps, C1 left over: b/a; later changes aren't reported, or elsewhere: b/probe
@@ -9,8 +9,8 @@ C1 left over: 8 sequences, 24 runs. First:
     Unwatch("b")   (at Idle)
     Disk(Remove("b/a"))   (at Idle)
         -> Modify(Data(Any)) b
-        -> Modify(Data(Any)) b
         -> Create(File) probe
+        -> Modify(Data(Any)) b
 
 
 C1 missing: 98 sequences, 2142 runs. First:
@@ -23,8 +23,8 @@ C1 missing: 98 sequences, 2142 runs. First:
     Disk(Mkdir("a/a"))   (at Idle)
         -> Modify(Data(Any)) a
         -> Modify(Any) a
-        -> Modify(Data(Any)) a
         -> Create(File) probe
+        -> Modify(Data(Any)) a
 
 
 C1 write not reported: 117 sequences, 978 runs. First:

@@ -1,10 +1,18 @@
-2081 sequences of 3, 439893 runs, 208s
+2081 sequences of 3, 439896 runs, 525s
 
-C1 left over: 46 sequences, 6079 runs. First:
-  start ["a/", "a/a", "b"], 9 steps, C1 left over: a; C1 left over: a/a; C1 left over: b
-    Disk(MoveOut("a"))   (at Idle)
-    Disk(Rename("b", "a"))   (at Kqueue)
-    Disk(Remove("a"))   (at Kqueue)
+C1 left over: 46 sequences, 6080 runs. First:
+  start ["a/", "a/a", "b"], 50 steps, C1 left over: b; C1 left over: b/a
+    Disk(Rename("b", "a/a"))   (at Idle)
+    Disk(Rename("a", "b"))   (at Stat)
+        -> Modify(Name(Any)) b
+        -> Remove(Any) a/a
+        -> Modify(Data(Any)) 
+        -> Create(Other) a/a
+    Disk(Remove("b"))   (at Stat)
+        -> Modify(Name(Any)) a
+        -> Modify(Data(Any)) 
+        -> Modify(Any) 
+        -> Modify(Data(Any)) 
 
 
 kinds mislead: 8 sequences, 1856 runs. First:

@@ -1,4 +1,4 @@
-2081 sequences of 3, 30936 runs, 35s
+2081 sequences of 3, 30928 runs, 28s
 
 C1 left over: 20 sequences, 264 runs. First:
   start ["a/", "a/a", "b"], 12 steps, C1 left over: a/a
@@ -9,7 +9,7 @@ C1 left over: 20 sequences, 264 runs. First:
     Disk(Remove("a/a"))   (at AddWatch)
 
 
-C1 missing: 25 sequences, 372 runs. First:
+C1 missing: 25 sequences, 370 runs. First:
   start ["a/", "a/a", "b"], 11 steps, C1 missing: a/a
     Disk(Remove("a"))   (at Idle)
         -> Remove(File) a/a
@@ -20,7 +20,7 @@ C1 missing: 25 sequences, 372 runs. First:
         -> Modify(Name(From)) b
 
 
-C1 write not reported: 5 sequences, 66 runs. First:
+C1 write not reported: 5 sequences, 67 runs. First:
   start ["a/", "a/a", "b"], 12 steps, C1 write not reported: a/a
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -44,13 +44,13 @@ C7 never existed: 3 sequences, 18 runs. First:
 
 
 C9 created again: 8 sequences, 90 runs. First:
-  start ["a/", "a/a", "b"], 21 steps, C9 created again: a/a
+  start ["a/", "a/a", "b"], 22 steps, C9 created again: a/a
     Disk(Remove("a"))   (at Idle)
         -> Remove(File) a/a
         -> Remove(Folder) a
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a
-    Disk(Mkdir("a/a"))   (at ReadDirectory)
+    Disk(Mkdir("a/a"))   (at OpenDirectory)
         -> Create(Folder) a/a
         -> Create(Folder) a/a
 

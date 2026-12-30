@@ -1,4 +1,4 @@
-591 sequences of 3, 32150 runs, 29s
+591 sequences of 3, 32164 runs, 38s
 
 C7 never existed: 3 sequences, 15 runs. First:
   start ["a/"], 20 steps, C7 never existed: b/a
@@ -13,7 +13,7 @@ C7 never existed: 3 sequences, 15 runs. First:
         -> Modify(Data(Any)) a/a
 
 
-order: before its directory: 2 sequences, 20 runs. First:
+order: before its directory: 2 sequences, 21 runs. First:
   start ["a/"], 38 steps, order: before its directory: 
     Disk(Mkdir("b"))   (at Idle)
     Disk(Rename("b", "a/a"))   (at Stat)

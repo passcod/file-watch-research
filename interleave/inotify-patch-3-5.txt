@@ -1,7 +1,7 @@
-2081 sequences of 3, 30971 runs, 25s
+2081 sequences of 3, 30939 runs, 32s
 
-order: before its directory: 1 sequences, 7 runs. First:
-  start ["a/", "a/a", "b"], 23 steps, order: before its directory: 
+order: before its directory: 1 sequences, 6 runs. First:
+  start ["a/", "a/a", "b"], 19 steps, order: before its directory: 
     Disk(Mkdir("a/b"))   (at Idle)
     Disk(MoveOut("a"))   (at ReadEvents)
         -> Modify(Name(From)) a

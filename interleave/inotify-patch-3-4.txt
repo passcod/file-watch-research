@@ -1,6 +1,6 @@
-789 sequences of 3, 50088 runs, 49s
+789 sequences of 3, 50071 runs, 63s
 
-C7 never existed: 4 sequences, 61 runs. First:
+C7 never existed: 4 sequences, 60 runs. First:
   start ["a/", "b/"], 26 steps, C7 never existed: a/a
     Disk(Rename("a", "b/a"))   (at Idle)
         -> Modify(Name(From)) a

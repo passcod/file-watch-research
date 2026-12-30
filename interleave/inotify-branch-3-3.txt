@@ -1,6 +1,6 @@
-1364 sequences of 3, 108002 runs, 60s
+1364 sequences of 3, 107991 runs, 138s
 
-C1 left over: 31 sequences, 475 runs. First:
+C1 left over: 31 sequences, 485 runs. First:
   start ["a/", "a/a/"], 13 steps, C1 left over: a/a
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -9,7 +9,7 @@ C1 left over: 31 sequences, 475 runs. First:
     Disk(Remove("a/a"))   (at AddWatch)
 
 
-C1 missing: 33 sequences, 592 runs. First:
+C1 missing: 33 sequences, 597 runs. First:
   start ["a/", "a/a/"], 18 steps, C1 missing: a/b; C1 left over: a/a
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -18,7 +18,7 @@ C1 missing: 33 sequences, 592 runs. First:
     Disk(Rename("a/a", "a/b"))   (at AddWatch)
 
 
-C7 never existed: 60 sequences, 819 runs. First:
+C7 never existed: 60 sequences, 817 runs. First:
   start ["a/", "a/a/"], 19 steps, C1 missing: b/b; C1 left over: b/a; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -76,7 +76,7 @@ not watched any more: 2 sequences, 8 runs. First:
         -> Modify(Data(Any)) a/probe
 
 
-order: before its directory: 47 sequences, 359 runs. First:
+order: before its directory: 47 sequences, 358 runs. First:
   start ["a/", "a/a/"], 19 steps, C1 missing: b/b; C1 left over: b/a; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a

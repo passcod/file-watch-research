@@ -1,6 +1,6 @@
-789 sequences of 3, 279876 runs, 183s
+789 sequences of 3, 279739 runs, 439s
 
-C1 left over: 26 sequences, 5115 runs. First:
+C1 left over: 25 sequences, 5121 runs. First:
   start ["a/", "b/"], 44 steps, C1 left over: a
     Disk(Rename("a", "b"))   (at Idle)
     Disk(Mkdir("a"))   (at ReadDirectory)

@@ -1,1 +1,1 @@
-564 sequences of 2, 8402 runs, 4s
+564 sequences of 2, 8402 runs, 8s

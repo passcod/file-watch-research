@@ -1,6 +1,6 @@
-1515 sequences of 3, 48061 runs, 29s
+1515 sequences of 3, 48085 runs, 68s
 
-C1 left over: 30 sequences, 314 runs. First:
+C1 left over: 30 sequences, 316 runs. First:
   start ["a/", "a/a"], 12 steps, C1 left over: a/a
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -9,7 +9,7 @@ C1 left over: 30 sequences, 314 runs. First:
     Disk(Remove("a/a"))   (at AddWatch)
 
 
-C1 missing: 8 sequences, 144 runs. First:
+C1 missing: 8 sequences, 146 runs. First:
   start ["a/", "a/a"], 12 steps, C1 missing: a/b; C1 left over: a/a
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -27,7 +27,7 @@ C1 write not reported: 4 sequences, 69 runs. First:
     Disk(Write("a/a"))   (at AddWatch)
 
 
-C7 never existed: 16 sequences, 111 runs. First:
+C7 never existed: 16 sequences, 110 runs. First:
   start ["a/", "a/a"], 12 steps, C1 missing: b/b; C1 left over: b/a; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -39,7 +39,7 @@ C7 never existed: 16 sequences, 111 runs. First:
         -> Modify(Name(Both)) a/a -> a/b
 
 
-kinds mislead: 8 sequences, 28 runs. First:
+kinds mislead: 8 sequences, 29 runs. First:
   start ["a/", "a/a"], 11 steps, kinds mislead: a/b; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -51,7 +51,7 @@ kinds mislead: 8 sequences, 28 runs. First:
         -> Modify(Name(Both)) a/a -> a/b
 
 
-order: before its directory: 13 sequences, 58 runs. First:
+order: before its directory: 13 sequences, 59 runs. First:
   start ["a/", "a/a"], 12 steps, C1 missing: b/b; C1 left over: b/a; C7 never existed: a/b; C7 never existed: a/b; order: before its directory: 
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a

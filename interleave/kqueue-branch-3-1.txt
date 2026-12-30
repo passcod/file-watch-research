@@ -1,4 +1,4 @@
-591 sequences of 3, 189024 runs, 103s
+591 sequences of 3, 188805 runs, 249s
 
 C1 left over: 10 sequences, 1638 runs. First:
   start ["a/"], 41 steps, C1 left over: a
@@ -11,4 +11,11 @@ C1 left over: 10 sequences, 1638 runs. First:
         -> Modify(Data(Any)) 
         -> Modify(Any) 
         -> Modify(Data(Any)) 
+
+
+C1 missing: 1 sequences, 1 runs. First:
+  start ["a/"], 25 steps, C1 missing: a/a; C1 missing: b
+    Disk(Mkdir("a/a"))   (at Idle)
+    Disk(Rename("a/a", "b"))   (at Kqueue)
+    Disk(Write("a/a"))   (at ReadDirectory)
 

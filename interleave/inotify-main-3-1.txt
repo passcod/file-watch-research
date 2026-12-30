@@ -1,18 +1,17 @@
-591 sequences of 3, 30164 runs, 39s
+591 sequences of 3, 30124 runs, 30s
 
-C1 left over: 29 sequences, 273 runs. First:
-  start ["a/"], 14 steps, C1 left over: b/a; C7 never existed: a/a; C7 never existed: a/a; order: before its directory: 
+C1 left over: 29 sequences, 271 runs. First:
+  start ["a/"], 11 steps, C1 left over: b/a; C7 never existed: a/a; order: before its directory: 
     Disk(Rename("a", "b"))   (at Idle)
-    Disk(Mkdir("b/a"))   (at RemoveWatch)
+    Disk(Mkdir("b/a"))   (at ReadEvents)
         -> Modify(Name(From)) a
         -> Modify(Name(To)) b
         -> Modify(Name(Both)) a -> b
         -> Create(Folder) a/a
-    Disk(Remove("b/a"))   (at ReadEvents)
-        -> Remove(Folder) a/a
+    Disk(Remove("b/a"))   (at AddWatch)
 
 
-C1 missing: 56 sequences, 1440 runs. First:
+C1 missing: 56 sequences, 1439 runs. First:
   start ["a/"], 9 steps, C1 missing: a/a
     Disk(Remove("a"))   (at Idle)
         -> Remove(Folder) a
@@ -33,7 +32,7 @@ C1 write not reported: 2 sequences, 16 runs. First:
     Disk(Write("b/a"))   (at AddWatch)
 
 
-C7 never existed: 40 sequences, 764 runs. First:
+C7 never existed: 40 sequences, 759 runs. First:
   start ["a/"], 18 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a
@@ -43,18 +42,18 @@ C7 never existed: 40 sequences, 764 runs. First:
         -> Create(Folder) a/a
 
 
-C9 created again: 31 sequences, 852 runs. First:
-  start ["a/"], 21 steps, C9 created again: a/a
+C9 created again: 31 sequences, 845 runs. First:
+  start ["a/"], 22 steps, C9 created again: a/a
     Disk(Remove("a"))   (at Idle)
         -> Remove(Folder) a
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a
-    Disk(Mkdir("a/a"))   (at ReadDirectory)
+    Disk(Mkdir("a/a"))   (at OpenDirectory)
         -> Create(Folder) a/a
         -> Create(Folder) a/a
 
 
-kinds mislead: 41 sequences, 482 runs. First:
+kinds mislead: 41 sequences, 483 runs. First:
   start ["a/"], 10 steps, kinds mislead: a/a
     Disk(MoveOut("a"))   (at Idle)
     Disk(Mkdir("a"))   (at ReadEvents)
@@ -63,7 +62,7 @@ kinds mislead: 41 sequences, 482 runs. First:
         -> Create(Folder) a
 
 
-order: before its directory: 39 sequences, 809 runs. First:
+order: before its directory: 39 sequences, 803 runs. First:
   start ["a/"], 18 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
     Disk(MoveOut("a"))   (at Idle)
         -> Modify(Name(From)) a

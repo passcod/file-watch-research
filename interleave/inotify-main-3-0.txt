@@ -1,4 +1,4 @@
-98 sequences of 3, 4579 runs, 5s
+98 sequences of 3, 4570 runs, 4s
 
 C1 left over: 8 sequences, 24 runs. First:
   start [], 7 steps, C1 left over: a/a
@@ -19,8 +19,8 @@ C1 missing: 15 sequences, 307 runs. First:
     Disk(Mkdir("b/a"))   (at AddWatch)
 
 
-C7 never existed: 2 sequences, 16 runs. First:
-  start [], 25 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
+C7 never existed: 2 sequences, 18 runs. First:
+  start [], 24 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a
     Disk(Rename("a", "b"))   (at Idle)
@@ -31,7 +31,7 @@ C7 never existed: 2 sequences, 16 runs. First:
         -> Create(Folder) a/a
 
 
-C9 created again: 16 sequences, 488 runs. First:
+C9 created again: 16 sequences, 487 runs. First:
   start [], 24 steps, C9 created again: a/a
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a
@@ -42,7 +42,7 @@ C9 created again: 16 sequences, 488 runs. First:
         -> Create(Folder) a/a
 
 
-kinds mislead: 3 sequences, 27 runs. First:
+kinds mislead: 3 sequences, 28 runs. First:
   start [], 23 steps, kinds mislead: a/a; C7 never existed: a/a; order: before its directory: 
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a
@@ -54,8 +54,8 @@ kinds mislead: 3 sequences, 27 runs. First:
         -> Create(Folder) a/a
 
 
-order: before its directory: 2 sequences, 16 runs. First:
-  start [], 25 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
+order: before its directory: 2 sequences, 18 runs. First:
+  start [], 24 steps, C1 missing: b/a; C7 never existed: a/a; order: before its directory: 
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a
     Disk(Rename("a", "b"))   (at Idle)

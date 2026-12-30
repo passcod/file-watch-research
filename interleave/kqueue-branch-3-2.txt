@@ -1,4 +1,4 @@
-1515 sequences of 3, 419943 runs, 236s
+1515 sequences of 3, 419972 runs, 561s
 
 C1 left over: 23 sequences, 4076 runs. First:
   start ["a/", "a/a"], 48 steps, C1 left over: a
@@ -37,19 +37,6 @@ kinds mislead: 4 sequences, 1432 runs. First:
         -> Modify(Name(Any)) b
         -> Create(Folder) a
         -> Modify(Data(Any)) a
-
-
-later changes aren't reported, or elsewhere: 1 sequences, 1 runs. First:
-  start ["a/", "a/a"], 37 steps, later changes aren't reported, or elsewhere: b/a/probe
-    Disk(Rename("a", "b"))   (at Idle)
-    Disk(Rename("b/a", "a"))   (at Stat)
-    Disk(Mkdir("b/a"))   (at Stat)
-        -> Modify(Name(Any)) a
-        -> Create(Folder) b
-        -> Create(Folder) b/a
-        -> Create(File) a
-        -> Create(File) probe
-        -> Create(File) b/probe
 
 
 order: before its directory: 3 sequences, 238 runs. First:
