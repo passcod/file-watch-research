@@ -11,7 +11,7 @@ index dbc1972..2fd0ba1 100644
  - FIX: [poll] report scan errors with the path as it was watched, such as a relative root
  - FIX: [macOS] return `WatchStartFailed` when FSEvents cannot create a stream, instead of freeing the stream's context twice and crashing [#1143]
 diff --git a/notify/src/config.rs b/notify/src/config.rs
-index 7e38eb9..08e1af4 100644
+index 7e38eb9..ce1bbff 100644
 --- a/notify/src/config.rs
 +++ b/notify/src/config.rs
 @@ -3,6 +3,7 @@
@@ -76,9 +76,9 @@ index 7e38eb9..08e1af4 100644
 +    /// appears later. It isn't asked about the watched paths themselves. It's called while the backend
 +    /// watches, so it should be fast, and it must not use the watcher.
 +    ///
-+    /// inotify and polling don't go into the directories that are left out. The events of a directory
-+    /// itself, such as its creation, are still reported. The other backends ignore the filter: FSEvents and
-+    /// Windows always watch the whole tree.
++    /// inotify and polling don't go into the directories that are left out. inotify still reports the
++    /// events of such a directory itself, such as its creation, and polling doesn't. The other backends
++    /// ignore the filter: FSEvents and Windows always watch the whole tree.
 +    #[must_use]
 +    pub fn with_directory_filter(mut self, filter: DirectoryFilter) -> Self {
 +        self.directory_filter = Some(filter);
@@ -293,7 +293,7 @@ index 4b63345..75220a5 100644
  pub use error::{Error, ErrorKind, Result, UpdatePathsError};
  pub use notify_types::event::{self, Event, EventKind, EventKindMask};
 diff --git a/notify/src/poll.rs b/notify/src/poll.rs
-index 20fc1a6..5f037c6 100644
+index 20fc1a6..e68067d 100644
 --- a/notify/src/poll.rs
 +++ b/notify/src/poll.rs
 @@ -105,6 +105,7 @@ mod data {
@@ -341,3 +341,40 @@ index 20fc1a6..5f037c6 100644
  
          let (tx, rx) = unbounded::<PollMessage>();
  
+@@ -1505,6 +1515,36 @@ mod tests {
+         rx.wait_unordered([expected(&overwritten_file).modify_data_any()]);
+     }
+ 
++    #[test]
++    fn directories_that_the_filter_leaves_out_are_not_scanned() {
++        let tmpdir = tempfile::tempdir().unwrap();
++        // The root has a name that's left out, which only matters below it.
++        let root = tmpdir.path().join("target");
++        fs::create_dir_all(root.join("target/debug")).unwrap();
++        let (tx, rx) = mpsc::channel();
++        let filter = crate::DirectoryFilter::new(|path| !path.ends_with("target"));
++        let config = Config::default()
++            .with_manual_polling()
++            .with_directory_filter(filter);
++        let mut watcher = PollWatcher::new(tx, config).unwrap();
++        watcher.watch(&root, RecursiveMode::Recursive).unwrap();
++
++        fs::write(root.join("target/debug/file"), "").unwrap();
++        fs::create_dir_all(root.join("new/target/below")).unwrap();
++        fs::write(root.join("new/last"), "").unwrap();
++        watcher.poll_blocking().unwrap();
++
++        let mut found = false;
++        for event in rx.try_iter() {
++            for path in event.unwrap().paths {
++                let below = path.strip_prefix(&root).unwrap();
++                assert!(!below.iter().any(|name| name == "target"), "{path:?}");
++                found |= below == Path::new("new/last");
++            }
++        }
++        assert!(found);
++    }
++
+     #[test]
+     fn poll_watcher_respects_event_kind_mask() {
+         use crate::{Config, Watcher};
