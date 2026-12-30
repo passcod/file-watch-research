@@ -64,8 +64,10 @@ jobs:
           printf 'x\nx\n' | sudo smbpasswd -s -a root >/dev/null; sudo systemctl restart smbd
           $relay serve 127.0.0.1:7777 $s &
           sudo mount -t nfs -o vers=4.2 127.0.0.1:$s /mnt/nfs; sudo mount //127.0.0.1/lab /mnt/smb -t cifs -o user=root,pass=x,vers=3.1.1
-          sudo mkdir /mnt/smb0 /mnt/nfs0; sudo mount -t nfs -o vers=4.2,lookupcache=none,nosharecache 127.0.0.1:$s /mnt/nfs0; sudo mount //127.0.0.1/lab /mnt/smb0 -t cifs -o user=root,pass=x,vers=3.1.1,actimeo=0,nosharesock
-          for at in nfs nfs0 smb smb0; do for refresh in "" refresh; do
+          sudo mkdir /mnt/smb0 /mnt/nfs0; sudo mount -t nfs -o vers=4.2,lookupcache=none,nosharecache 127.0.0.1:$s /mnt/nfs0; sudo mount //127.0.0.1/lab /mnt/smb0 -t cifs -o user=root,pass=x,vers=3.1.1,actimeo=0,nosharesock,cache=none,nolease,nohandlecache
+          sudo mkdir /mnt/smb1; sudo mount //127.0.0.1/lab /mnt/smb1 -t cifs -o user=root,pass=x,vers=3.1.1,nosharesock,nohandlecache
+          sudo touch $s/sanity; ls /mnt/nfs /mnt/smb /mnt/smb0 /mnt/smb1; grep cifs /proc/mounts
+          for at in nfs nfs0 smb smb0 smb1; do for refresh in "" refresh; do
             mountpoint -q /mnt/$at || { echo "== $at isn't mounted"; continue; }
             echo "== $at $refresh"; sudo timeout 200 $relay check 127.0.0.1:7777 /mnt/$at $s $refresh
           done; done
