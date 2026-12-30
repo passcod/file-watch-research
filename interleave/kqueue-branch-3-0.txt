@@ -1,1 +1,1 @@
-98 sequences of 3, 30936 runs, 33s
+98 sequences of 3, 30915 runs, 30s

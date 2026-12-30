@@ -1,4 +1,4 @@
-789 sequences of 3, 50071 runs, 63s
+789 sequences of 3, 50075 runs, 34s
 
 C7 never existed: 4 sequences, 60 runs. First:
   start ["a/", "b/"], 26 steps, C7 never existed: a/a

@@ -1,4 +1,4 @@
-5478 sequences of 2, 72198 runs, 72s
+5478 sequences of 2, 72198 runs, 65s
 
 C1 left over: 8 sequences, 24 runs. First:
   start ["a/", "a/a"], 17 steps, C1 left over: b/a; later changes aren't reported, or elsewhere: b/probe

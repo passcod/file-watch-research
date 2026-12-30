@@ -1,4 +1,4 @@
-98 sequences of 3, 4570 runs, 4s
+98 sequences of 3, 4568 runs, 5s
 
 C1 left over: 8 sequences, 24 runs. First:
   start [], 7 steps, C1 left over: a/a
@@ -31,7 +31,7 @@ C7 never existed: 2 sequences, 18 runs. First:
         -> Create(Folder) a/a
 
 
-C9 created again: 16 sequences, 487 runs. First:
+C9 created again: 16 sequences, 485 runs. First:
   start [], 24 steps, C9 created again: a/a
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a

@@ -1,4 +1,4 @@
-5478 sequences of 2, 70074 runs, 60s
+5478 sequences of 2, 70074 runs, 50s
 
 kinds mislead: 42 sequences, 89 runs. First:
   start ["a/", "b/"], 24 steps, kinds mislead: b
@@ -10,12 +10,12 @@ kinds mislead: 42 sequences, 89 runs. First:
         -> Modify(Metadata(Any)) b
         -> Remove(Folder) b
     Unwatch("b")   (at Idle)
-        -> error: returned Error { kind: WatchNotFound, paths: ["/dev/shm/interleave-27216/b"], user_data: None }
+        -> error: returned Error { kind: WatchNotFound, paths: ["/dev/shm/interleave-27006/b"], user_data: None }
     Disk(Mkdir("a"))   (at Idle)
         -> Create(Folder) a
 
 
-order: before its directory: 4 sequences, 12 runs. First:
+order: before its directory: 4 sequences, 11 runs. First:
   start ["a/", "b/"], 24 steps, kinds mislead: b; order: before its directory: 
     Watch("b", true)   (at Idle)
     Disk(Rename("a", "b"))   (at Idle)
@@ -25,7 +25,7 @@ order: before its directory: 4 sequences, 12 runs. First:
         -> Modify(Metadata(Any)) b
         -> Remove(Folder) b
     Unwatch("b")   (at Idle)
-        -> error: returned Error { kind: WatchNotFound, paths: ["/dev/shm/interleave-27216/b"], user_data: None }
+        -> error: returned Error { kind: WatchNotFound, paths: ["/dev/shm/interleave-27006/b"], user_data: None }
     Disk(Mkdir("b/a"))   (at Idle)
         -> Create(Folder) b/a
 

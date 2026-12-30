@@ -1,4 +1,4 @@
-98 sequences of 3, 4641 runs, 6s
+98 sequences of 3, 4633 runs, 5s
 
 C1 left over: 8 sequences, 24 runs. First:
   start [], 7 steps, C1 left over: a/a

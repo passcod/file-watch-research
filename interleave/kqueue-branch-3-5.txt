@@ -1,6 +1,6 @@
-2081 sequences of 3, 439896 runs, 525s
+2081 sequences of 3, 439887 runs, 525s
 
-C1 left over: 46 sequences, 6080 runs. First:
+C1 left over: 46 sequences, 6079 runs. First:
   start ["a/", "a/a", "b"], 50 steps, C1 left over: b; C1 left over: b/a
     Disk(Rename("b", "a/a"))   (at Idle)
     Disk(Rename("a", "b"))   (at Stat)

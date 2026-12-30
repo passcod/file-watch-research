@@ -1,4 +1,4 @@
-2081 sequences of 3, 30674 runs, 39s
+2081 sequences of 3, 30687 runs, 32s
 
 C1 left over: 4 sequences, 72 runs. First:
   start ["a/", "a/a", "b"], 12 steps, C1 left over: a/a

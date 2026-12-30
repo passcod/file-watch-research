@@ -1,6 +1,6 @@
-1364 sequences of 3, 529462 runs, 780s
+1364 sequences of 3, 529438 runs, 770s
 
-C1 left over: 45 sequences, 6844 runs. First:
+C1 left over: 44 sequences, 6843 runs. First:
   start ["a/", "a/a/"], 51 steps, C1 left over: a
     Disk(Rename("a", "b"))   (at Idle)
     Disk(Mkdir("a"))   (at ReadDirectory)
@@ -15,10 +15,15 @@ C1 left over: 45 sequences, 6844 runs. First:
 
 
 C1 missing: 1 sequences, 1 runs. First:
-  start ["a/", "a/a/"], 4 steps, C1 missing: a/b; C1 missing: b; C1 left over: a/a
-    Disk(Write("b"))   (at Idle)
-    Disk(MoveOut("a/a"))   (at Kqueue)
-    Disk(Mkdir("a/b"))   (at Kqueue)
+  start ["a/", "a/a/"], 27 steps, C1 missing: a; C1 missing: b
+    Disk(Remove("a"))   (at Idle)
+        -> Modify(Any) 
+        -> Modify(Data(Any)) a
+        -> Remove(Any) a
+        -> Remove(Any) a/a
+        -> Modify(Data(Any)) 
+    Disk(Mkdir("a"))   (at Idle)
+    Disk(Mkdir("b"))   (at Stat)
 
 
 C9 created again: 2 sequences, 12 runs. First:
@@ -33,7 +38,7 @@ C9 created again: 2 sequences, 12 runs. First:
         -> Create(Folder) b/a
 
 
-kinds mislead: 5 sequences, 1841 runs. First:
+kinds mislead: 4 sequences, 1840 runs. First:
   start ["a/", "a/a/"], 62 steps, kinds mislead: a/a
     Disk(Rename("a", "b"))   (at Idle)
     Disk(Rename("b", "a"))   (at ReadDirectory)

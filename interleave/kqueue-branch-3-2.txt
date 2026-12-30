@@ -1,6 +1,6 @@
-1515 sequences of 3, 419972 runs, 561s
+1515 sequences of 3, 419861 runs, 550s
 
-C1 left over: 23 sequences, 4076 runs. First:
+C1 left over: 24 sequences, 4077 runs. First:
   start ["a/", "a/a"], 48 steps, C1 left over: a
     Disk(Rename("a", "b"))   (at Idle)
     Disk(Mkdir("a"))   (at ReadDirectory)
@@ -26,7 +26,7 @@ C9 created again: 2 sequences, 12 runs. First:
         -> Create(File) b/a
 
 
-kinds mislead: 4 sequences, 1432 runs. First:
+kinds mislead: 4 sequences, 1426 runs. First:
   start ["a/", "a/a"], 56 steps, kinds mislead: a/a
     Disk(Rename("a", "b"))   (at Idle)
     Disk(Rename("b", "a"))   (at ReadDirectory)
