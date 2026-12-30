@@ -30,6 +30,10 @@ jobs:
           cargo test -p notify --lib poll 2>&1 | tail -35
 
   outage:
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [main, patched]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -43,11 +47,7 @@ jobs:
           git config --global user.name x; git config --global user.email x@example.com
           git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"; (cd "$RUNNER_TEMP/notify"; git checkout -q 69fda31)
           cd poll-lab; printf '\n[patch."https://github.com/notify-rs/notify"]\nnotify = { path = "%s/notify/notify" }\n' "$RUNNER_TEMP" >>Cargo.toml
-          for version in main patched; do
-            [ $version = main ] || (cd "$RUNNER_TEMP/notify"; git am -q "$GITHUB_WORKSPACE"/handoffs/notify-poll-unreadable/*.patch)
-            cargo build -q --release; echo "$version:"
-            # A new mount, so that nothing is cached.
-            sudo umount /mnt/lab; sudo rm -rf /srv/lab/*
-            sudo mount -t nfs -o vers=4.2,soft,timeo=5,retrans=1,actimeo=0 127.0.0.1:/srv/lab /mnt/lab
-            timeout 900 target/release/poll-lab outage /mnt/lab "sudo iptables -I INPUT -p tcp --dport 2049 -j DROP" "sudo iptables -D INPUT 1"
-          done
+          # Each on its own machine, as a second run finds files cached or delegated.
+          [ ${{ matrix.version }} = main ] || (cd "$RUNNER_TEMP/notify"; git am -q "$GITHUB_WORKSPACE"/handoffs/notify-poll-unreadable/*.patch)
+          cargo build -q --release; echo "version ${{ matrix.version }}:"
+          timeout 900 target/release/poll-lab outage /mnt/lab "sudo iptables -I INPUT -p tcp --dport 2049 -j DROP" "sudo iptables -D INPUT 1"
