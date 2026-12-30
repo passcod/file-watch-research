@@ -36,3 +36,24 @@ jobs:
           done
           wait
           cat out-*.txt; cat /dev/shm/*.now 2>/dev/null || true
+
+  ordinary-user:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: |
+          git clone -q https://github.com/notify-rs/notify "$RUNNER_TEMP/notify"
+          cd "$RUNNER_TEMP/notify"; git checkout -q 69fda31; git apply "$GITHUB_WORKSPACE"/handoffs/notify-fanotify/fanotify.patch
+          sed -i 's/pub type RecommendedWatcher = INotifyWatcher;/pub type RecommendedWatcher = FanotifyWatcher;/' notify/src/lib.rs
+          cd "$GITHUB_WORKSPACE/notify-fuzz"
+          { echo; echo '[patch."https://github.com/notify-rs/notify"]'; for c in notify notify-types notify-debouncer-full file-id; do echo "$c = { path = \"$RUNNER_TEMP/notify/$c\" }"; done; } >>Cargo.toml
+          cargo build --release 2>/dev/null
+          sudo mkdir -p /m/{btrfs,l,u,w,overlayfs,ext4}; sudo truncate -s 1G /b.img; sudo mkfs.btrfs -q /b.img; sudo mount -o loop /b.img /m/btrfs
+          sudo mount -t overlay overlay -o lowerdir=/m/l,upperdir=/m/u,workdir=/m/w /m/overlayfs
+          sudo chmod 777 /m/btrfs /m/overlayfs /m/ext4
+          echo "user $(id -u), kernel $(uname -r)"
+          for fs in ext4 btrfs overlayfs; do for more in "" "--outside"; do
+            echo "== $fs $more"; TMPDIR=/m/$fs timeout 200 target/release/real --runs 300 --show 1 $more 2>&1 | tail -40
+          done; done

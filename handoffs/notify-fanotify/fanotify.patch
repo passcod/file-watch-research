@@ -1,9 +1,9 @@
 diff --git a/notify/src/fanotify.rs b/notify/src/fanotify.rs
 new file mode 100644
-index 0000000..60daa4c
+index 0000000..4ea19e5
 --- /dev/null
 +++ b/notify/src/fanotify.rs
-@@ -0,0 +1,1074 @@
+@@ -0,0 +1,1085 @@
 +//! Prototype of a Watcher for Linux that uses fanotify, one directory at a time.
 +//!
 +//! This needs no privileges from Linux 5.17. Compared with inotify:
@@ -618,7 +618,18 @@ index 0000000..60daa4c
 +        entered
 +    }
 +
-+    /// The same rename twice is one event, if both are waiting. So a file can be where another event had it.
++    /// Whether `item` is at a place now, if the directory of that place is where it should be.
++    fn is_at(&self, place: &Place, item: &Id) -> Option<bool> {
++        let fd = open_directory(&self.path(&place.0, OsStr::new(""), false)?).ok()?;
++        if Id::of(&fd, c"").ok()? != place.0 {
++            return None;
++        }
++        let name = CString::new(place.1.as_bytes()).ok()?;
++        Some(Id::of(&fd, &name).is_ok_and(|found| found == *item))
++    }
++
++    /// The same rename twice is one event, if both are waiting. So a file can be where another event had it,
++    /// or be gone.
 +    fn check_renames(&mut self, events: &[Raw]) {
 +        let mut renames: HashMap<&Id, Vec<&Raw>> = HashMap::new();
 +        for event in events.iter().filter(|event| event.is(libc::FAN_RENAME)) {
@@ -627,27 +638,24 @@ index 0000000..60daa4c
 +            }
 +        }
 +        for (item, events) in renames.into_iter().filter(|(_, events)| events.len() > 1) {
-+            let Some(last) = events.iter().rev().find_map(|event| event.at.clone()) else {
++            let Some(last) = events.last().and_then(|event| event.at.clone()) else {
 +                continue;
 +            };
-+            let places = events.iter().flat_map(|event| [&event.from, &event.at]);
-+            let is_at = |this: &Self, place: &Place| {
-+                let path = this.path(&place.0, OsStr::new(""), false);
-+                let name = CString::new(place.1.as_bytes());
-+                path.and_then(|path| Id::of(&open_directory(&path).ok()?, &name.ok()?).ok())
-+                    .is_some_and(|found| found == *item)
-+            };
-+            if is_at(self, &last) {
++            if self.is_at(&last, item) != Some(false) {
 +                continue;
 +            }
-+            if let Some(place) = places.flatten().find(|place| is_at(self, place)).cloned() {
-+                self.rename(
-+                    item,
-+                    Some(&last),
-+                    Some(&place),
-+                    events[0].is(libc::FAN_ONDIR),
-+                );
-+            }
++            let mut places = events.iter().flat_map(|event| [&event.from, &event.at]);
++            let place = places
++                .by_ref()
++                .flatten()
++                .find(|place| self.is_at(place, item) == Some(true))
++                .cloned();
++            self.rename(
++                item,
++                Some(&last),
++                place.as_ref(),
++                events[0].is(libc::FAN_ONDIR),
++            );
 +        }
 +    }
 +
@@ -743,12 +751,10 @@ index 0000000..60daa4c
 +    /// Something is at `place` now that wasn't known.
 +    fn arrive(&mut self, item: &Id, place: &Place, is_dir: bool) {
 +        let is_followed = is_dir && self.is_recursive(&place.0);
-+        let is_entered = |this: &Self| {
-+            let dir = this.dirs.get(item);
-+            dir.is_some_and(|dir| dir.watched || dir.refused)
-+        };
-+        if self.is_listed(item, place) && (!is_followed || is_entered(self)) {
-+            // It was found by listing, and reported.
++        if self.is_listed(item, place) && !is_followed
++            || is_followed && self.dirs.contains_key(item)
++        {
++            // It was found by listing, perhaps where it went later. A directory is only created once.
 +            return;
 +        }
 +        if !is_followed {
@@ -771,6 +777,11 @@ index 0000000..60daa4c
 +    }
 +
 +    fn rename(&mut self, item: &Id, from: Option<&Place>, to: Option<&Place>, is_dir: bool) {
++        // A directory that was found by listing is further than this event, unless it's about leaving there.
++        let found = self.dirs.get(item).and_then(|dir| dir.parent.as_ref());
++        let is_ahead =
++            found.is_some_and(|found| self.is_listed(item, found) && from != Some(found));
++        let to = to.filter(|to| !is_ahead || found == Some(*to));
 +        if let Some(from) = from {
 +            self.leave(item, from);
 +        }
