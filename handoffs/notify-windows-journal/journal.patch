@@ -1,0 +1,393 @@
+diff --git a/notify/src/windows.rs b/notify/src/windows.rs
+index cdb367d..7692b20 100644
+--- a/notify/src/windows.rs
++++ b/notify/src/windows.rs
+@@ -7,6 +7,8 @@
+ //! [ReadDirectoryChangesW]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw
+ //! [ReadDirectoryChangesExW]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesexw
+ 
++mod journal;
++
+ use crate::paths::{WatchPath, absolute_path};
+ use crate::{BoundSender, Config, Receiver, Sender, bounded, unbounded};
+ use crate::{
+@@ -219,6 +221,9 @@ struct ReadData {
+     event_handler: Arc<Mutex<dyn EventHandler>>,
+     event_kinds: EventKindMask,
+     action_tx: Sender<Action>,
++    journal: Option<journal::Journal>,
++    /// Where the journal was before the read that's active now, and before the one until then.
++    positions: Cell<[Option<(u64, u64)>; 2]>,
+ }
+ 
+ struct ReadDirectoryRequest {
+@@ -269,6 +274,50 @@ impl ReadData {
+         });
+     }
+ 
++    /// Before another read starts.
++    fn note_position(&self) {
++        let [current, _] = self.positions.get();
++        let next = self.journal.as_ref().and_then(|j| j.position().ok());
++        self.positions.set([next, current.or(next)]);
++    }
++
++    /// Says what has to be looked at again, or that it's everything.
++    fn recover(&self, start: Option<(u64, u64)>) {
++        let changes = self
++            .journal
++            .as_ref()
++            .zip(start)
++            .and_then(|(journal, start)| {
++                let changes = journal.since(start, &self.dir);
++                if let Err(error) = &changes {
++                    log::debug!("can't read the change journal: {error}");
++                }
++                changes.ok()?
++            });
++        let targets = self.targets.borrow();
++        let (Some(changes), WatchTargets::Directory(target)) = (changes, &*targets) else {
++            drop(targets);
++            return self.emit_rescan();
++        };
++        let path = |path: &PathBuf| {
++            let path = if path.as_os_str().is_empty() {
++                target.reported_path.clone()
++            } else {
++                target.reported_path.join(path)
++            };
++            normalize_path_separators(path, target.separator_style)
++        };
++        if !changes.directories.is_empty() {
++            let mut event = Event::new(EventKind::Other).set_flag(Flag::Rescan);
++            event.paths = changes.directories.iter().map(path).collect();
++            self.emit_event(target, Ok(event));
++        }
++        for file in &changes.files {
++            let event = Event::new(EventKind::Modify(ModifyKind::Any)).add_path(path(file));
++            self.emit_event(target, Ok(event));
++        }
++    }
++
+     fn unwatch(&self) {
+         self.stopping.set(true);
+         let _ = self.action_tx.send(Action::Unwatch(self.id));
+@@ -561,6 +610,10 @@ impl ReadDirectoryChangesServer {
+             event_handler: self.event_handler.clone(),
+             event_kinds: self.event_kinds,
+             action_tx: self.tx.clone(),
++            journal: (is_recursive && std::env::var_os("NOTIFY_NO_JOURNAL").is_none())
++                .then(|| journal::Journal::open(dir).ok())
++                .flatten(),
++            positions: Cell::new([None; 2]),
+         });
+         let request = Box::new(ReadDirectoryRequest {
+             overlapped: OVERLAPPED::default(),
+@@ -644,6 +697,7 @@ fn stop_watch(ws: &ReadData) {
+ }
+ 
+ fn start_read(mut request: Box<ReadDirectoryRequest>) -> io::Result<()> {
++    request.data.note_position();
+     // The completed request and its buffer are reused; only OVERLAPPED state is reset.
+     request.overlapped = OVERLAPPED::default();
+ 
+@@ -982,10 +1036,12 @@ unsafe extern "system" fn handle_event(
+     } else {
+         collect_notifications(&request, bytes_written, &targets)
+     };
++    // What was lost happened after the read before this one was done, so after it started.
++    let [_, start] = data.positions.get();
+     let rearm_error = start_read(request).err();
+ 
+     if rescan {
+-        data.emit_rescan();
++        data.recover(start);
+     } else if let Err(error) = dispatch_notifications(&data, &targets, pending) {
+         data.emit_error(error);
+         data.emit_rescan();
+diff --git a/notify/src/windows/journal.rs b/notify/src/windows/journal.rs
+new file mode 100644
+index 0000000..2512f8a
+--- /dev/null
++++ b/notify/src/windows/journal.rs
+@@ -0,0 +1,280 @@
++//! Prototype: finds out from the change journal of NTFS what happened while events were lost.
++//!
++//! This doesn't need an administrator. An ordinary user gets records without names, but with the ID of
++//! the file and that of its directory. That's enough to say which directories have to be read again, also
++//! for what is gone, as the directory can still be opened by its ID. If that is gone as well, there's a
++//! record for that, with the directory above.
++
++use std::{
++    collections::{BTreeSet, HashMap, HashSet},
++    ffi::OsString,
++    io,
++    os::windows::ffi::{OsStrExt, OsStringExt},
++    path::{Path, PathBuf},
++    ptr,
++};
++use windows_sys::Win32::{
++    Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE},
++    Storage::FileSystem::{
++        CreateFileW, FILE_FLAG_BACKUP_SEMANTICS, FILE_ID_DESCRIPTOR, FILE_SHARE_DELETE,
++        FILE_SHARE_READ, FILE_SHARE_WRITE, GetFinalPathNameByHandleW, GetVolumePathNameW,
++        OPEN_EXISTING, OpenFileById,
++    },
++    System::IO::DeviceIoControl,
++};
++
++const FSCTL_QUERY_USN_JOURNAL: u32 = 0x900f4;
++const FSCTL_READ_UNPRIVILEGED_USN_JOURNAL: u32 = 0x903ab;
++
++const CREATED: u32 = 0x100;
++const RENAMED_TO: u32 = 0x2000;
++const DIRECTORY: u32 = 0x10;
++
++/// With more than this, everything has to be read again.
++const MOST_FILES: usize = 50_000;
++
++pub(super) struct Journal {
++    volume: Handle,
++    /// The watched directory, as Windows writes it.
++    root: PathBuf,
++}
++
++/// What has to be looked at again.
++#[derive(Debug, Default)]
++pub(super) struct Changes {
++    /// Something in these was created, removed, or renamed. The ones above come first.
++    pub(super) directories: Vec<PathBuf>,
++    /// These exist, and changed, or are new here.
++    pub(super) files: Vec<PathBuf>,
++}
++
++struct Handle(HANDLE);
++
++impl Drop for Handle {
++    fn drop(&mut self) {
++        // SAFETY: It's only closed here.
++        unsafe { CloseHandle(self.0) };
++    }
++}
++
++impl Handle {
++    fn new(handle: HANDLE) -> io::Result<Self> {
++        if handle == INVALID_HANDLE_VALUE {
++            return Err(io::Error::last_os_error());
++        }
++        Ok(Self(handle))
++    }
++
++    fn open(path: &Path) -> io::Result<Self> {
++        let path: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
++        // SAFETY: The path ends with 0.
++        Self::new(unsafe {
++            CreateFileW(
++                path.as_ptr(),
++                0,
++                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                ptr::null(),
++                OPEN_EXISTING,
++                FILE_FLAG_BACKUP_SEMANTICS,
++                ptr::null_mut(),
++            )
++        })
++    }
++
++    fn path(&self) -> io::Result<PathBuf> {
++        let mut path = vec![0_u16; 1024];
++        loop {
++            // SAFETY: It gets the size of the buffer.
++            let size = unsafe {
++                GetFinalPathNameByHandleW(self.0, path.as_mut_ptr(), path.len() as u32, 0)
++            } as usize;
++            if size == 0 {
++                return Err(io::Error::last_os_error());
++            }
++            if size < path.len() {
++                return Ok(OsString::from_wide(&path[..size]).into());
++            }
++            path.resize(size + 1, 0);
++        }
++    }
++
++    fn control(&self, code: u32, input: &[u64], output: &mut [u64]) -> io::Result<usize> {
++        let mut size = 0;
++        // SAFETY: Both buffers are as long as it says.
++        let result = unsafe {
++            DeviceIoControl(
++                self.0,
++                code,
++                input.as_ptr().cast(),
++                size_of_val(input) as u32,
++                output.as_mut_ptr().cast(),
++                size_of_val(output) as u32,
++                &mut size,
++                ptr::null_mut(),
++            )
++        };
++        if result == 0 {
++            return Err(io::Error::last_os_error());
++        }
++        Ok(size as usize)
++    }
++}
++
++struct Record {
++    file: u64,
++    parent: u64,
++    reason: u32,
++    attributes: u32,
++}
++
++impl Journal {
++    /// Fails if the filesystem has no journal.
++    pub(super) fn open(directory: &Path) -> io::Result<Self> {
++        let path: Vec<u16> = directory.as_os_str().encode_wide().chain([0]).collect();
++        let mut volume = vec![0_u16; path.len() + 260];
++        // SAFETY: It gets the size of the buffer.
++        let result =
++            unsafe { GetVolumePathNameW(path.as_ptr(), volume.as_mut_ptr(), volume.len() as u32) };
++        if result == 0 {
++            return Err(io::Error::last_os_error());
++        }
++        let size = volume.iter().position(|unit| *unit == 0).unwrap_or(0);
++        let journal = Self {
++            volume: Handle::open(Path::new(&OsString::from_wide(&volume[..size])))?,
++            root: Handle::open(directory)?.path()?,
++        };
++        journal.position()?;
++        Ok(journal)
++    }
++
++    /// The journal, and where it goes on.
++    pub(super) fn position(&self) -> io::Result<(u64, u64)> {
++        let mut output = [0; 10];
++        self.volume
++            .control(FSCTL_QUERY_USN_JOURNAL, &[], &mut output)?;
++        Ok((output[0], output[2]))
++    }
++
++    /// What happened in the watched directory since then. None if there's too much.
++    pub(super) fn since(
++        &self,
++        (journal, start): (u64, u64),
++        root: &Path,
++    ) -> io::Result<Option<Changes>> {
++        let mut records = vec![];
++        self.read(journal, start, &mut records)?;
++        let mut paths: HashMap<u64, Option<PathBuf>> = HashMap::new();
++        let mut path = |id: u64| {
++            let path = paths.entry(id).or_insert_with(|| {
++                // Either it's gone, or it isn't for this user.
++                let path = self.open_by_id(id).ok()?.path().ok()?;
++                Some(path.strip_prefix(&self.root).ok()?.to_owned())
++            });
++            path.clone()
++        };
++        // Usually there are many for each file.
++        let mut files: HashMap<u64, (u32, u32)> = HashMap::new();
++        let mut parents = HashSet::new();
++        for record in records {
++            // Those that only changed don't matter to their directory.
++            if record.reason & 0x3300 != 0 {
++                parents.insert(record.parent);
++            }
++            let (reason, attributes) = files.entry(record.file).or_default();
++            *reason |= record.reason;
++            *attributes |= record.attributes;
++        }
++        let mut directories = BTreeSet::new();
++        directories.extend(parents.into_iter().filter_map(&mut path));
++        if files.len() > MOST_FILES {
++            return Ok(None);
++        }
++        let mut changed = vec![];
++        for (id, (reason, attributes)) in files {
++            let Some(path) = path(id) else {
++                continue;
++            };
++            if attributes & DIRECTORY == 0 {
++                changed.push(path);
++            } else if reason & RENAMED_TO != 0 {
++                // Nothing that's inside has a record.
++                let mut pending = vec![path];
++                while let Some(path) = pending.pop() {
++                    if directories.len() > MOST_FILES {
++                        return Ok(None);
++                    }
++                    let entries = std::fs::read_dir(root.join(&path)).into_iter().flatten();
++                    for entry in entries.flatten() {
++                        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
++                            pending.push(path.join(entry.file_name()));
++                        } else {
++                            changed.push(path.join(entry.file_name()));
++                        }
++                    }
++                    directories.insert(path);
++                }
++            } else if reason & CREATED != 0 {
++                directories.insert(path);
++            }
++        }
++        changed.sort();
++        changed.dedup();
++        Ok(Some(Changes {
++            directories: directories.into_iter().collect(),
++            files: changed,
++        }))
++    }
++
++    fn read(&self, journal: u64, mut start: u64, records: &mut Vec<Record>) -> io::Result<()> {
++        let mut buffer = vec![0_u64; 1 << 15];
++        loop {
++            // StartUsn, ReasonMask and ReturnOnlyOnClose, Timeout, BytesToWaitFor, UsnJournalID
++            let input = [start, u32::MAX.into(), 0, 0, journal];
++            let size =
++                self.volume
++                    .control(FSCTL_READ_UNPRIVILEGED_USN_JOURNAL, &input, &mut buffer)?;
++            // SAFETY: That's in the buffer, and anything is a byte.
++            let mut data =
++                unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size) };
++            start = buffer[0];
++            data = data.get(8..).unwrap_or_default();
++            if data.is_empty() {
++                return Ok(());
++            }
++            while data.len() >= 60 {
++                let u32_at = |at: usize| u32::from_ne_bytes(data[at..at + 4].try_into().unwrap());
++                let u64_at = |at: usize| u64::from_ne_bytes(data[at..at + 8].try_into().unwrap());
++                let length = u32_at(0) as usize;
++                if u16::from_ne_bytes([data[4], data[5]]) != 2 || length < 60 {
++                    // ReFS has longer IDs.
++                    return Err(io::ErrorKind::Unsupported.into());
++                }
++                records.push(Record {
++                    file: u64_at(8),
++                    parent: u64_at(16),
++                    reason: u32_at(40),
++                    attributes: u32_at(52),
++                });
++                data = data.get(length..).unwrap_or_default();
++            }
++        }
++    }
++
++    fn open_by_id(&self, id: u64) -> io::Result<Handle> {
++        // SAFETY: Zeros are valid for this.
++        let mut descriptor: FILE_ID_DESCRIPTOR = unsafe { std::mem::zeroed() };
++        descriptor.dwSize = size_of::<FILE_ID_DESCRIPTOR>() as u32;
++        descriptor.Anonymous.FileId = id as i64;
++        // SAFETY: The descriptor is for a 64-bit ID, as its type is 0.
++        Handle::new(unsafe {
++            OpenFileById(
++                self.volume.0,
++                &descriptor,
++                0,
++                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
++                ptr::null(),
++                FILE_FLAG_BACKUP_SEMANTICS,
++            )
++        })
++    }
++}

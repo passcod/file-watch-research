@@ -1,0 +1,11 @@
+[package]
+name = "windows-gap"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# With the patch of `handoffs/notify-windows-journal`.
+[dependencies]
+notify = { path = "/notify/notify" }
+
+[workspace]

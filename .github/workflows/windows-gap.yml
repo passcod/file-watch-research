@@ -1,0 +1,48 @@
+name: windows-gap
+
+on:
+  push:
+    branches: [main]
+    paths: [windows-gap/**, handoffs/notify-windows-journal/*.patch, .github/workflows/windows-gap.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-gap
+  cancel-in-progress: true
+
+jobs:
+  gap:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Build
+        run: |
+          git clone -q https://github.com/notify-rs/notify /c/notify
+          cd /c/notify; git checkout -q 69fda31; git apply "$GITHUB_WORKSPACE"/handoffs/notify-windows-journal/journal.patch
+          cd "$GITHUB_WORKSPACE/windows-gap"; sed -i 's|/notify/notify|C:/notify/notify|' Cargo.toml
+          export CARGO_TARGET_DIR=/c/target
+          cargo build --release 2>&1 | tail -60; cp /c/target/release/windows-gap.exe /c/Users/Public/
+      - name: As administrator
+        run: |
+          cd /c/Users/Public; ./windows-gap random run 60; echo "== without the journal"; NOTIFY_NO_JOURNAL=1 ./windows-gap random run 20
+          ./windows-gap cost cost; echo "== without the journal"; NOTIFY_NO_JOURNAL=1 ./windows-gap cost cost
+      - name: As an ordinary user
+        shell: pwsh
+        run: |
+          $password = ConvertTo-SecureString "Pr0be-$(New-Guid)" -AsPlainText -Force
+          New-LocalUser probe -Password $password | Out-Null
+          Add-LocalGroupMember -Group Users -Member probe
+          $work = 'C:\Users\Public\user'; mkdir $work | Out-Null
+          icacls $work /grant 'probe:(OI)(CI)F' | Out-Null
+          $login = New-Object System.Management.Automation.PSCredential 'probe', $password
+          Start-Process C:\Users\Public\windows-gap.exe "random $work\run 40" -Credential $login -WorkingDirectory $work -Wait -RedirectStandardOutput $work\o.txt -RedirectStandardError $work\e.txt
+          Get-Content $work\o.txt, $work\e.txt
+      - name: Notify's own tests
+        run: cd /c/notify; CARGO_TARGET_DIR=/c/target cargo test -p notify --lib 2>&1 | tail -15
